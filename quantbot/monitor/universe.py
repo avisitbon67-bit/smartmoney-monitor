@@ -41,7 +41,7 @@ DEFAULT_UNIVERSE: dict[str, list[str]] = {
     "materials": ["LIN", "SHW", "NEM", "ECL", "APD", "FCX", "CTVA", "MLM", "VMC", "NUE",
                   "DD", "PPG", "IP", "DOW", "IFF"],
     "real_estate": ["PLD", "AMT", "WELL", "EQIX", "SPG", "O", "PSA", "DLR", "CCI", "CBRE",
-                    "VICI", "EXR", "EQR", "IRM", "VTR"],
+                    "VICI", "EXR", "SBAC", "IRM", "VTR"],
     "utilities": ["NEE", "SO", "DUK", "CEG", "VST", "AEP", "SRE", "D", "EXC", "XEL",
                   "PEG", "ETR", "ED", "PCG", "WEC"],
 }
@@ -57,7 +57,7 @@ EXTRA_CANDIDATES: dict[str, list[str]] = {
     "health_care": ["MDT", "CVS", "ELV", "CI", "BMY", "ZTS", "HCA", "REGN", "MCK", "COR", "BDX", "IDXX"],
     "industrials": ["ITW", "GD", "NOC", "EMR", "CSX", "NSC", "FDX", "UPS", "MMM", "CTAS", "PWR", "TDG", "HWM"],
     "materials": ["CRH", "ALB", "LYB", "STLD", "BALL", "AMCR", "PKG", "MOS", "CF"],
-    "real_estate": ["SBAC", "AVB", "MAA", "WY", "ARE", "INVH", "ESS", "KIM"],
+    "real_estate": ["EQR", "AVB", "MAA", "WY", "ARE", "INVH", "ESS", "KIM"],
     "utilities": ["PPL", "EIX", "AWK", "DTE", "AEE", "FE", "ES", "CNP", "NRG", "ATO"],
 }
 

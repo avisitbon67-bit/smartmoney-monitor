@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 330           # first run: 5y prices, a year of Form 4, 15 funds' 13F; later runs take minutes
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -78,6 +78,13 @@ jobs:
         with:
           path: site
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true          # GitHub sometimes cannot see a just-uploaded artifact for a moment
+      - name: Retry the deployment once
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       # GitHub pauses scheduled workflows in repositories with no commits for 60 days.
