@@ -1,6 +1,6 @@
 # quantbot: בוט מסחר לונג/שורט, מרובה בורסות, עם שכבת "כסף חכם"
 
-> **חדש: SmartMoney Monitor** – בוט + פאנל שמושך אוטומטית עסקאות בעלי עניין, 13F/13D/13G, אופציות חריגות ודוחות
+> **חדש: Lord's Alerts (SmartMoney Monitor)** – בוט + פאנל שמושך אוטומטית עסקאות בעלי עניין, 13F/13D/13G, אופציות חריגות ודוחות
 > על 11 סקטורים × 15 חברות. התחלה: `python3 -m quantbot.monitor init` ואז `serve`. מדריך: [docs/MONITOR.he.md](docs/MONITOR.he.md)
 > **בלי מחשב:** הבוט יכול לרוץ בחינם בענן של GitHub, ואת הפאנל מתקינים כאפליקציה בטלפון. מדריך: [docs/CLOUD.he.md](docs/CLOUD.he.md)
 
