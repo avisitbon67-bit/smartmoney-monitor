@@ -105,8 +105,9 @@ def metrics(m: dict[str, dict[str, dict]], sector: str = "") -> dict:
     out["net_income_ttm"] = ni_t
     ocf_t, capex_t = ttm(m.get("ocf", {}), end), ttm(m.get("capex", {}), end)
     fcf = (ocf_t - (capex_t or 0.0)) if ocf_t is not None else None
-    out["fcf_ttm"] = fcf
-    out["cash_conversion"] = _div(fcf, ni_t) if ni_t and ni_t > 0 else None
+    # bank and insurer operating cash flow swings with deposits, loans and trading books: not comparable
+    out["fcf_ttm"] = fcf if sector not in NO_EBITDA_SECTORS else None
+    out["cash_conversion"] = _div(out["fcf_ttm"], ni_t) if ni_t and ni_t > 0 else None
     da_t = ttm(m.get("da", {}), end)
     oi_t = ttm(oi, end)
     ebitda = (oi_t + da_t) if oi_t is not None and da_t is not None else None
