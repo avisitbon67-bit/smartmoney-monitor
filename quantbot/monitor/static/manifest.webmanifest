@@ -1,6 +1,6 @@
 {
-  "name": "SmartMoney Monitor",
-  "short_name": "SmartMoney",
+  "name": "Lord's Alerts",
+  "short_name": "Lord's Alerts",
   "description": "מעקב בעלי עניין, מוסדיים, אופציות חריגות ודוחות",
   "lang": "he",
   "dir": "rtl",
@@ -8,11 +8,26 @@
   "scope": "../",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b0f14",
-  "theme_color": "#0b0f14",
+  "background_color": "#1f262c",
+  "theme_color": "#0c1115",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

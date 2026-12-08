@@ -48,7 +48,7 @@ def notify_new(cfg, store: MonitorStore, session=None, today: date | None = None
         if not chat:
             log.warning("telegram: no chat yet - open the bot in Telegram and send /start")
             return 0
-        lines = [f"<b>SmartMoney · {len(send)} התראות חדשות</b>"]
+        lines = [f"<b>Lord's Alerts · {len(send)} התראות חדשות</b>"]
         for a in send:
             icon = "🔴" if a["severity"] == "high" else "🟠"
             lines.append(f"{icon} <b>{html.escape(a['symbol'])}</b> {html.escape(a['text'])}")

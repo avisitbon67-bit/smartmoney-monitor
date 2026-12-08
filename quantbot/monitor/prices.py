@@ -138,7 +138,7 @@ def technicals(bars: pd.DataFrame, sector: pd.Series | None = None, market: pd.S
 
     return {"close": last, "date": str(pd.Timestamp(c.index[-1]).date()), "sma50": sma50, "sma200": sma200,
             "trend": trend, "above200": (last > sma200) if sma200 else None,
-            "ret_1m": _ret(c, 21), "ret_3m": _ret(c, 63), "ret_6m": _ret(c, 126), "ret_12m": _ret(c, 252),
+            "ret_1d": _ret(c, 1), "ret_1m": _ret(c, 21), "ret_3m": _ret(c, 63), "ret_6m": _ret(c, 126), "ret_12m": _ret(c, 252),
             "from_high": last / hi - 1.0, "from_low": last / lo - 1.0, "rsi": rsi(c), "atr_pct": (atr / last) if atr else None,
             "vol_ratio": vol_ratio, "rv20": rv,
             "rs_sector_3m": rel(sector, 63), "rs_market_3m": rel(market, 63), "rs_market_6m": rel(market, 126)}
@@ -161,14 +161,17 @@ def market_regime(closes: dict[str, pd.Series], universe_tech: dict[str, dict], 
     if spy is not None and len(spy) >= 200:
         s = float(spy.iloc[-1])
         m200 = float(spy.rolling(200).mean().iloc[-1])
-        out.update({"spy": s, "spy_vs_200": s / m200 - 1.0, "spy_ret_1m": _ret(spy, 21), "spy_from_high": s / float(spy.iloc[-252:].max()) - 1.0})
+        out.update({"spy": s, "spy_vs_200": s / m200 - 1.0, "spy_ret_1d": _ret(spy, 1), "spy_ret_1m": _ret(spy, 21),
+                    "spy_from_high": s / float(spy.iloc[-252:].max()) - 1.0, "spy_date": str(pd.Timestamp(spy.index[-1]).date())})
     if vix is not None and len(vix):
         out["vix"] = float(vix.iloc[-1])
+        out["vix_chg_1d"] = float(vix.iloc[-1] - vix.iloc[-2]) if len(vix) > 1 else None
         out["vix_pctile"] = float((vix.iloc[-252:] <= vix.iloc[-1]).mean())
     flags = [t["above200"] for t in universe_tech.values() if t.get("above200") is not None]
     if flags:
         out["breadth_200"] = sum(flags) / len(flags)
-    out["sectors"] = sorted(({"sector": k, "ret_1m": v.get("ret_1m"), "ret_3m": v.get("ret_3m"),
+    out["sectors"] = sorted(({"sector": k, "etf": SECTOR_ETF.get(k, ""), "close": v.get("close"), "date": v.get("date"),
+                              "ret_1d": v.get("ret_1d"), "ret_1m": v.get("ret_1m"), "ret_3m": v.get("ret_3m"),
                               "rs_3m": v.get("rs_market_3m"), "trend": v.get("trend")} for k, v in sector_tech.items()),
                             key=lambda x: -(x["rs_3m"] if x["rs_3m"] is not None else -9))
     up = out.get("spy_vs_200", 0) > 0

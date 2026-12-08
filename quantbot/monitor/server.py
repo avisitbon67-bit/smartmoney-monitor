@@ -230,14 +230,14 @@ def make_handler(cfg: MonitorConfig, scheduler: Scheduler | None):
 
 
 LOGIN_HTML = """<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>SmartMoney · כניסה</title>
-<meta name="theme-color" content="#0b0f14"><link rel="manifest" href="static/manifest.webmanifest">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Lord's Alerts · כניסה</title>
+<meta name="theme-color" content="#0c1115"><link rel="manifest" href="static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="static/apple-touch-icon.png">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f14;color:#dbe6f0;font:16px system-ui,Arial}
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1f262c;color:#dbe6f0;font:16px system-ui,Arial}
 form{display:grid;gap:12px;width:min(340px,88vw);text-align:center}img{width:72px;margin:auto}
 input,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #223041;background:#111821;color:#dbe6f0;text-align:center}
 button{background:#e8b04a;color:#1a1300;font-weight:700;border:0}p{color:#7f93a8;font-size:13px;line-height:1.5}</style></head>
-<body><form method="get" action="/"><img src="static/icon-192.png" alt=""><b>SmartMoney Monitor</b>
+<body><form method="get" action="/"><img src="static/icon-192.png" alt=""><b>Lord's Alerts</b>
 <input name="token" placeholder="קוד גישה" autocomplete="current-password" required><button>כניסה</button>
 <p>הקוד מופיע במחשב שמריץ את הבוט, אחרי הפקודה <bdi dir="ltr">serve --phone</bdi>. סריקת הברקוד שם מכניסה אוטומטית.</p></form></body></html>"""
 
