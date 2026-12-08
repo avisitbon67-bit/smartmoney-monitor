@@ -489,7 +489,10 @@ class TestSignals(unittest.TestCase):
         self.assertAlmostEqual(met["fcf_ttm"], 44)
         self.assertAlmostEqual(met["nd_ebitda"], 100 / 72)
         self.assertAlmostEqual(met["shares_chg_yoy"], -0.03)
-        self.assertNotIn("nd_ebitda", metrics(m, "financials"))                  # not meaningful for banks
+        fin = metrics(m, "financials")
+        self.assertNotIn("nd_ebitda", fin)                                         # not meaningful for banks
+        self.assertIsNone(fin["cash_conversion"])
+        self.assertIsNone(fin["fcf_ttm"])
         val = valuation(m, met, lambda d: 10.0, 10.0, "technology")
         self.assertAlmostEqual(val["pe"], 970 / 48)
         self.assertGreater(fund_score(met, val), 0)
