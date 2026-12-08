@@ -6,7 +6,12 @@ name: SmartMoney bot
 on:
   schedule:
     - cron: "7,37 * * * *"        # GitHub may start scheduled runs a few minutes late
-  workflow_dispatch: {}            # "Run workflow" button: refresh now
+  workflow_dispatch:                # "Run workflow" button: refresh now
+    inputs:
+      force:
+        description: "Jobs to run now even if not due (e.g. reports,insiders or all)"
+        required: false
+        default: "all"
   push:
     branches: [main]
     paths-ignore: [".keepalive", "**.md"]
@@ -63,7 +68,7 @@ jobs:
           PANEL_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           CFG=monitor.toml; [ -f "$CFG" ] || CFG=monitor.example.toml
-          python -m quantbot.monitor cloud-run --config "$CFG" --out site
+          python -m quantbot.monitor cloud-run --config "$CFG" --out site --force "${{ github.event.inputs.force }}"
           rm -rf state/edgar_cache
 
       - name: Save the bot's database

@@ -168,7 +168,7 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None) -> Path:
     return out
 
 
-def cloud_run(cfg, store, sched, now=None) -> list[str]:
+def cloud_run(cfg, store, sched, now=None, force: set[str] | None = None) -> list[str]:
     """One pass of the cloud bot: run every job whose interval has elapsed (options keep to US market
     hours plus an end-of-day snapshot), remember when each is next due. Returns the jobs that ran."""
     from datetime import datetime, timedelta, timezone
@@ -178,7 +178,8 @@ def cloud_run(cfg, store, sched, now=None) -> list[str]:
     ran = []
     for job in JOBS:
         prev = last.get(job)
-        due = prev is None or now >= datetime.fromisoformat(prev) + timedelta(minutes=sched.interval(job) - 2)
+        due = (prev is None or job in (force or set())
+               or now >= datetime.fromisoformat(prev) + timedelta(minutes=sched.interval(job) - 2))
         if not due:
             continue
         sched.run_job(store, job, force=False)
@@ -197,7 +198,10 @@ def cmd_cloud_run(args) -> int:
     _need_agent(cfg)
     store = MonitorStore(cfg.db_path)
     try:
-        ran = cloud_run(cfg, store, Scheduler(cfg))
+        force = {j.strip() for j in (args.force or "").split(",") if j.strip()}
+        if "all" in force:
+            force = set(JOBS)
+        ran = cloud_run(cfg, store, Scheduler(cfg), force=force)
         print("ran:", ", ".join(ran) or "nothing due")
         for j in store.jobs():
             print(f"   {j['job']:<10} {'ok ' if j['ok'] else 'ERR'} {j['message']}")
@@ -267,6 +271,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--out", default="panel.html")
     sp = add("cloud-run", cmd_cloud_run, "cloud bot: run the jobs that are due, then write the static site")
     sp.add_argument("--out", default="site")
+    sp.add_argument("--force", default="", help="comma-separated jobs to run even if not due, or 'all'")
     sp = add("export-site", cmd_export_site, "write the installable static site (index.html + data.json)")
     sp.add_argument("--out", default="site")
     sp = add("demo", cmd_demo, "panel with made-up data")
