@@ -26,12 +26,18 @@ HTML = Path(__file__).with_name("dashboard.html")
 JOBS = ("prices", "insiders", "holders", "funds_13f", "options", "reports")
 
 
+def ui_version() -> str:
+    import hashlib
+    return hashlib.sha1(HTML.read_bytes()).hexdigest()[:10]
+
+
 def render_html(payload: dict | None, mode: str = "server") -> str:
     """Panel HTML. With a payload the data is embedded (single-file export); otherwise the page loads
     api/data (bot on a computer, mode "server") or data.json next to it (cloud site, mode "static")."""
     html = HTML.read_text(encoding="utf-8")
     data = "null" if payload is None else json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
-    return html.replace("/*__DATA__*/null", data).replace('/*__MODE__*/"server"', json.dumps(mode))
+    return (html.replace("/*__DATA__*/null", data).replace('/*__MODE__*/"server"', json.dumps(mode))
+            .replace('/*__UI__*/""', json.dumps(ui_version())))
 
 
 def post_run(store: MonitorStore, cfg: MonitorConfig) -> dict:
