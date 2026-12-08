@@ -167,6 +167,7 @@ td.sym{font-weight:700;cursor:pointer}
 const EMBED = /*__DATA__*/null;
 const MODE = /*__MODE__*/"server";            // "server" (bot on a computer) | "static" (cloud site)
 const DATA_URL = MODE === "static" ? "data.json" : "api/data";
+const UI = /*__UI__*/"";                        // this page's version; data.json carries the latest one
 let D = null, tab = "overview", sector = "all", q = "", sev = "imp";
 const P = {}, sortState = {}, more = {};
 const sub = {ins:"ps", inst:"13f", fundKind:"all"};
@@ -212,6 +213,11 @@ async function load(){
     if (r.status === 401) { location.href = "./"; return; }
     const j = await r.json(); if (j.offline) throw new Error("offline");
     const fresh = !D || D.generated_at !== j.generated_at;
+    if (UI && j.ui_version && j.ui_version !== UI) {           // a newer app version was published: load it
+      let tried = ""; try { tried = sessionStorage.getItem("ui_reload") || ""; } catch(e) {}
+      if (tried !== j.ui_version) { try { sessionStorage.setItem("ui_reload", j.ui_version); } catch(e) {}
+        location.replace(location.pathname + "?v=" + j.ui_version); return; }
+    }
     D = j; const cached = r.headers.get("X-SMM-Cached") === "1";
     $("#offline").hidden = !cached; $("#state").classList.toggle("off", cached);
     if (fresh) for (const k in P) delete P[k];

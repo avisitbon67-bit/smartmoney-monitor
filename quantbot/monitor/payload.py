@@ -198,7 +198,8 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
                  "institutional": institutional_score(funds, s)}
         scores[s] = {"total": composite(parts), **parts}
 
-    core = {"generated_at": now_utc(), "today": today.isoformat(), "demo": demo,
+    from .server import ui_version
+    core = {"generated_at": now_utc(), "today": today.isoformat(), "demo": demo, "ui_version": ui_version(),
             "sectors": sectors, "companies": comps, "jobs": store.jobs(), "market": market,
             "tech": {s: {k: v for k, v in t.items() if k not in ("sma50", "sma200")} for s, t in tech.items()},
             "scores": scores, "fundamentals": fundamentals, "sector_medians": sec_med,
