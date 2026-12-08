@@ -198,6 +198,9 @@ def detect_unusual(chain: list[OptionQuote], asof: date, cfg: OptionsCfg,
     bearish-for-puts weight (``unknown_aggressor``)."""
     flow = OptionsFlow(flagged=[])
     for q in chain:
+        nums = (q.volume, q.open_interest, q.bid, q.ask, q.last, q.strike, q.underlying_price)
+        if not all(math.isfinite(x) for x in nums):
+            continue                    # free feeds leave gaps (NaN); a gap must not poison the totals
         flow.call_volume += q.volume if q.right == "C" else 0.0
         flow.put_volume += q.volume if q.right == "P" else 0.0
         dte = (q.expiry - asof).days
@@ -252,6 +255,15 @@ class CsvOptionsProvider:
                             float(r.last), float(r.underlying_price)) for r in d.itertuples()]
 
 
+def _f(x) -> float:
+    """float, with None / NaN / junk as 0 (Yahoo leaves volume and open interest empty on quiet contracts)."""
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return 0.0
+    return v if math.isfinite(v) else 0.0
+
+
 class YFinanceOptionsProvider:
     """Free but unofficial and rate-limited; fine for experiments, not for production."""
 
@@ -271,9 +283,8 @@ class YFinanceOptionsProvider:
             oc = t.option_chain(exp)
             for right, df in (("C", oc.calls), ("P", oc.puts)):
                 for r in df.itertuples():
-                    out.append(OptionQuote(symbol, e, float(r.strike), right, float(r.volume or 0),
-                                           float(r.openInterest or 0), float(r.bid or 0), float(r.ask or 0),
-                                           float(r.lastPrice or 0), px))
+                    out.append(OptionQuote(symbol, e, _f(r.strike), right, _f(r.volume), _f(r.openInterest),
+                                           _f(r.bid), _f(r.ask), _f(r.lastPrice), px))
         return out
 
 

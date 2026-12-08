@@ -211,7 +211,11 @@ def job_options(store: MonitorStore, cfg: MonitorConfig, provider=None, asof: da
         if not chain:
             continue
         hist = [h["net_signed_premium"] for h in store.options_history(sym, asof.isoformat(), cfg.options.history_days)]
-        flow = detect_unusual(chain, asof, cfg.options, hist_net=hist)
+        try:
+            flow = detect_unusual(chain, asof, cfg.options, hist_net=hist)
+        except Exception as exc:  # noqa: BLE001  (one bad chain must not stop the other 164)
+            log.warning("options %s: %s", sym, exc)
+            continue
         store.upsert_options_daily([{"asof": asof.isoformat(), "symbol": sym, "net_signed_premium": flow.net_signed_premium,
                                      "flagged_premium": flow.flagged_premium, "call_volume": flow.call_volume,
                                      "put_volume": flow.put_volume, "n_flagged": flow.n_flagged, "score": flow.score}])

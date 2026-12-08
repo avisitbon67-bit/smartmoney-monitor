@@ -24,8 +24,8 @@ SECTOR_NAMES_HE = {
 DEFAULT_UNIVERSE: dict[str, list[str]] = {
     "technology": ["NVDA", "MSFT", "AAPL", "AVGO", "ORCL", "PLTR", "AMD", "MU", "CSCO", "IBM",
                    "CRM", "AMAT", "LRCX", "INTU", "QCOM"],
-    "communication": ["GOOGL", "META", "NFLX", "TMUS", "DIS", "T", "VZ", "CMCSA", "CHTR", "EA",
-                      "TTWO", "WBD", "RBLX", "LYV", "OMC"],
+    "communication": ["GOOGL", "META", "NFLX", "TMUS", "DIS", "T", "VZ", "CMCSA", "CHTR", "TKO",
+                      "TTWO", "FOXA", "RBLX", "LYV", "OMC"],
     "consumer_discretionary": ["AMZN", "TSLA", "HD", "MCD", "BKNG", "TJX", "LOW", "SBUX", "NKE", "ABNB",
                                "ORLY", "DASH", "MAR", "GM", "HLT"],
     "consumer_staples": ["WMT", "COST", "PG", "KO", "PEP", "PM", "MO", "MDLZ", "CL", "MNST",
@@ -41,7 +41,7 @@ DEFAULT_UNIVERSE: dict[str, list[str]] = {
     "materials": ["LIN", "SHW", "NEM", "ECL", "APD", "FCX", "CTVA", "MLM", "VMC", "NUE",
                   "DD", "PPG", "IP", "DOW", "IFF"],
     "real_estate": ["PLD", "AMT", "WELL", "EQIX", "SPG", "O", "PSA", "DLR", "CCI", "CBRE",
-                    "VICI", "EXR", "AVB", "IRM", "VTR"],
+                    "VICI", "EXR", "EQR", "IRM", "VTR"],
     "utilities": ["NEE", "SO", "DUK", "CEG", "VST", "AEP", "SRE", "D", "EXC", "XEL",
                   "PEG", "ETR", "ED", "PCG", "WEC"],
 }
@@ -49,7 +49,7 @@ DEFAULT_UNIVERSE: dict[str, list[str]] = {
 # Wider pools for refresh-universe (re-ranked by market cap, top N kept).
 EXTRA_CANDIDATES: dict[str, list[str]] = {
     "technology": ["ACN", "ADBE", "TXN", "NOW", "KLAC", "ADI", "ANET", "PANW", "CRWD", "APP", "INTC", "SNPS", "CDNS", "DELL"],
-    "communication": ["CHTR", "FOXA", "NWSA", "TKO", "PINS", "SNAP", "MTCH", "IPG"],
+    "communication": ["EA", "WBD", "NWSA", "PINS", "SNAP", "MTCH", "IPG"],
     "consumer_discretionary": ["CMG", "AZO", "ROST", "F", "RCL", "YUM", "DHI", "LEN", "LULU", "EBAY"],
     "consumer_staples": ["KHC", "SYY", "HSY", "STZ", "ADM", "KVUE", "CHD", "EL", "DG", "DLTR"],
     "energy": ["HAL", "DVN", "TRGP", "EQT", "CTRA", "EXE"],
@@ -57,7 +57,7 @@ EXTRA_CANDIDATES: dict[str, list[str]] = {
     "health_care": ["MDT", "CVS", "ELV", "CI", "BMY", "ZTS", "HCA", "REGN", "MCK", "COR", "BDX", "IDXX"],
     "industrials": ["ITW", "GD", "NOC", "EMR", "CSX", "NSC", "FDX", "UPS", "MMM", "CTAS", "PWR", "TDG", "HWM"],
     "materials": ["CRH", "ALB", "LYB", "STLD", "BALL", "AMCR", "PKG", "MOS", "CF"],
-    "real_estate": ["SBAC", "EQR", "MAA", "WY", "ARE", "INVH", "ESS", "KIM"],
+    "real_estate": ["SBAC", "AVB", "MAA", "WY", "ARE", "INVH", "ESS", "KIM"],
     "utilities": ["PPL", "EIX", "AWK", "DTE", "AEE", "FE", "ES", "CNP", "NRG", "ATO"],
 }
 
