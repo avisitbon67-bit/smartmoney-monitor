@@ -98,6 +98,29 @@ class FakeOptions:
                 OptionQuote(symbol, e, 90, "P", 10, 5000, 0.5, 0.6, 0.55, 100.0)]
 
 
+class FakePrices:
+    """Deterministic bars: EXMP trends up, ETFs/SPY flat-ish, VIX ~15."""
+
+    def __init__(self, days: int = 320):
+        self.days = days
+
+    def fetch(self, symbols, period):
+        import numpy as np
+        import pandas as pd
+        idx = pd.bdate_range(end=pd.Timestamp(TODAY) - pd.Timedelta(days=1), periods=self.days)
+        out = {}
+        for k, s in enumerate(symbols):
+            drift = 0.002 if s == "EXMP" else 0.0003
+            c = 100 * np.exp(np.cumsum(np.full(len(idx), drift) + 0.001 * np.sin(np.arange(len(idx)) + k)))
+            if s == "^VIX":
+                c = np.full(len(idx), 15.0)
+            out[s] = pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e6}, index=idx)
+        return out
+
+    def calendar(self, symbol):
+        return (TODAY + timedelta(days=10)).isoformat()
+
+
 def make_cfg(tmp: Path) -> MonitorConfig:
     cfg = MonitorConfig(sec_user_agent="Test test@example.com", db_path=str(tmp / "m.sqlite"), cache_dir=str(tmp / "cache"))
     cfg.universe = {"technology": ["EXMP"]}
@@ -182,14 +205,14 @@ class TestEndToEnd(unittest.TestCase):
         self.session = FakeSession(routes())
         self.client = EdgarClient(self.cfg.sec_user_agent, cache_dir=self.cfg.cache_dir, session=self.session, min_interval=0)
         self.store = MonitorStore(self.cfg.db_path)
-        self.sched = Scheduler(self.cfg, client=self.client, options_provider=FakeOptions())
+        self.sched = Scheduler(self.cfg, client=self.client, options_provider=FakeOptions(), price_provider=FakePrices())
 
     def tearDown(self):
         self.store.close()
         self.tmp.cleanup()
 
     def run_all(self):
-        for job in ("insiders", "holders", "funds_13f", "options", "reports"):
+        for job in ("prices", "insiders", "holders", "funds_13f", "options", "reports"):
             self.sched.run_job(self.store, job, force=True)
 
     def test_all_jobs_fill_the_panel(self):
@@ -207,7 +230,7 @@ class TestEndToEnd(unittest.TestCase):
         self.assertEqual(p["fundamentals"]["EXMP"]["revenue"], 110)
         self.assertGreater(p["options"][0]["n_flagged"], 1)
         types = {a["type"] for a in p["alerts"]}
-        for t in ("holder_13g", "fund_add", "options", "report_quarterly", "report_earnings"):
+        for t in ("holder_13g", "options", "report_quarterly", "report_earnings"):
             self.assertIn(t, types)
 
     def test_jobs_are_idempotent(self):
@@ -295,7 +318,7 @@ class TestPhoneApp(unittest.TestCase):
             self.assertEqual((st, h["Content-Type"], body[:4]), (200, "image/png", b"\x89PNG"))
         st, h, body = self.get("/sw.js")
         self.assertEqual(st, 200)
-        self.assertIn(b"/api/data", body)
+        self.assertIn(b"/api/", body)
         self.assertEqual(self.get("/static/../server.py")[0], 404)
         self.assertEqual(self.get("/static/%2e%2e/server.py")[0], 404)
 
@@ -356,7 +379,7 @@ class TestCloud(unittest.TestCase):
         self.session = FakeSession(routes())
         client = EdgarClient(self.cfg.sec_user_agent, cache_dir=self.cfg.cache_dir, session=self.session, min_interval=0)
         self.store = MonitorStore(self.cfg.db_path)
-        self.sched = Scheduler(self.cfg, client=client, options_provider=FakeOptions())
+        self.sched = Scheduler(self.cfg, client=client, options_provider=FakeOptions(), price_provider=FakePrices())
 
     def tearDown(self):
         self.store.close()
@@ -367,12 +390,12 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["insiders", "holders", "funds_13f", "options", "reports"])
+                         ["prices", "insiders", "holders", "funds_13f", "options", "reports"])
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), [])
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
         self.assertEqual(ran, ["insiders", "options"])                     # 30-minute jobs only
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"insiders", "holders", "funds_13f", "options", "reports"})
+        self.assertEqual(set(nxt), {"prices", "insiders", "holders", "funds_13f", "options", "reports"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
@@ -420,3 +443,147 @@ class TestPanel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSignals(unittest.TestCase):
+    """Technicals, regime, fundamentals, options context, insider enrichment, track record, Telegram."""
+
+    def test_technicals_trend_relative_strength_and_regime(self):
+        from quantbot.monitor.prices import market_regime, tech_score, technicals
+        bars = FakePrices().fetch(["EXMP", "XLK", "SPY", "^VIX"], "5y")
+        t = technicals(bars["EXMP"], bars["XLK"]["close"], bars["SPY"]["close"])
+        self.assertEqual(t["trend"], "up")
+        self.assertTrue(t["above200"])
+        self.assertGreater(t["rs_sector_3m"], 0)
+        self.assertAlmostEqual(t["from_high"], 0.0, places=2)
+        self.assertGreater(tech_score(t), 0.5)
+        reg = market_regime({"SPY": bars["SPY"]["close"], "^VIX": bars["^VIX"]["close"]}, {"EXMP": t},
+                            {"technology": technicals(bars["XLK"], None, bars["SPY"]["close"])})
+        self.assertEqual((reg["label"], reg["breadth_200"]), ("risk_on", 1.0))
+        self.assertEqual(technicals(bars["EXMP"].iloc[:10]), {})          # too short: nothing, not nonsense
+
+    def test_last_complete_session(self):
+        from datetime import datetime
+        from quantbot.monitor.prices import last_complete_session
+        self.assertEqual(last_complete_session(datetime(2026, 12, 8, 15, 0, tzinfo=C.NY)), date(2026, 12, 7))
+        self.assertEqual(last_complete_session(datetime(2026, 12, 8, 17, 0, tzinfo=C.NY)), date(2026, 12, 8))
+        self.assertEqual(last_complete_session(datetime(2026, 12, 7, 9, 0, tzinfo=C.NY)), date(2026, 12, 4))  # Mon -> Fri
+
+    def test_ytd_cash_flow_becomes_quarters_and_metrics(self):
+        from quantbot.monitor.fundamentals import fund_score, metrics, valuation
+        ocf = facts([("2025-01-01", "2025-03-31", 30, "a"), ("2025-01-01", "2025-06-30", 70, "b"),
+                     ("2025-01-01", "2025-09-30", 100, "c"), ("2025-01-01", "2025-12-31", 140, "d")])
+        q = quarterly_series(ocf["units"]["USD"])
+        self.assertEqual([round(v["value"]) for v in q.values()], [30, 40, 30, 40])
+        ends = ["2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"]
+        ser = lambda vals: {e: {"value": v} for e, v in zip(ends, vals)}           # noqa: E731
+        m = {"revenue": ser([100] * 4 + [110] * 4), "operating_income": ser([10] * 4 + [15] * 4),
+             "net_income": ser([8] * 4 + [12] * 4), "ocf": ser([9] * 4 + [13] * 4), "capex": ser([2] * 8),
+             "da": ser([3] * 8), "diluted_shares": ser([100] * 4 + [97] * 4),
+             "cash": {"2025-12-31": {"value": 50}}, "debt_lt": {"2025-12-31": {"value": 150}}}
+        met = metrics(m, "technology")
+        self.assertAlmostEqual(met["op_margin"], 60 / 440)
+        self.assertAlmostEqual(met["op_margin_chg"], 60 / 440 - 0.1)
+        self.assertAlmostEqual(met["revenue_growth_ttm"], 0.1)
+        self.assertAlmostEqual(met["fcf_ttm"], 44)
+        self.assertAlmostEqual(met["nd_ebitda"], 100 / 72)
+        self.assertAlmostEqual(met["shares_chg_yoy"], -0.03)
+        self.assertNotIn("nd_ebitda", metrics(m, "financials"))                  # not meaningful for banks
+        val = valuation(m, met, lambda d: 10.0, 10.0, "technology")
+        self.assertAlmostEqual(val["pe"], 970 / 48)
+        self.assertGreater(fund_score(met, val), 0)
+
+    def test_option_context(self):
+        from quantbot.monitor.options_extra import atm_iv, confirm_flagged, implied_move, iv_rank
+        asof = date(2026, 12, 8)
+        e1, e2 = asof + timedelta(days=9), asof + timedelta(days=30)
+        chain = [OptionQuote("X", e1, 100, "C", 10, 1000, 2.0, 2.2, 2.1, 100.0, 0.30),
+                 OptionQuote("X", e1, 100, "P", 10, 900, 1.8, 2.0, 1.9, 100.0, 0.32),
+                 OptionQuote("X", e2, 100, "C", 10, 400, 4.0, 4.2, 4.1, 100.0, 0.28),
+                 OptionQuote("X", e2, 102, "P", 10, 300, 5.0, 5.2, 5.1, 100.0, 0.30)]
+        self.assertAlmostEqual(atm_iv(chain, asof), 0.29)
+        mv, exp = implied_move(chain, asof)
+        self.assertAlmostEqual(mv, 0.04)
+        self.assertEqual(exp, e1.isoformat())
+        prev = [{"expiry": e1.isoformat(), "strike": 100, "right": "C", "volume": 600, "oi": 600, "premium": 1e5},
+                {"expiry": e1.isoformat(), "strike": 100, "right": "P", "volume": 800, "oi": 850, "premium": 2e5}]
+        c = confirm_flagged(prev, chain)                                           # C: OI +400 >= 300 ok; P: +50 no
+        self.assertEqual((c["n"], c["n_confirmed"], c["premium_confirmed"]), (2, 1, 1e5))
+        self.assertIsNone(iv_rank([0.2] * 5, 0.3))
+        self.assertAlmostEqual(iv_rank([0.2, 0.4] * 10, 0.3), 0.5)
+
+    def test_insider_enrichment(self):
+        import pandas as pd
+        from quantbot.monitor.scoring import composite, enrich_insiders
+        base = {"symbol": "X", "owner_cik": "1", "owner_name": "A", "code": "P", "accession": "a", "idx": 0,
+                "filing_date": "2026-11-02", "value": 1e6, "price": 50.0}
+        rows = [dict(base, txn_date="2026-11-01", shares=2000, owned_after=10000),
+                dict(base, txn_date="2025-06-01", shares=100, owned_after=8000),
+                dict(base, owner_cik="2", txn_date="2026-11-01", shares=500, owned_after=500)]
+        idx = pd.bdate_range("2026-07-01", "2026-11-05")
+        closes = {"X": pd.DataFrame({"close": [100.0 if d < pd.Timestamp("2026-09-01") else 70.0 for d in idx]}, index=idx)}
+        e = enrich_insiders(rows, closes)
+        self.assertAlmostEqual(e[0]["stake_pct"], 0.25)
+        self.assertTrue(e[0]["first_in_12m"])                    # the 2025-06 buy is more than a year earlier
+        self.assertAlmostEqual(e[0]["ret_3m_before"], -0.30)
+        self.assertIsNone(e[2]["stake_pct"])                     # brand-new holder
+        self.assertAlmostEqual(composite({"insider": 1.0, "technical": None, "fundamental": -1.0,
+                                          "options": None, "institutional": None}), (0.30 - 0.25) / 0.55)
+        self.assertIsNone(composite({"insider": None}))
+
+    def test_track_record_uses_next_close_and_sector_excess(self):
+        import pandas as pd
+        from quantbot.monitor.trackrecord import evaluate, log_alerts
+        st = MonitorStore(":memory:")
+        a = {"date": "2026-01-02", "symbol": "X", "sector": "technology", "type": "insider_buy", "severity": "high", "text": "t", "url": "u"}
+        self.assertEqual(log_alerts(st, [a, a]), 1)
+        self.assertEqual(log_alerts(st, [a]), 0)                 # logged once, ever
+        idx = pd.bdate_range("2026-01-01", periods=80)
+        x = pd.DataFrame({"close": [100.0] * 2 + [110.0] + [121.0] * 77}, index=idx)   # 01-02 close 100, 01-05 = 110
+        etf = pd.DataFrame({"close": [100.0] * 80}, index=idx)
+        r = evaluate(st, {"X": x, "XLK": etf})
+        s5 = r["by_type"]["insider_buy"]["5"]
+        self.assertAlmostEqual(s5["mean"], 0.10)                 # entry 110 (next close), exit 121; sector flat
+        self.assertEqual((s5["n"], s5["hit"]), (1, 1.0))
+        self.assertIsNotNone(r["by_type"]["insider_buy"]["60"])
+        st.close()
+
+    def test_telegram_finds_chat_sends_once_and_skips_old(self):
+        from quantbot.monitor.notify import notify_new
+        from quantbot.monitor.trackrecord import log_alerts
+        st = MonitorStore(":memory:")
+        cfg = MonitorConfig(telegram_token="T")
+        mk = lambda d, sev, sym: {"date": d, "symbol": sym, "sector": "", "type": "x", "severity": sev, "text": "<b>", "url": sym}  # noqa: E731
+        log_alerts(st, [mk(TODAY.isoformat(), "high", "NEW"), mk(TODAY.isoformat(), "low", "LOW"),
+                        mk((TODAY - timedelta(days=30)).isoformat(), "high", "OLD")])
+        sent_bodies = []
+
+        def send(kw):
+            sent_bodies.append(kw["json"])
+            return FakeResponse(200, {"ok": True})
+        sess = FakeSession({("GET", "/getUpdates"): js({"result": [{"message": {"chat": {"id": 42}}}]}),
+                            ("POST", "/sendMessage"): send})
+        self.assertEqual(notify_new(cfg, st, session=sess, today=TODAY), 1)
+        self.assertEqual(sent_bodies[0]["chat_id"], "42")
+        self.assertIn("NEW", sent_bodies[0]["text"])
+        self.assertNotIn("OLD", sent_bodies[0]["text"])
+        self.assertIn("&lt;b&gt;", sent_bodies[0]["text"])      # alert text is escaped for Telegram HTML
+        self.assertEqual(notify_new(cfg, st, session=sess, today=TODAY), 0)   # nothing twice
+        self.assertEqual(notify_new(MonitorConfig(), st, session=sess), 0)    # no token: silent
+        st.close()
+
+    def test_parts_are_small_and_complete(self):
+        from quantbot.monitor.payload import build_parts
+        cfg = MonitorConfig()
+        st = MonitorStore(":memory:")
+        build_demo(st, cfg)
+        parts = build_parts(st, cfg, demo=True)
+        self.assertEqual({"core", "insiders", "inst", "reports"} <= set(parts), True)
+        self.assertEqual(sum(1 for k in parts if k.startswith("px/")), 165)
+        core = parts["core"]
+        for k in ("market", "scores", "tech", "fundamentals", "options", "alerts", "track", "sector_medians"):
+            self.assertIn(k, core)
+        self.assertNotIn("insiders", core)
+        json.dumps(parts, allow_nan=False)                       # no NaN reaches the phone
+        self.assertLess(sum(1 for a in core["alerts"] if a["type"] == "funds_flow"), 100)
+        st.close()

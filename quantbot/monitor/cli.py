@@ -22,8 +22,8 @@ from pathlib import Path
 
 from .config import load_monitor_config
 from .db import MonitorStore
-from .payload import build_payload
-from .server import JOBS, Scheduler, render_html, serve
+from .payload import build_parts, build_payload
+from .server import JOBS, Scheduler, post_run, render_html, serve
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "monitor.example.toml"
 
@@ -94,6 +94,7 @@ def cmd_collect(args) -> int:
     for j in jobs:
         print(f"-> {j} ...", flush=True)
         sched.run_job(store, j, force=True)
+    print("post-run:", post_run(store, cfg))
     for j in store.jobs():
         print(f"   {j['job']:<10} {'ok ' if j['ok'] else 'ERR'} {j['message']}")
     store.close()
@@ -139,16 +140,25 @@ def cmd_export(args) -> int:
     return 0
 
 
-def export_site(store, cfg, out: str | Path, payload: dict | None = None) -> Path:
-    """Static, installable copy of the panel for any static host (GitHub Pages):
-    index.html + data.json + sw.js + static/ (manifest, icons). All paths relative."""
+def export_site(store, cfg, out: str | Path, parts: dict | None = None) -> Path:
+    """Static, installable copy of the panel for any static host (GitHub Pages): index.html, data.json
+    (core), insiders/inst/reports.json, px/<SYMBOL>.json, sw.js and static/. All paths relative."""
     from .server import STATIC
 
     out = Path(out)
+    if (out / "px").exists():
+        shutil.rmtree(out / "px")
     (out / "static").mkdir(parents=True, exist_ok=True)
-    p = payload if payload is not None else build_payload(store, cfg)
-    p["next_run"] = store.kv_get("cloud_next_run", {})
-    (out / "data.json").write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
+    (out / "px").mkdir(parents=True, exist_ok=True)
+    parts = parts if parts is not None else build_parts(store, cfg)
+    for name, obj in parts.items():
+        if name == "core":
+            obj = dict(obj)
+            obj["next_run"] = store.kv_get("cloud_next_run", {})
+            target = out / "data.json"
+        else:
+            target = out / f"{name}.json"
+        target.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (out / "index.html").write_text(render_html(None, mode="static"), encoding="utf-8")
     shutil.copy(STATIC / "sw.js", out / "sw.js")
     for f in STATIC.iterdir():
@@ -174,6 +184,8 @@ def cloud_run(cfg, store, sched, now=None) -> list[str]:
         sched.run_job(store, job, force=False)
         last[job] = now.isoformat()
         ran.append(job)
+    if ran:
+        post_run(store, cfg)
     store.kv_set("cloud_last_run", last)
     store.kv_set("cloud_next_run", {j: (datetime.fromisoformat(last[j]) + timedelta(minutes=sched.interval(j))).isoformat()
                                     for j in last})
@@ -213,6 +225,7 @@ def cmd_demo(args) -> int:
     cfg = _cfg(args)
     store = MonitorStore(":memory:")
     build_demo(store, cfg, seed=args.seed)
+    post_run(store, cfg)                       # logs the (made-up) alerts so the track-record tab has content
     Path(args.out).write_text(render_html(build_payload(store, cfg, demo=True)), encoding="utf-8")
     print(f"wrote {args.out} (MADE-UP demo data)")
     return 0

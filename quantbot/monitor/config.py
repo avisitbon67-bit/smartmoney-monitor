@@ -32,6 +32,7 @@ DEFAULT_FUNDS: dict[str, str] = {
 
 @dataclass
 class Intervals:            # minutes between runs of each job
+    prices: int = 60
     insiders: int = 30
     holders: int = 60       # Schedule 13D / 13G on the tracked companies
     funds_13f: int = 720
@@ -58,8 +59,12 @@ class MonitorConfig:
     cache_dir: str = "state/edgar_cache"
     host: str = "127.0.0.1"
     port: int = 8050
+    telegram_token: str = ""                # from the TELEGRAM_BOT_TOKEN secret, never from a file
+    telegram_chat_id: str = ""
     access_token: str = ""                   # required when the panel listens beyond this machine (phone app)
-    insider_days: int = 90
+    insider_days: int = 90                   # shown in the panel
+    insider_collect_days: int = 365          # collected (to know whether a buy is the first in a year)
+    telegram_min_severity: str = "high"     # high | medium
     holders_days: int = 365
     reports_days: int = 400
     universe: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_UNIVERSE.items()})
@@ -84,6 +89,8 @@ def load_monitor_config(path: str | Path | None) -> MonitorConfig:
     # environment overrides (cloud runs keep the contact e-mail in a secret, not in the repository)
     if os.environ.get("SEC_USER_AGENT"):
         cfg.sec_user_agent = os.environ["SEC_USER_AGENT"].strip()
+    cfg.telegram_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    cfg.telegram_chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if os.environ.get("MONITOR_DB_PATH"):
         cfg.db_path = os.environ["MONITOR_DB_PATH"]
     return cfg

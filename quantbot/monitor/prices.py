@@ -1,0 +1,178 @@
+"""Daily prices, technical context per company and the market regime (pure functions + one job).
+
+Everything here is computed from COMPLETED daily bars (split/dividend adjusted), so a value never
+depends on the bar that is still forming.
+"""
+from __future__ import annotations
+
+import logging
+import math
+from datetime import date, timedelta
+
+import numpy as np
+import pandas as pd
+
+log = logging.getLogger(__name__)
+
+SECTOR_ETF = {"technology": "XLK", "communication": "XLC", "consumer_discretionary": "XLY",
+              "consumer_staples": "XLP", "energy": "XLE", "financials": "XLF", "health_care": "XLV",
+              "industrials": "XLI", "materials": "XLB", "real_estate": "XLRE", "utilities": "XLU"}
+MARKET = ["SPY", "^VIX"]
+COLS = ["symbol", "date", "open", "high", "low", "close", "volume"]
+
+
+# ----------------------------------------------------------------------------------
+# provider
+# ----------------------------------------------------------------------------------
+class YFinancePrices:
+    """Batch daily bars from Yahoo (unofficial). fetch() -> {symbol: DataFrame[open,high,low,close,volume]}."""
+
+    def fetch(self, symbols: list[str], period: str) -> dict[str, pd.DataFrame]:
+        import yfinance as yf  # lazy, optional
+
+        out: dict[str, pd.DataFrame] = {}
+        for i in range(0, len(symbols), 60):
+            chunk = symbols[i:i + 60]
+            df = yf.download(chunk, period=period, interval="1d", auto_adjust=True, group_by="ticker",
+                             threads=True, progress=False)
+            for s in chunk:
+                try:
+                    d = df[s] if isinstance(df.columns, pd.MultiIndex) else df
+                except KeyError:
+                    continue
+                d = d.rename(columns=str.lower)[["open", "high", "low", "close", "volume"]].dropna(subset=["close"])
+                if len(d):
+                    out[s] = d
+        return out
+
+    def calendar(self, symbol: str) -> str | None:
+        """Next earnings date (YYYY-MM-DD) or None."""
+        import yfinance as yf  # lazy
+
+        cal = yf.Ticker(symbol).calendar
+        dates = (cal or {}).get("Earnings Date") if isinstance(cal, dict) else None
+        if dates:
+            return str(pd.Timestamp(dates[0]).date())
+        return None
+
+
+def frames_to_rows(frames: dict[str, pd.DataFrame], last_complete: date) -> list[dict]:
+    rows = []
+    for sym, d in frames.items():
+        for ts, r in d.iterrows():
+            day = pd.Timestamp(ts).date()
+            if day > last_complete or not math.isfinite(float(r["close"])):
+                continue
+            rows.append({"symbol": sym, "date": day.isoformat(), "open": _num(r["open"]), "high": _num(r["high"]),
+                         "low": _num(r["low"]), "close": float(r["close"]), "volume": _num(r["volume"])})
+    return rows
+
+
+def _num(x) -> float:
+    try:
+        v = float(x)
+        return v if math.isfinite(v) else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def last_complete_session(now_ny) -> date:
+    """US session date whose bar is final: today after 16:30 New York time, otherwise the previous day."""
+    d = now_ny.date()
+    if now_ny.hour * 60 + now_ny.minute < 16 * 60 + 30:
+        d -= timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+# ----------------------------------------------------------------------------------
+# technicals (pure)
+# ----------------------------------------------------------------------------------
+def _ret(s: pd.Series, n: int) -> float | None:
+    if len(s) <= n or s.iloc[-n - 1] <= 0:
+        return None
+    return float(s.iloc[-1] / s.iloc[-n - 1] - 1.0)
+
+
+def rsi(close: pd.Series, n: int = 14) -> float | None:
+    if len(close) <= n:
+        return None
+    d = close.diff().dropna()
+    up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean().iloc[-1]
+    dn = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean().iloc[-1]
+    if dn == 0:
+        return 100.0
+    return float(100 - 100 / (1 + up / dn))
+
+
+def technicals(bars: pd.DataFrame, sector: pd.Series | None = None, market: pd.Series | None = None) -> dict:
+    """bars: date-indexed open/high/low/close/volume (oldest first). Returns a flat dict of indicators."""
+    c = bars["close"].astype(float)
+    if len(c) < 30:
+        return {}
+    last = float(c.iloc[-1])
+    sma50 = float(c.rolling(50).mean().iloc[-1]) if len(c) >= 50 else None
+    sma200 = float(c.rolling(200).mean().iloc[-1]) if len(c) >= 200 else None
+    win = c.iloc[-252:]
+    hi, lo = float(win.max()), float(win.min())
+    tr = pd.concat([bars["high"] - bars["low"], (bars["high"] - c.shift()).abs(), (bars["low"] - c.shift()).abs()], axis=1).max(axis=1)
+    atr = float(tr.rolling(14).mean().iloc[-1]) if len(c) > 15 else None
+    vol = bars["volume"].astype(float)
+    vol_ratio = float(vol.iloc[-5:].mean() / vol.iloc[-55:-5].mean()) if len(vol) >= 60 and vol.iloc[-55:-5].mean() > 0 else None
+    rv = float(np.log(c).diff().iloc[-20:].std() * math.sqrt(252)) if len(c) > 21 else None
+
+    if sma50 and sma200:
+        trend = "up" if last > sma50 > sma200 else "down" if last < sma50 < sma200 else "mixed"
+    elif sma50:
+        trend = "up" if last > sma50 else "down"
+    else:
+        trend = "mixed"
+
+    def rel(bench: pd.Series | None, n: int) -> float | None:
+        if bench is None:
+            return None
+        b = bench.reindex(c.index).ffill()
+        r1, r2 = _ret(c, n), _ret(b.dropna(), n)
+        return None if r1 is None or r2 is None else r1 - r2
+
+    return {"close": last, "date": str(pd.Timestamp(c.index[-1]).date()), "sma50": sma50, "sma200": sma200,
+            "trend": trend, "above200": (last > sma200) if sma200 else None,
+            "ret_1m": _ret(c, 21), "ret_3m": _ret(c, 63), "ret_6m": _ret(c, 126), "ret_12m": _ret(c, 252),
+            "from_high": last / hi - 1.0, "from_low": last / lo - 1.0, "rsi": rsi(c), "atr_pct": (atr / last) if atr else None,
+            "vol_ratio": vol_ratio, "rv20": rv,
+            "rs_sector_3m": rel(sector, 63), "rs_market_3m": rel(market, 63), "rs_market_6m": rel(market, 126)}
+
+
+def tech_score(t: dict) -> float:
+    """[-1, 1]: trend structure + relative strength. A display aid, not a tested trading rule."""
+    if not t:
+        return 0.0
+    s = {"up": 0.5, "mixed": 0.0, "down": -0.5}[t["trend"]]
+    rs = t.get("rs_sector_3m")
+    if rs is not None:
+        s += 0.5 * math.tanh(rs / 0.10)
+    return max(-1.0, min(1.0, s))
+
+
+def market_regime(closes: dict[str, pd.Series], universe_tech: dict[str, dict], sector_tech: dict[str, dict]) -> dict:
+    spy, vix = closes.get("SPY"), closes.get("^VIX")
+    out: dict = {}
+    if spy is not None and len(spy) >= 200:
+        s = float(spy.iloc[-1])
+        m200 = float(spy.rolling(200).mean().iloc[-1])
+        out.update({"spy": s, "spy_vs_200": s / m200 - 1.0, "spy_ret_1m": _ret(spy, 21), "spy_from_high": s / float(spy.iloc[-252:].max()) - 1.0})
+    if vix is not None and len(vix):
+        out["vix"] = float(vix.iloc[-1])
+        out["vix_pctile"] = float((vix.iloc[-252:] <= vix.iloc[-1]).mean())
+    flags = [t["above200"] for t in universe_tech.values() if t.get("above200") is not None]
+    if flags:
+        out["breadth_200"] = sum(flags) / len(flags)
+    out["sectors"] = sorted(({"sector": k, "ret_1m": v.get("ret_1m"), "ret_3m": v.get("ret_3m"),
+                              "rs_3m": v.get("rs_market_3m"), "trend": v.get("trend")} for k, v in sector_tech.items()),
+                            key=lambda x: -(x["rs_3m"] if x["rs_3m"] is not None else -9))
+    up = out.get("spy_vs_200", 0) > 0
+    calm = out.get("vix", 20) < 22
+    broad = out.get("breadth_200", 0.5) >= 0.5
+    out["label"] = ("risk_on" if up and calm and broad else "risk_off" if (not up and not calm) else "neutral")
+    return out

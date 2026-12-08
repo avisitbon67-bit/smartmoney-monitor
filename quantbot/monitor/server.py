@@ -18,12 +18,12 @@ from urllib.parse import parse_qs, urlsplit
 from . import collectors as C
 from .config import MonitorConfig, is_local
 from .db import MonitorStore
-from .payload import build_payload
+from .payload import build_parts
 from .universe import all_symbols
 
 log = logging.getLogger(__name__)
 HTML = Path(__file__).with_name("dashboard.html")
-JOBS = ("insiders", "holders", "funds_13f", "options", "reports")
+JOBS = ("prices", "insiders", "holders", "funds_13f", "options", "reports")
 
 
 def render_html(payload: dict | None, mode: str = "server") -> str:
@@ -34,9 +34,27 @@ def render_html(payload: dict | None, mode: str = "server") -> str:
     return html.replace("/*__DATA__*/null", data).replace('/*__MODE__*/"server"', json.dumps(mode))
 
 
+def post_run(store: MonitorStore, cfg: MonitorConfig) -> dict:
+    """After collecting: remember every alert (track record) and push the important new ones to Telegram."""
+    import os
+
+    from .notify import notify_new
+    from .trackrecord import log_alerts
+
+    out = {"logged": 0, "sent": 0}
+    try:
+        core = build_parts(store, cfg, with_track=False)["core"]
+        out["logged"] = log_alerts(store, core["alerts"])
+        out["sent"] = notify_new(cfg, store, panel_url=os.environ.get("PANEL_URL", ""))
+    except Exception as exc:  # noqa: BLE001 - reporting must never break collection
+        log.error("post-run failed: %s", exc)
+    return out
+
+
 class Scheduler:
-    def __init__(self, cfg: MonitorConfig, client=None, options_provider=None):
+    def __init__(self, cfg: MonitorConfig, client=None, options_provider=None, price_provider=None):
         self.cfg, self.client, self.options_provider = cfg, client, options_provider
+        self.price_provider = price_provider
         self.stop = threading.Event()
         self.wake = threading.Event()
         self.forced: set[str] = set()
@@ -63,7 +81,8 @@ class Scheduler:
             if changed or stale:
                 C.sync_companies(client, store, self.cfg)      # ticker -> CIK, weekly
                 store.kv_set("companies_synced", datetime.now(timezone.utc).isoformat())
-            n = {"insiders": lambda: C.job_insiders(client, store, self.cfg),
+            n = {"prices": lambda: C.job_prices(store, self.cfg, self.price_provider),
+                 "insiders": lambda: C.job_insiders(client, store, self.cfg),
                  "holders": lambda: C.job_holders(client, store, self.cfg),
                  "funds_13f": lambda: C.job_funds(client, store, self.cfg),
                  "options": lambda: C.job_options(store, self.cfg, self.options_provider),
@@ -81,12 +100,16 @@ class Scheduler:
                 now = datetime.now(timezone.utc)
                 with self.lock:
                     forced, self.forced = self.forced, set()
+                ran = False
                 for job in JOBS:
                     if job in forced or now >= self.next_run[job]:
                         self.run_job(store, job, force=job in forced)
+                        ran = True
                         self.next_run[job] = datetime.now(timezone.utc) + timedelta(minutes=self.interval(job))
                         if self.stop.is_set():
                             break
+                if ran:
+                    post_run(store, self.cfg)
                 self.wake.wait(20)
                 self.wake.clear()
         finally:
@@ -108,6 +131,19 @@ COOKIE = "smm_token"
 
 def make_handler(cfg: MonitorConfig, scheduler: Scheduler | None):
     token = cfg.access_token
+    cache = {"t": 0.0, "parts": None}
+    lock = threading.Lock()
+
+    def parts() -> dict:
+        with lock:
+            if cache["parts"] is None or time.monotonic() - cache["t"] > 60:
+                store = MonitorStore(cfg.db_path)
+                try:
+                    cache["parts"] = build_parts(store, cfg)
+                finally:
+                    store.close()
+                cache["t"] = time.monotonic()
+            return cache["parts"]
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):  # quiet
@@ -164,14 +200,16 @@ def make_handler(cfg: MonitorConfig, scheduler: Scheduler | None):
             if path in ("/", "/index.html"):
                 return self._send(200, render_html(None), "text/html")
             if path == "/api/data":
-                store = MonitorStore(cfg.db_path)
-                try:
-                    p = build_payload(store, cfg)
-                    if scheduler:
-                        p["next_run"] = {k: v.isoformat() for k, v in scheduler.next_run.items()}
-                    return self._send(200, json.dumps(p, ensure_ascii=False), "application/json")
-                finally:
-                    store.close()
+                p = dict(parts()["core"])
+                if scheduler:
+                    p["next_run"] = {k: v.isoformat() for k, v in scheduler.next_run.items()}
+                return self._send(200, json.dumps(p, ensure_ascii=False), "application/json")
+            if path.startswith("/api/part/"):
+                name = path[len("/api/part/"):].removesuffix(".json")
+                got = parts().get(name)
+                if got is None or name == "core":
+                    return self._send(404, json.dumps({"error": "no such part"}), "application/json")
+                return self._send(200, json.dumps(got, ensure_ascii=False), "application/json")
             return self._send(404, "not found", "text/plain")
 
         def do_POST(self):
@@ -184,6 +222,7 @@ def make_handler(cfg: MonitorConfig, scheduler: Scheduler | None):
                 return self._send(403, "forbidden", "text/plain")
             if self.path.startswith("/api/run/") and scheduler:
                 ok = scheduler.trigger(self.path.rsplit("/", 1)[-1])
+                cache["parts"] = None
                 return self._send(200 if ok else 400, json.dumps({"ok": ok}), "application/json")
             return self._send(404, "not found", "text/plain")
 

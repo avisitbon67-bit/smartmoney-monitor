@@ -177,6 +177,7 @@ class OptionQuote:
     ask: float
     last: float
     underlying_price: float
+    iv: float = 0.0            # implied volatility (0 = unknown)
 
 
 @dataclass
@@ -226,7 +227,8 @@ def detect_unusual(chain: list[OptionQuote], asof: date, cfg: OptionsCfg,
         flow.flagged_premium += premium
         flow.n_flagged += 1
         flow.flagged.append({"strike": q.strike, "expiry": str(q.expiry), "right": q.right,
-                             "volume": q.volume, "premium": round(premium), "aggressor": round(agg, 2)})
+                             "volume": q.volume, "oi": q.open_interest, "premium": round(premium),
+                             "aggressor": round(agg, 2)})
     if flow.n_flagged >= cfg.min_flagged_contracts:
         scale = cfg.score_scale_usd
         if hist_net and len(hist_net) >= 10:
@@ -284,7 +286,8 @@ class YFinanceOptionsProvider:
             for right, df in (("C", oc.calls), ("P", oc.puts)):
                 for r in df.itertuples():
                     out.append(OptionQuote(symbol, e, _f(r.strike), right, _f(r.volume), _f(r.openInterest),
-                                           _f(r.bid), _f(r.ask), _f(r.lastPrice), px))
+                                           _f(r.bid), _f(r.ask), _f(r.lastPrice), px,
+                                           _f(getattr(r, "impliedVolatility", 0.0))))
         return out
 
 
