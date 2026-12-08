@@ -1,0 +1,7 @@
+# core (needed for backtests, paper trading and all tests)
+numpy>=1.26
+pandas>=2.2
+requests>=2.31
+# optional, only for what you enable:
+# yfinance>=0.2     # fetch-data --source yfinance, options provider "yfinance" (unofficial Yahoo endpoints)
+# ccxt>=4.3         # crypto exchanges (data_source = "ccxt", venues of kind "ccxt")

@@ -1,0 +1,221 @@
+"""Network jobs. Each one is idempotent (filings are keyed by accession number) and safe to re-run;
+everything comes from PUBLIC sources (SEC EDGAR, a market-data provider for option chains)."""
+from __future__ import annotations
+
+import csv
+import json
+import logging
+import re
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, time as dtime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from ..edgar import EdgarClient, EdgarError, collect_13f, collect_form4
+from ..smartmoney import CsvOptionsProvider, YFinanceOptionsProvider, detect_unusual
+from .config import MonitorConfig
+from .db import MonitorStore
+from .parsing import (CONCEPTS, HOLDER_FORMS, REPORT_FORMS, classify_report, concept_units, match_cusips,
+                      parse_schedule13, quarterly_series)
+from .universe import sector_of
+
+log = logging.getLogger(__name__)
+NY = ZoneInfo("America/New_York")
+
+
+def make_client(cfg: MonitorConfig, session=None) -> EdgarClient:
+    return EdgarClient(cfg.sec_user_agent, cache_dir=cfg.cache_dir, session=session)
+
+
+def _recent(sub: dict) -> list[dict]:
+    rec = (sub.get("filings") or {}).get("recent") or {}
+    keys = list(rec.keys())
+    n = len(rec.get("accessionNumber", []))
+    return [{k: (rec[k][i] if i < len(rec[k]) else "") for k in keys} for i in range(n)]
+
+
+def _index_url(cik: int, acc: str) -> str:
+    return f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/{acc}-index.htm"
+
+
+# ----------------------------------------------------------------------------------
+def sync_companies(client: EdgarClient, store: MonitorStore, cfg: MonitorConfig) -> int:
+    js = json.loads(client._get("https://www.sec.gov/files/company_tickers.json"))
+    by = {v["ticker"].upper(): v for v in js.values()}
+    rows, missing = [], []
+    for sym, sec in sector_of(cfg.universe).items():
+        v = by.get(sym) or by.get(sym.replace("-", ".")) or by.get(sym.replace(".", "-"))
+        if not v:
+            missing.append(sym)
+        rows.append({"symbol": sym, "sector": sec, "cik": int(v["cik_str"]) if v else None,
+                     "title": v["title"] if v else ""})
+    store.set_companies(rows)
+    if missing:
+        log.warning("no SEC CIK for: %s", ", ".join(missing))
+    return len(rows) - len(missing)
+
+
+def _companies(store: MonitorStore) -> list[dict]:
+    return [c for c in store.companies() if c["cik"]]
+
+
+# ----------------------------------------------------------------------------------
+def job_insiders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
+    since = date.today() - timedelta(days=cfg.insider_days)
+    n = 0
+    for c in _companies(store):
+        try:
+            n += collect_form4(client, store, c["symbol"], since)
+        except EdgarError as exc:
+            log.warning("insiders %s: %s", c["symbol"], exc)
+    return n
+
+
+def job_holders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
+    since = (date.today() - timedelta(days=cfg.holders_days)).isoformat()
+    n = 0
+    for c in _companies(store):
+        try:
+            sub = client.submissions(c["cik"])
+        except EdgarError as exc:
+            log.warning("holders %s: %s", c["symbol"], exc)
+            continue
+        for f in _recent(sub):
+            if f["form"] not in HOLDER_FORMS or f["filingDate"] < since or store.seen("holders13", f["accessionNumber"]):
+                continue
+            info = {"holder": None, "pct": None, "shares": None}
+            doc = re.sub(r"^xsl[^/]*/", "", f.get("primaryDocument") or "")
+            if doc.lower().endswith(".xml"):
+                try:
+                    info = parse_schedule13(client._get(client.doc_url(c["cik"], f["accessionNumber"], doc), cache=True))
+                except (EdgarError, ET.ParseError) as exc:
+                    log.info("13D/G parse %s: %s", f["accessionNumber"], exc)
+            n += store.upsert("holders13", ["accession", "symbol", "form", "filing_date", "holder", "pct", "shares", "url"],
+                              [{"accession": f["accessionNumber"], "symbol": c["symbol"], "form": f["form"],
+                                "filing_date": f["filingDate"], **info, "url": _index_url(c["cik"], f["accessionNumber"])}])
+    return n
+
+
+def job_reports(client, store: MonitorStore, cfg: MonitorConfig) -> int:
+    since = (date.today() - timedelta(days=cfg.reports_days)).isoformat()
+    n = 0
+    for c in _companies(store):
+        try:
+            sub = client.submissions(c["cik"])
+        except EdgarError as exc:
+            log.warning("reports %s: %s", c["symbol"], exc)
+            continue
+        new_periodic = False
+        rows = []
+        for f in _recent(sub):
+            if f["form"] not in REPORT_FORMS or f["filingDate"] < since:
+                continue
+            kind = classify_report(f["form"], f.get("items", ""))
+            if not kind or store.seen("reports", f["accessionNumber"]):
+                continue
+            new_periodic |= kind in ("annual", "quarterly")
+            rows.append({"accession": f["accessionNumber"], "symbol": c["symbol"], "form": f["form"], "kind": kind,
+                         "filing_date": f["filingDate"], "report_date": f.get("reportDate", ""),
+                         "items": f.get("items", ""),
+                         "url": client.doc_url(c["cik"], f["accessionNumber"], f.get("primaryDocument") or "")})
+        n += store.upsert("reports", ["accession", "symbol", "form", "kind", "filing_date", "report_date", "items", "url"], rows)
+        have = store.db.execute("SELECT 1 FROM fundamentals WHERE symbol=? LIMIT 1", (c["symbol"],)).fetchone()
+        if new_periodic or not have:
+            refresh_fundamentals(client, store, c)
+    return n
+
+
+def refresh_fundamentals(client, store: MonitorStore, c: dict) -> int:
+    rows = []
+    for metric, names in CONCEPTS.items():
+        for name in names:
+            url = f"https://data.sec.gov/api/xbrl/companyconcept/CIK{int(c['cik']):010d}/us-gaap/{name}.json"
+            try:
+                js = json.loads(client._get(url))
+            except EdgarError:
+                continue            # 404: concept not used by this company
+            series = quarterly_series(concept_units(js))
+            if not series:
+                continue
+            for end, r in list(series.items())[-12:]:
+                rows.append({"symbol": c["symbol"], "metric": metric, "period_end": end, "period_start": r["start"],
+                             "value": r["value"], "filed": r["filed"], "form": r["form"], "derived": int(r["derived"])})
+            # use the concept with the most recent data (companies switch tags over time)
+            if max(series) >= (date.today() - timedelta(days=200)).isoformat():
+                break
+    return store.upsert("fundamentals", ["symbol", "metric", "period_end", "period_start", "value", "filed", "form", "derived"], rows)
+
+
+# ----------------------------------------------------------------------------------
+def job_funds(client, store: MonitorStore, cfg: MonitorConfig) -> int:
+    n = 0
+    for cik in cfg.funds:
+        try:
+            latest = client.filings(int(cik), ("13F-HR",))[:1]
+            if latest and store.db.execute("SELECT 1 FROM inst_holding WHERE filer_cik=? AND filing_date=? LIMIT 1",
+                                           (str(int(cik)), latest[0].filing_date)).fetchone():
+                continue            # newest 13F already stored
+            n += collect_13f(client, store, cik, n_latest=2)
+        except EdgarError as exc:
+            log.warning("13F %s: %s", cik, exc)
+    update_cusip_map(store, cfg)
+    return n
+
+
+def update_cusip_map(store: MonitorStore, cfg: MonitorConfig) -> int:
+    known = store.cusip_map()
+    issuers = {r["cusip"]: r["issuer"] for r in store.rows("SELECT DISTINCT cusip, issuer FROM inst_holding")
+               if r["cusip"] not in known}
+    companies = {c["symbol"]: c["title"] for c in store.companies() if c["title"]}
+    mapping = match_cusips(issuers, companies)
+    if cfg.cusip_csv and Path(cfg.cusip_csv).exists():
+        with open(cfg.cusip_csv, newline="") as fh:
+            for r in csv.DictReader(fh):
+                mapping[r["cusip"].strip().upper()] = r["symbol"].strip().upper()
+    store.set_cusip_map(mapping)
+    return len(mapping)
+
+
+# ----------------------------------------------------------------------------------
+def market_open(now: datetime | None = None) -> bool:
+    t = (now or datetime.now(NY)).astimezone(NY)
+    return t.weekday() < 5 and dtime(9, 30) <= t.time() <= dtime(16, 15)
+
+
+def options_provider(cfg: MonitorConfig):
+    p = cfg.options.provider
+    if p == "yfinance":
+        try:
+            import yfinance  # noqa: F401
+        except ImportError as exc:
+            raise RuntimeError("yfinance is not installed (pip install yfinance), or set options.provider = 'csv'") from exc
+        return YFinanceOptionsProvider(max_dte=cfg.options.max_dte)
+    if p == "csv":
+        return CsvOptionsProvider(cfg.options.csv_path)
+    return None
+
+
+def job_options(store: MonitorStore, cfg: MonitorConfig, provider=None, asof: date | None = None) -> int:
+    provider = provider or options_provider(cfg)
+    if provider is None:
+        return 0
+    asof = asof or datetime.now(NY).date()
+    n = 0
+    for c in store.companies():
+        sym = c["symbol"]
+        try:
+            chain = provider.chain(sym, asof)
+        except Exception as exc:  # noqa: BLE001  (unofficial sources fail in many ways)
+            log.warning("options %s: %s", sym, exc)
+            continue
+        if not chain:
+            continue
+        hist = [h["net_signed_premium"] for h in store.options_history(sym, asof.isoformat(), cfg.options.history_days)]
+        flow = detect_unusual(chain, asof, cfg.options, hist_net=hist)
+        store.upsert_options_daily([{"asof": asof.isoformat(), "symbol": sym, "net_signed_premium": flow.net_signed_premium,
+                                     "flagged_premium": flow.flagged_premium, "call_volume": flow.call_volume,
+                                     "put_volume": flow.put_volume, "n_flagged": flow.n_flagged, "score": flow.score}])
+        top = sorted(flow.flagged or [], key=lambda x: -x["premium"])[:25]
+        store.put_flagged(asof.isoformat(), sym, chain[0].underlying_price, top)
+        n += 1
+    return n

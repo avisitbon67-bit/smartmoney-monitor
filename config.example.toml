@@ -1,0 +1,101 @@
+# quantbot configuration. Copy to config.toml and edit.
+# Safe by default: paper trading, no real money, no network credentials in this file.
+# Secrets (API keys) are NEVER written here: they are read from environment variables,
+# e.g. ALPACA_PAPER_API_KEY / ALPACA_PAPER_API_SECRET for a venue named "alpaca-paper".
+
+[general]
+mode = "paper"                  # backtest | paper | live      ("live" additionally needs the 3 interlocks below)
+state_dir = "state"             # SQLite journal, kill-switch file, paper-broker state
+log_level = "INFO"
+live_enabled = false            # interlock 1 of 3 for real money. Also needed: env QUANTBOT_ALLOW_LIVE=YES and the
+                                #   command-line flag --i-accept-the-risk. Leave false until months of paper trading.
+initial_equity = 100000.0       # paper brokers and backtests
+data_source = "csv"             # csv | yfinance | alpaca | ccxt
+data_dir = "data"               # csv layout: data/equity/AAPL.csv, data/crypto/BTC-USDT.csv ...
+max_stale_days = 5              # a symbol whose last bar is older than this is skipped
+sec_user_agent = ""             # only for insider/13F data. SEC requires a contact, e.g. "Jane Doe jane@example.com"
+
+[universe]
+# Use LIQUID instruments and a list that was fixed BEFORE looking at results. A list of today's winners
+# builds survivorship bias into every backtest.
+equity = ["SPY", "QQQ", "IWM", "EFA", "EEM", "TLT", "IEF", "GLD", "SLV", "USO", "XLE", "XLF", "XLK", "XLV",
+          "XLY", "XLP", "XLI", "XLU", "VNQ", "HYG"]
+# crypto = ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "DOGE", "LINK"]       # needs a [[venues]] block with asset_class = "crypto"
+
+[strategy]
+# Defaults come from published research and were NOT tuned on your data. Change them only through the
+# walk-forward procedure in the README, never by looking at one backtest.
+benchmark = "SPY"               # regime filter reference; "" = equal-weight index of the universe
+min_adv_usd = 2000000.0         # liquidity floor (average daily dollar volume); 0 disables when CSVs lack volume
+
+[portfolio]
+target_vol = 0.10               # annualised volatility target of the whole book (an upper bound, not a promise)
+max_weight = 0.08               # per-position cap (share of sleeve equity)
+max_gross = 1.6
+max_net = 0.6
+
+[risk]
+dd_soft = 0.08                  # at 8% drawdown risk is halved
+dd_hard = 0.12                  # at 12% drawdown everything is closed and the bot halts until YOU resume it
+daily_loss_limit = 0.03         # at -3% on the day no new risk is taken
+kill_action = "flatten"         # flatten | halt  (what the state/KILL file does; create it with `quantbot kill`)
+
+[costs]                         # used by backtests and the paper broker; keep them pessimistic
+commission_bps = 1.0
+slippage_bps = 5.0
+borrow_bps_annual = 100.0
+margin_rate_annual = 0.06
+
+[overlay]                       # insiders / institutions / unusual options: a MODERATE tilt, never a trigger
+enabled = false                 # turn on only after `refresh-signals` works and you read docs/STRATEGY.he.md
+weight = 0.25                   # share of the overlay score added to the core score (max 0.6)
+[overlay.institution]
+tracked_ciks = []               # 13F filers to follow, e.g. ["1067983"]; CUSIP->ticker via OpenFIGI or cusip_map_csv
+[overlay.options]
+provider = "none"               # none | csv | yfinance   (csv columns are described in quantbot/smartmoney.py)
+csv_path = ""
+
+# ------------------------------------------------------------------------------------------------
+# Venues = the brokers / exchanges the money is split across. `weight` is the target share of capital,
+# `max_share` the counterparty cap (never keep more than this share at one place). Every position is
+# split across the eligible venues in proportion to their equity. The bot never moves money between
+# venues: it reports drift and tells you what transfer to make by hand.
+# ------------------------------------------------------------------------------------------------
+[[venues]]
+name = "paper-a"
+kind = "paper"                  # built-in simulator
+asset_class = "equity"
+weight = 0.6
+max_share = 0.7
+supports_short = true
+max_leverage = 2.0              # gross exposure cap = equity x this
+
+[[venues]]
+name = "paper-b"
+kind = "paper"
+asset_class = "equity"
+weight = 0.4
+max_share = 0.7
+supports_short = false          # e.g. a cash account: long-only; shorts are routed to the other venue
+max_leverage = 1.0
+
+# Alpaca paper trading (US equities). Keys: env ALPACA_PAPER_API_KEY / ALPACA_PAPER_API_SECRET.
+# [[venues]]
+# name = "alpaca-paper"
+# kind = "alpaca"
+# asset_class = "equity"
+# weight = 0.5
+# max_leverage = 2.0
+# params = { paper = true, data_feed = "iex" }
+# symbol_map = { "BRK-B" = "BRK.B" }
+
+# Crypto perpetuals through ccxt on a TESTNET. Keys: env BINANCE_TESTNET_API_KEY / BINANCE_TESTNET_API_SECRET.
+# [[venues]]
+# name = "binance-testnet"
+# kind = "ccxt"
+# asset_class = "crypto"
+# weight = 0.5
+# max_leverage = 3.0
+# fractional = true
+# params = { exchange = "binance", sandbox = true, market_type = "swap", quote = "USDT", leverage = 2, margin_mode = "isolated" }
+# symbol_map = { "BTC" = "BTC/USDT:USDT", "ETH" = "ETH/USDT:USDT" }
