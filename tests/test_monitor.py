@@ -394,6 +394,7 @@ class TestCloud(unittest.TestCase):
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), [])
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
         self.assertEqual(ran, ["insiders", "options"])                     # 30-minute jobs only
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports"])
         nxt = self.store.kv_get("cloud_next_run")
         self.assertEqual(set(nxt), {"prices", "insiders", "holders", "funds_13f", "options", "reports"})
 
