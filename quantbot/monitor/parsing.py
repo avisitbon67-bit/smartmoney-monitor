@@ -43,39 +43,50 @@ def _days(a: str, b: str) -> int:
 def quarterly_series(facts: list[dict], allow_derive: bool = True) -> dict[str, dict]:
     """XBRL duration facts (``units.<unit>`` of a company-concept response) -> {period_end: row}.
 
-    Quarter = 80-100 day duration. Q4 is rarely reported on its own, so it is derived as
-    FY (350-380 days) minus the 9-month YTD fact with the same start date and flagged ``derived``.
-    When the same period is reported several times (restatements, comparatives) the latest filing wins."""
-    q: dict[str, dict] = {}
-    fy: dict[str, dict] = {}
-    nine: dict[tuple[str, str], dict] = {}
-
-    def keep(store: dict, key, f: dict):
-        if key not in store or f.get("filed", "") >= store[key].get("filed", ""):
-            store[key] = f
-
+    Quarter = 80-100 day duration. Many items are reported only cumulatively from the start of the
+    fiscal year (cash flow: 3, 6, 9, 12 months; Q4 is almost never reported alone), so with
+    ``allow_derive`` a missing quarter is the difference of two consecutive cumulative facts that
+    share a start date, flagged ``derived``. When the same period is reported several times
+    (restatements, comparatives) the latest filing wins."""
+    best: dict[tuple[str, str], dict] = {}
     for f in facts:
         s, e = f.get("start"), f.get("end")
         if not s or not e or f.get("val") is None:
             continue
-        n = _days(s, e)
-        if 80 <= n <= 100:
-            keep(q, e, f)
-        elif 350 <= n <= 380:
-            keep(fy, e, f)
-        elif 260 <= n <= 285:
-            keep(nine, (s, e), f)
-    out = {e: {"start": f["start"], "end": e, "value": float(f["val"]), "filed": f.get("filed", ""),
-               "form": f.get("form", ""), "derived": False} for e, f in q.items()}
+        k = (s, e)
+        if k not in best or f.get("filed", "") >= best[k].get("filed", ""):
+            best[k] = f
+    out: dict[str, dict] = {}
+    for (s, e), f in best.items():
+        if 80 <= _days(s, e) <= 100:
+            out[e] = {"start": s, "end": e, "value": float(f["val"]), "filed": f.get("filed", ""),
+                      "form": f.get("form", ""), "derived": False}
     if allow_derive:
-        for e, f in fy.items():
-            if e in out:
-                continue
-            ytd = [v for (s, e9), v in nine.items() if s == f["start"] and 80 <= _days(e9, e) <= 100]
-            if ytd:
-                y = max(ytd, key=lambda v: v.get("filed", ""))
-                out[e] = {"start": y["end"], "end": e, "value": float(f["val"]) - float(y["val"]),
-                          "filed": f.get("filed", ""), "form": f.get("form", ""), "derived": True}
+        by_start: dict[str, list[dict]] = defaultdict(list)
+        for (s, e), f in best.items():
+            if 80 <= _days(s, e) <= 380:
+                by_start[s].append(f)
+        for s, fs in by_start.items():
+            fs.sort(key=lambda f: f["end"])
+            for prev, cur in zip(fs, fs[1:]):
+                gap = _days(prev["end"], cur["end"])
+                if 80 <= gap <= 100 and cur["end"] not in out:
+                    out[cur["end"]] = {"start": prev["end"], "end": cur["end"],
+                                       "value": float(cur["val"]) - float(prev["val"]),
+                                       "filed": cur.get("filed", ""), "form": cur.get("form", ""), "derived": True}
+    return dict(sorted(out.items()))
+
+
+def instant_series(facts: list[dict]) -> dict[str, dict]:
+    """Point-in-time facts (balance sheet, shares outstanding) -> {date: row}, latest filing wins."""
+    out: dict[str, dict] = {}
+    for f in facts:
+        if f.get("start") or not f.get("end") or f.get("val") is None:
+            continue
+        e = f["end"]
+        if e not in out or f.get("filed", "") >= out[e]["filed"]:
+            out[e] = {"start": None, "end": e, "value": float(f["val"]), "filed": f.get("filed", ""),
+                      "form": f.get("form", ""), "derived": False}
     return dict(sorted(out.items()))
 
 
@@ -92,7 +103,7 @@ def yoy(series: dict[str, dict], end: str) -> float | None:
 
 def concept_units(js: dict) -> list[dict]:
     units = js.get("units") or {}
-    for u in ("USD", "USD/shares"):
+    for u in ("USD", "USD/shares", "shares"):
         if u in units:
             return units[u]
     return next(iter(units.values()), [])

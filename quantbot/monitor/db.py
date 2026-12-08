@@ -22,6 +22,16 @@ CREATE TABLE IF NOT EXISTS fundamentals (
   derived INT, PRIMARY KEY (symbol, metric, period_end));
 CREATE TABLE IF NOT EXISTS opt_flagged (asof TEXT, symbol TEXT, ts TEXT, price REAL, contracts TEXT,
   PRIMARY KEY (asof, symbol));
+CREATE TABLE IF NOT EXISTS px_daily (symbol TEXT, date TEXT, open REAL, high REAL, low REAL, close REAL,
+  volume REAL, PRIMARY KEY (symbol, date));
+CREATE TABLE IF NOT EXISTS opt_iv (asof TEXT, symbol TEXT, atm_iv REAL, implied_move REAL, move_expiry TEXT,
+  PRIMARY KEY (asof, symbol));
+CREATE TABLE IF NOT EXISTS opt_confirm (asof TEXT, symbol TEXT, checked_on TEXT, n INT, n_confirmed INT,
+  premium REAL, premium_confirmed REAL, PRIMARY KEY (asof, symbol));
+CREATE TABLE IF NOT EXISTS earnings_cal (symbol TEXT PRIMARY KEY, next_date TEXT, updated TEXT);
+CREATE TABLE IF NOT EXISTS alert_log (key TEXT PRIMARY KEY, date TEXT, symbol TEXT, sector TEXT, type TEXT,
+  severity TEXT, text TEXT, url TEXT, logged_at TEXT, notified INT DEFAULT 0);
+CREATE INDEX IF NOT EXISTS ix_alog ON alert_log(type, date);
 CREATE TABLE IF NOT EXISTS job_runs (job TEXT PRIMARY KEY, started TEXT, finished TEXT, ok INT,
   n INT, message TEXT);
 """
@@ -68,6 +78,20 @@ class MonitorStore(Store):
         self.db.execute("UPDATE job_runs SET finished=?, ok=?, n=?, message=? WHERE job=?",
                         (now_utc(), int(ok), n, message[:500], job))
         self.db.commit()
+
+    def closes(self, symbols: list[str] | None = None, since: str = "0000") -> dict:
+        """{symbol: date-indexed DataFrame open/high/low/close/volume} from px_daily."""
+        import pandas as pd
+
+        q, args = "SELECT * FROM px_daily WHERE date>=?", [since]
+        if symbols:
+            q += f" AND symbol IN ({','.join('?' * len(symbols))})"
+            args += symbols
+        df = pd.read_sql_query(q + " ORDER BY symbol, date", self.db, params=args)
+        out = {}
+        for sym, d in df.groupby("symbol"):
+            out[sym] = d.set_index(pd.to_datetime(d["date"]))[["open", "high", "low", "close", "volume"]]
+        return out
 
     def jobs(self) -> list[dict]:
         return self.rows("SELECT * FROM job_runs ORDER BY job")

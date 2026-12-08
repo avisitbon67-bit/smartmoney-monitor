@@ -1,11 +1,12 @@
 // SmartMoney Monitor service worker. Works at the site root (bot on a computer) and under a
 // sub-path (GitHub Pages: /<repo>/). The app shell opens offline, and the last data received stays
 // viewable (marked as cached) when the bot or the network is unreachable.
-const SHELL = "smm-shell-v2", DATA = "smm-data-v2";
+const SHELL = "smm-shell-v3", DATA = "smm-data-v3";
 const BASE = new URL("./", self.registration.scope);
 const u = p => new URL(p, BASE).href;
 const SHELL_FILES = ["./", "static/manifest.webmanifest", "static/icon-192.png", "static/icon-512.png"].map(u);
-const isData = url => url.pathname.endsWith("/api/data") || url.pathname.endsWith("/data.json");
+const isData = url => url.pathname.includes("/api/") ||
+  (url.pathname.endsWith(".json") && !url.pathname.includes("/static/"));
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).catch(() => {}).then(() => self.skipWaiting()));

@@ -15,8 +15,11 @@ from ..edgar import EdgarClient, EdgarError, collect_13f, collect_form4
 from ..smartmoney import CsvOptionsProvider, YFinanceOptionsProvider, detect_unusual
 from .config import MonitorConfig
 from .db import MonitorStore
-from .parsing import (CONCEPTS, HOLDER_FORMS, REPORT_FORMS, classify_report, concept_units, match_cusips,
+from .fundamentals import METRICS
+from .options_extra import atm_iv, confirm_flagged, implied_move
+from .parsing import (HOLDER_FORMS, REPORT_FORMS, classify_report, concept_units, instant_series, match_cusips,
                       parse_schedule13, quarterly_series)
+from .prices import MARKET, SECTOR_ETF, YFinancePrices, frames_to_rows, last_complete_session
 from .universe import sector_of
 
 log = logging.getLogger(__name__)
@@ -61,7 +64,7 @@ def _companies(store: MonitorStore) -> list[dict]:
 
 # ----------------------------------------------------------------------------------
 def job_insiders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
-    since = date.today() - timedelta(days=cfg.insider_days)
+    since = date.today() - timedelta(days=max(cfg.insider_days, cfg.insider_collect_days))
     n = 0
     for c in _companies(store):
         try:
@@ -125,23 +128,26 @@ def job_reports(client, store: MonitorStore, cfg: MonitorConfig) -> int:
     return n
 
 
-def refresh_fundamentals(client, store: MonitorStore, c: dict) -> int:
+def refresh_fundamentals(client, store: MonitorStore, c: dict, keep: int = 20) -> int:
+    """All METRICS for one company (first tag with recent data wins; companies switch tags over time)."""
     rows = []
-    for metric, names in CONCEPTS.items():
+    recent = (date.today() - timedelta(days=200)).isoformat()
+    for metric, (kind, ns, names) in METRICS.items():
         for name in names:
-            url = f"https://data.sec.gov/api/xbrl/companyconcept/CIK{int(c['cik']):010d}/us-gaap/{name}.json"
+            url = f"https://data.sec.gov/api/xbrl/companyconcept/CIK{int(c['cik']):010d}/{ns}/{name}.json"
             try:
                 js = json.loads(client._get(url))
             except EdgarError:
-                continue            # 404: concept not used by this company
-            series = quarterly_series(concept_units(js))
+                continue            # 404: tag not used by this company
+            facts = concept_units(js)
+            series = (instant_series(facts) if kind == "instant"
+                      else quarterly_series(facts, allow_derive=(kind == "duration")))
             if not series:
                 continue
-            for end, r in list(series.items())[-12:]:
+            for end, r in list(series.items())[-keep:]:
                 rows.append({"symbol": c["symbol"], "metric": metric, "period_end": end, "period_start": r["start"],
                              "value": r["value"], "filed": r["filed"], "form": r["form"], "derived": int(r["derived"])})
-            # use the concept with the most recent data (companies switch tags over time)
-            if max(series) >= (date.today() - timedelta(days=200)).isoformat():
+            if max(series) >= recent:
                 break
     return store.upsert("fundamentals", ["symbol", "metric", "period_end", "period_start", "value", "filed", "form", "derived"], rows)
 
@@ -220,6 +226,46 @@ def job_options(store: MonitorStore, cfg: MonitorConfig, provider=None, asof: da
                                      "flagged_premium": flow.flagged_premium, "call_volume": flow.call_volume,
                                      "put_volume": flow.put_volume, "n_flagged": flow.n_flagged, "score": flow.score}])
         top = sorted(flow.flagged or [], key=lambda x: -x["premium"])[:25]
+        prev = store.rows("SELECT asof, contracts FROM opt_flagged WHERE symbol=? AND asof<? ORDER BY asof DESC LIMIT 1",
+                          (sym, asof.isoformat()))
         store.put_flagged(asof.isoformat(), sym, chain[0].underlying_price, top)
+        iv = atm_iv(chain, asof)
+        mv = implied_move(chain, asof)
+        store.upsert("opt_iv", ["asof", "symbol", "atm_iv", "implied_move", "move_expiry"],
+                     [{"asof": asof.isoformat(), "symbol": sym, "atm_iv": iv,
+                       "implied_move": mv[0] if mv else None, "move_expiry": mv[1] if mv else None}])
+        if prev and prev[0]["contracts"]:
+            conf = confirm_flagged(json.loads(prev[0]["contracts"]), chain)
+            if conf["n"]:
+                store.upsert("opt_confirm", ["asof", "symbol", "checked_on", "n", "n_confirmed", "premium", "premium_confirmed"],
+                             [{"asof": prev[0]["asof"], "symbol": sym, "checked_on": asof.isoformat(), **conf}])
         n += 1
+    return n
+
+
+# ----------------------------------------------------------------------------------
+def job_prices(store: MonitorStore, cfg: MonitorConfig, provider=None, now=None) -> int:
+    """Daily bars for the companies, the 11 sector ETFs, SPY and VIX (5 years first, then the last month),
+    plus each company's next earnings date once a day."""
+    provider = provider or YFinancePrices()
+    now = now or datetime.now(NY)
+    last = last_complete_session(now)
+    syms = [c["symbol"] for c in store.companies()] + list(SECTOR_ETF.values()) + MARKET
+    have = store.db.execute("SELECT COUNT(DISTINCT symbol) FROM px_daily").fetchone()[0]
+    period = "5y" if have < len(syms) * 0.8 else "1mo"
+    rows = frames_to_rows(provider.fetch(syms, period), last)
+    n = store.upsert("px_daily", ["symbol", "date", "open", "high", "low", "close", "volume"], rows)
+    today = now.date().isoformat()
+    if store.kv_get("calendar_day") != today and hasattr(provider, "calendar"):
+        cal = []
+        for c in store.companies():
+            try:
+                d = provider.calendar(c["symbol"])
+            except Exception as exc:  # noqa: BLE001
+                log.info("calendar %s: %s", c["symbol"], exc)
+                continue
+            if d:
+                cal.append({"symbol": c["symbol"], "next_date": d, "updated": today})
+        store.upsert("earnings_cal", ["symbol", "next_date", "updated"], cal)
+        store.kv_set("calendar_day", today)
     return n

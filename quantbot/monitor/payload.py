@@ -1,20 +1,37 @@
-"""Build the dashboard payload (one JSON document) and the alert feed from the database. Pure reads."""
+"""Build the panel data from the database (pure reads), split into parts so the phone downloads little:
+
+  core           market regime, scores, technicals, fundamentals summary, options, alerts, track record
+  insiders       Form 4 transactions (enriched)
+  inst           13D/13G filings + 13F changes
+  reports        filings feed + quarterly series
+  px/<SYMBOL>    one year of closes for the company chart
+
+``build_payload`` merges everything into one dict (single-file export, tests)."""
 from __future__ import annotations
 
 import json
+import math
 from collections import defaultdict
 from datetime import date, timedelta
+
+import pandas as pd
 
 from ..smartmoney import role_of
 from .config import MonitorConfig
 from .db import MonitorStore, now_utc
+from .fundamentals import fund_score, metrics, sector_medians, valuation
+from .options_extra import iv_rank
 from .parsing import fund_changes, yoy
+from .prices import SECTOR_ETF, market_regime, tech_score, technicals
+from .scoring import composite, enrich_insiders, insider_scores, institutional_score, options_component
+from .trackrecord import evaluate
 from .universe import SECTOR_NAMES_HE
 
 ROLE_HE = {"ceo": "מנכ\"ל", "cfo": "סמנכ\"ל כספים", "officer": "נושא משרה", "director": "דירקטור",
            "ten_pct": "בעל 10%+", "other": "אחר"}
 CODE_HE = {"P": "קנייה בשוק", "S": "מכירה בשוק", "A": "הענקה", "M": "מימוש אופציות", "F": "מס/ניכוי",
            "G": "מתנה", "D": "החזרה לחברה", "C": "המרה", "X": "מימוש"}
+PARTS = ("insiders", "inst", "reports")
 
 
 def _usd(v: float) -> str:
@@ -25,103 +42,200 @@ def _usd(v: float) -> str:
     return f"${v:.0f}"
 
 
-def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = None, demo: bool = False) -> dict:
+def _clean(o):
+    """JSON-safe: NaN/inf -> None, recursively."""
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    return o
+
+
+def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = None, demo: bool = False,
+                with_track: bool = True) -> dict[str, dict]:
     today = today or date.today()
     comps = {c["symbol"]: c for c in store.companies()}
     syms = list(comps)
+    sector_of = {s: c["sector"] for s, c in comps.items()}
     sectors = [{"key": k, "name": SECTOR_NAMES_HE.get(k, k), "symbols": [s for s in v if s in comps]}
                for k, v in cfg.universe.items()]
 
-    # ---- insiders
+    # ---- prices + technicals + market regime
+    closes = store.closes(since=(today - timedelta(days=6 * 365)).isoformat())
+    mkt = closes.get("SPY")
+    tech = {}
+    for s in syms:
+        if s in closes:
+            etf = closes.get(SECTOR_ETF.get(sector_of[s], ""))
+            tech[s] = technicals(closes[s], etf["close"] if etf is not None else None,
+                                 mkt["close"] if mkt is not None else None)
+    sector_tech = {k: technicals(closes[e], None, mkt["close"] if mkt is not None else None)
+                   for k, e in SECTOR_ETF.items() if e in closes}
+    market = market_regime({k: v["close"] for k, v in closes.items() if k in ("SPY", "^VIX")}, tech, sector_tech) if closes else {}
+    for row in market.get("sectors", []):
+        row["name"] = SECTOR_NAMES_HE.get(row["sector"], row["sector"])
+
+    # ---- insiders (collected window feeds "first in 12 months"; the panel shows insider_days)
+    since_all = (today - timedelta(days=max(cfg.insider_days, cfg.insider_collect_days))).isoformat()
     since = (today - timedelta(days=cfg.insider_days)).isoformat()
-    ins = store.insider_rows(syms, since, today.isoformat())
+    all_rows = enrich_insiders(store.insider_rows(syms, since_all, today.isoformat()), closes)
+    ins_scores = insider_scores(all_rows, today)
     insiders = []
     summ: dict[str, dict] = defaultdict(lambda: {"buy": 0.0, "sell": 0.0, "buyers": set(), "sellers": set(), "last": ""})
-    for r in ins:
+    for r in all_rows:
+        if r["filing_date"] < since:
+            continue
         role = role_of(r)
         if r["code"] in ("P", "S"):
             s = summ[r["symbol"]]
             who = r["owner_cik"] or r["owner_name"]
-            if r["code"] == "P":
-                s["buy"] += r["value"] or 0.0
-                s["buyers"].add(who)
-            else:
-                s["sell"] += r["value"] or 0.0
-                s["sellers"].add(who)
+            key = "buy" if r["code"] == "P" else "sell"
+            s[key] += r["value"] or 0.0
+            s["buyers" if key == "buy" else "sellers"].add(who)
             s["last"] = max(s["last"], r["filing_date"])
         insiders.append({"symbol": r["symbol"], "owner": r["owner_name"], "role": role, "role_he": ROLE_HE[role],
                          "title": r["officer_title"], "code": r["code"], "code_he": CODE_HE.get(r["code"], r["code"]),
                          "txn_date": r["txn_date"], "filing_date": r["filing_date"], "shares": r["shares"],
                          "price": r["price"], "value": r["value"], "owned_after": r["owned_after"],
-                         "plan": bool(r["is_10b5_1"]), "accession": r["accession"],
-                         "url": _form4_url(comps.get(r["symbol"]), r["accession"])})
+                         "plan": bool(r["is_10b5_1"]), "stake_pct": r.get("stake_pct"),
+                         "first_in_12m": r.get("first_in_12m"), "ret_3m_before": r.get("ret_3m_before"),
+                         "url": _index_url(comps.get(r["symbol"]), r["accession"])})
     insiders.sort(key=lambda x: (x["filing_date"], x["value"] or 0), reverse=True)
     insider_summary = {s: {"buy": v["buy"], "sell": v["sell"], "net": v["buy"] - v["sell"], "n_buyers": len(v["buyers"]),
                            "n_sellers": len(v["sellers"]), "last": v["last"]} for s, v in summ.items()}
 
-    # ---- institutions: 13D/G on the companies + 13F changes of tracked funds
-    hsince = (today - timedelta(days=cfg.holders_days)).isoformat()
-    holders = store.rows("SELECT * FROM holders13 WHERE filing_date>=? ORDER BY filing_date DESC", (hsince,))
+    # ---- institutions
+    holders = store.rows("SELECT * FROM holders13 WHERE filing_date>=? ORDER BY filing_date DESC",
+                         ((today - timedelta(days=cfg.holders_days)).isoformat(),))
     funds = [f for f in fund_changes(store.inst_rows(today.isoformat(), list(cfg.funds)), store.cusip_map()) if f["symbol"] in comps]
     for f in funds:
         f["fund"] = cfg.funds.get(f["fund_cik"], f["fund"])
     funds.sort(key=lambda f: (f["filing_date"], abs((f["value"] or 0) - (f["prev_value"] or 0))), reverse=True)
 
-    # ---- options: latest snapshot per symbol
+    # ---- options
+    ivs = defaultdict(list)
+    for r in store.rows("SELECT * FROM opt_iv ORDER BY asof"):
+        ivs[r["symbol"]].append(r)
+    conf = {}
+    for r in store.rows("SELECT * FROM opt_confirm ORDER BY asof"):
+        conf[r["symbol"]] = r
+    cal = {r["symbol"]: r["next_date"] for r in store.rows("SELECT * FROM earnings_cal")}
     options = []
     for r in store.rows("SELECT o.*, f.contracts, f.price, f.ts FROM opt_daily o LEFT JOIN opt_flagged f "
                         "ON f.asof=o.asof AND f.symbol=o.symbol WHERE o.asof=(SELECT MAX(asof) FROM opt_daily x WHERE x.symbol=o.symbol)"):
         hist = store.options_history(r["symbol"], r["asof"], cfg.options.history_days)
         avg_flag = sum(h["flagged_premium"] for h in hist) / len(hist) if hist else None
         cv, pv = r["call_volume"] or 0.0, r["put_volume"] or 0.0
+        iv_rows = ivs.get(r["symbol"], [])
+        cur = iv_rows[-1] if iv_rows else {}
+        rv = (tech.get(r["symbol"]) or {}).get("rv20")
+        c = conf.get(r["symbol"])
         options.append({"symbol": r["symbol"], "asof": r["asof"], "ts": r["ts"], "price": r["price"], "score": r["score"],
                         "net_premium": r["net_signed_premium"], "flagged_premium": r["flagged_premium"],
                         "n_flagged": r["n_flagged"], "call_volume": cv, "put_volume": pv,
                         "pc_ratio": (pv / cv) if cv else None,
                         "vs_avg": (r["flagged_premium"] / avg_flag) if avg_flag else None,
+                        "atm_iv": cur.get("atm_iv"), "iv_rank": iv_rank([x["atm_iv"] for x in iv_rows[:-1]], cur.get("atm_iv")),
+                        "iv_rv": (cur["atm_iv"] / rv) if cur.get("atm_iv") and rv else None,
+                        "implied_move": cur.get("implied_move"), "move_expiry": cur.get("move_expiry"),
+                        "confirmed": ({"asof": c["asof"], "n": c["n"], "n_confirmed": c["n_confirmed"],
+                                       "premium_confirmed": c["premium_confirmed"]} if c else None),
+                        "next_earnings": cal.get(r["symbol"]),
                         "contracts": json.loads(r["contracts"] or "[]")})
     options.sort(key=lambda o: -(o["flagged_premium"] or 0))
+    opt_by = {o["symbol"]: o for o in options}
 
     # ---- reports + fundamentals
-    rsince = (today - timedelta(days=cfg.reports_days)).isoformat()
-    reports = store.rows("SELECT * FROM reports WHERE filing_date>=? ORDER BY filing_date DESC", (rsince,))
-    fund_rows = store.rows("SELECT * FROM fundamentals ORDER BY period_end")
+    reports = store.rows("SELECT * FROM reports WHERE filing_date>=? ORDER BY filing_date DESC",
+                         ((today - timedelta(days=cfg.reports_days)).isoformat(),))
     ser: dict[str, dict[str, dict]] = defaultdict(lambda: defaultdict(dict))
-    for r in fund_rows:
+    for r in store.rows("SELECT * FROM fundamentals ORDER BY period_end"):
         ser[r["symbol"]][r["metric"]][r["period_end"]] = {"start": r["period_start"], "end": r["period_end"],
-                                                          "value": r["value"], "derived": bool(r["derived"]),
-                                                          "filed": r["filed"]}
-    fundamentals = {}
+                                                          "value": r["value"], "derived": bool(r["derived"]), "filed": r["filed"]}
+    fundamentals, quarters = {}, {}
     for sym, m in ser.items():
         rev = m.get("revenue", {})
         last = max(rev) if rev else max((max(v) for v in m.values() if v), default=None)
         if not last:
             continue
-        row = {"period_end": last, "revenue_q": [rev[e]["value"] for e in sorted(rev)][-8:]}
+        row = {"period_end": last}
         for metric in ("revenue", "net_income", "eps"):
             s = m.get(metric, {})
             row[metric] = s.get(last, {}).get("value")
             row[metric + "_yoy"] = yoy(s, last)
             row[metric + "_derived"] = s.get(last, {}).get("derived", False)
+        met = metrics(m, sector_of.get(sym, ""))
+        c = closes.get(sym)
+
+        def price_at(d, c=c):
+            if c is None:
+                return None
+            s = c["close"].loc[:pd.Timestamp(d)]
+            return float(s.iloc[-1]) if len(s) else None
+        px_now = (tech.get(sym) or {}).get("close")
+        val = valuation(m, met, price_at, px_now, sector_of.get(sym, ""))
+        row.update(met)
+        row.update(val)
+        row["score"] = fund_score(met, val)
         fundamentals[sym] = row
+        quarters[sym] = {k: [[e, v["value"]] for e, v in sorted(m.get(k, {}).items())][-8:]
+                         for k in ("revenue", "net_income", "operating_income", "ocf")}
+    keys = ["op_margin", "gross_margin", "pe", "fcf_yield", "ev_ebitda", "nd_ebitda", "revenue_growth_ttm"]
+    sec_med = {sec: sector_medians({s: fundamentals[s] for s in fundamentals if sector_of.get(s) == sec}, keys)
+               for sec in cfg.universe}
     last_report = {}
     for r in reports:
         last_report.setdefault(r["symbol"], r)
 
-    payload = {
-        "generated_at": now_utc(), "today": today.isoformat(), "demo": demo,
-        "sectors": sectors, "companies": comps, "jobs": store.jobs(),
-        "insiders": insiders[:3000], "insider_summary": insider_summary,
-        "holders": holders, "funds": funds[:4000], "fund_names": cfg.funds,
-        "options": options, "reports": reports, "fundamentals": fundamentals, "last_report": last_report,
-        "settings": {"insider_days": cfg.insider_days, "holders_days": cfg.holders_days,
-                     "options_provider": cfg.options.provider},
-    }
-    payload["alerts"] = build_alerts(payload, cfg, today)
-    return payload
+    # ---- composite score
+    scores = {}
+    for s in syms:
+        parts = {"insider": ins_scores.get(s), "technical": tech_score(tech[s]) if tech.get(s) else None,
+                 "fundamental": (fundamentals.get(s) or {}).get("score"),
+                 "options": options_component(opt_by.get(s), (opt_by.get(s) or {}).get("confirmed")),
+                 "institutional": institutional_score(funds, s)}
+        scores[s] = {"total": composite(parts), **parts}
+
+    core = {"generated_at": now_utc(), "today": today.isoformat(), "demo": demo,
+            "sectors": sectors, "companies": comps, "jobs": store.jobs(), "market": market,
+            "tech": {s: {k: v for k, v in t.items() if k not in ("sma50", "sma200")} for s, t in tech.items()},
+            "scores": scores, "fundamentals": fundamentals, "sector_medians": sec_med,
+            "insider_summary": insider_summary, "options": options, "last_report": last_report,
+            "earnings_cal": cal, "fund_names": cfg.funds,
+            "settings": {"insider_days": cfg.insider_days, "holders_days": cfg.holders_days,
+                         "options_provider": cfg.options.provider}}
+    full = {**core, "insiders": insiders, "holders": holders, "funds": funds, "reports": reports}
+    core["alerts"] = build_alerts(full, cfg, today)
+    core["track"] = evaluate(store, closes) if with_track else None
+    parts = {"core": core, "insiders": {"insiders": insiders[:3000]},
+             "inst": {"holders": holders, "funds": funds[:4000]},
+             "reports": {"reports": reports, "quarters": quarters}}
+    for s in syms:
+        c = closes.get(s)
+        if c is None or not len(c):
+            continue
+        cc = c["close"]
+        tail = c.iloc[-260:]
+        s50 = cc.rolling(50).mean().iloc[-260:]
+        s200 = cc.rolling(200).mean().iloc[-260:]
+        parts[f"px/{s}"] = {"d": [str(i.date()) for i in tail.index], "c": [round(float(x), 2) for x in tail["close"]],
+                            "s50": [None if pd.isna(x) else round(float(x), 2) for x in s50],
+                            "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200]}
+    return {k: _clean(v) for k, v in parts.items()}
 
 
-def _form4_url(c: dict | None, acc: str) -> str:
+def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = None, demo: bool = False) -> dict:
+    parts = build_parts(store, cfg, today, demo)
+    out = dict(parts["core"])
+    for name in PARTS:
+        out.update(parts[name])
+    out["px"] = {k[3:]: v for k, v in parts.items() if k.startswith("px/")}
+    return out
+
+
+def _index_url(c: dict | None, acc: str) -> str:
     if not c or not c.get("cik"):
         return ""
     return f"https://www.sec.gov/Archives/edgar/data/{int(c['cik'])}/{acc.replace('-', '')}/{acc}-index.htm"
@@ -136,15 +250,26 @@ def build_alerts(p: dict, cfg: MonitorConfig, today: date) -> list[dict]:
         out.append({"date": d, "symbol": sym, "sector": (comps.get(sym) or {}).get("sector", ""), "type": typ,
                     "severity": sev, "text": text, "url": url})
 
-    # insiders
+    # insiders: context makes the difference between a routine buy and a meaningful one
     buys_by_sym: dict[str, list[dict]] = defaultdict(list)
     for r in p["insiders"]:
-        if r["code"] == "P" and (r["value"] or 0) >= a.insider_buy_usd:
-            sev = "high" if r["role"] in ("ceo", "cfo") else "medium"
-            add(r["filing_date"], r["symbol"], "insider_buy", sev,
-                f"{r['role_he']} {r['owner']} קנה בשוק {_usd(r['value'])} (${r['price']:.2f} למניה)", r["url"])
         if r["code"] == "P":
             buys_by_sym[r["symbol"]].append(r)
+        if r["code"] == "P" and (r["value"] or 0) >= a.insider_buy_usd:
+            ctx = []
+            if r.get("stake_pct") is None:
+                ctx.append("פוזיציה חדשה")
+            elif r["stake_pct"] >= 0.1:
+                ctx.append(f"הגדיל החזקה ב-{r['stake_pct'] * 100:.0f}%")
+            if r.get("first_in_12m"):
+                ctx.append("קנייה ראשונה ב-12 חודשים")
+            if r.get("ret_3m_before") is not None and r["ret_3m_before"] <= -0.15:
+                ctx.append(f"אחרי ירידה של {abs(r['ret_3m_before']) * 100:.0f}% ב-3 חודשים")
+            strong = (r["role"] in ("ceo", "cfo") or (r["value"] or 0) >= 1_000_000
+                      or (r.get("first_in_12m") and (r.get("stake_pct") is None or r["stake_pct"] >= 0.2)))
+            add(r["filing_date"], r["symbol"], "insider_buy", "high" if strong else "medium",
+                f"{r['role_he']} {r['owner']} קנה בשוק {_usd(r['value'])} (${r['price']:.2f})"
+                + (" · " + " · ".join(ctx) if ctx else ""), r["url"])
         if r["code"] == "S" and not r["plan"] and (r["value"] or 0) >= a.insider_sell_usd:
             add(r["filing_date"], r["symbol"], "insider_sell", "medium",
                 f"{r['role_he']} {r['owner']} מכר {_usd(r['value'])} (לא במסגרת תוכנית 10b5-1)", r["url"])
@@ -167,41 +292,55 @@ def build_alerts(p: dict, cfg: MonitorConfig, today: date) -> list[dict]:
             continue
         add(h["filing_date"], h["symbol"], "holder_13d" if activist else "holder_13g", "high" if activist else "low",
             (f"דיווח 13D (משקיע אקטיביסט, מעל 5%): {who}{pct}" if activist else f"דיווח 13G (מעל 5%): {who}{pct}"), h["url"])
-    # funds
+    # 13F: ONE alert per company and quarter (was one per fund: mostly noise)
+    agg: dict[tuple[str, str], dict] = defaultdict(lambda: {"up": [], "down": [], "date": ""})
     for f in p["funds"]:
         big = max(f["value"] or 0, f["prev_value"] or 0) >= a.fund_min_value_usd
         if not big or f["kind"] in ("hold", "first_report"):
             continue
-        if f["kind"] == "new":
-            txt, sev = f"{f['fund']} פתחה פוזיציה חדשה: {_usd(f['value'])}", "medium"
-        elif f["kind"] == "exit":
-            txt, sev = f"{f['fund']} יצאה מהפוזיציה (היה {_usd(f['prev_value'])})", "medium"
-        elif abs(f["change_pct"] or 0) >= a.fund_change_pct:
-            verb = "הגדילה" if f["change_pct"] > 0 else "הקטינה"
-            txt, sev = f"{f['fund']} {verb} את ההחזקה ב-{abs(f['change_pct']) * 100:.0f}% (רבעון {f['period']})", "low"
-        else:
+        if f["kind"] in ("add", "trim") and abs(f["change_pct"] or 0) < a.fund_change_pct:
             continue
-        add(f["filing_date"], f["symbol"], "fund_" + f["kind"], sev, txt + " · 13F מתפרסם עד 45 יום אחרי סוף הרבעון")
+        g = agg[(f["symbol"], f["period"])]
+        (g["up"] if f["kind"] in ("new", "add") else g["down"]).append(f["fund"])
+        g["date"] = max(g["date"], f["filing_date"])
+    for (sym, period), g in agg.items():
+        net = len(g["up"]) - len(g["down"])
+        if abs(net) < 2:
+            continue
+        side = "צבירה" if net > 0 else "מימוש"
+        add(g["date"], sym, "funds_flow", "medium" if abs(net) >= 4 else "low",
+            f"13F {period}: {side} – {len(g['up'])} קרנות הגדילו/פתחו, {len(g['down'])} הקטינו/יצאו "
+            f"({', '.join((g['up'] if net > 0 else g['down'])[:3])})")
     # options
     for o in p["options"]:
         if (o["flagged_premium"] or 0) >= a.options_premium_usd:
             side = "שורית (Calls)" if (o["net_premium"] or 0) > 0 else "דובית (Puts)"
             mult = f", פי {o['vs_avg']:.1f} מהממוצע" if o.get("vs_avg") else ""
-            add(o["asof"], o["symbol"], "options", "high" if (o.get("vs_avg") or 0) >= 3 else "medium",
-                f"פעילות אופציות חריגה: {o['n_flagged']} חוזים, פרמיה {_usd(o['flagged_premium'])}, נטייה {side}{mult}")
+            ern = ""
+            if o.get("next_earnings") and o["next_earnings"] >= today.isoformat() and (o.get("move_expiry") or "") >= o["next_earnings"]:
+                ern = f" · דוחות ב-{o['next_earnings']}"
+            strong = (o.get("vs_avg") or 0) >= 3 and (o["flagged_premium"] or 0) >= 3 * a.options_premium_usd
+            add(o["asof"], o["symbol"], "options", "high" if strong else "medium",
+                f"אופציות חריגות: {o['n_flagged']} חוזים, פרמיה {_usd(o['flagged_premium'])}, נטייה {side}{mult}{ern}")
+        c = o.get("confirmed")
+        if c and c["n"] >= 2 and c["n_confirmed"] / c["n"] >= 0.6 and (c["premium_confirmed"] or 0) >= a.options_premium_usd:
+            add(c["asof"], o["symbol"], "options_confirmed", "high",
+                f"אושר למחרת: {c['n_confirmed']}/{c['n']} מהחוזים החריגים מ-{c['asof']} הם פוזיציות חדשות (Open Interest עלה)")
     # reports
     recent = (today - timedelta(days=10)).isoformat()
     for r in p["reports"]:
         if r["filing_date"] < recent:
             continue
         kind = {"earnings": "הודעת תוצאות (8-K 2.02)", "quarterly": "דוח רבעוני 10-Q", "annual": "דוח שנתי 10-K"}[r["kind"]]
-        extra = ""
+        extra, sev = "", "medium"
         fd = p["fundamentals"].get(r["symbol"])
-        if fd and fd.get("revenue_yoy") is not None and r["kind"] != "earnings":
-            extra = f" · הכנסות {fd['revenue_yoy'] * 100:+.1f}% משנה קודמת"
-        sev = "medium"
-        if fd and abs(fd.get("revenue_yoy") or 0) >= a.revenue_yoy_pct and r["kind"] != "earnings":
-            sev = "high"
+        if fd and r["kind"] != "earnings":
+            if fd.get("revenue_yoy") is not None:
+                extra += f" · הכנסות {fd['revenue_yoy'] * 100:+.1f}%"
+            if fd.get("op_margin_chg") is not None:
+                extra += f" · מרווח תפעולי {fd['op_margin_chg'] * 100:+.1f} נק'"
+            if abs(fd.get("revenue_yoy") or 0) >= a.revenue_yoy_pct:
+                sev = "high"
         add(r["filing_date"], r["symbol"], "report_" + r["kind"], sev, kind + extra, r["url"])
     order = {"high": 0, "medium": 1, "low": 2}
     out.sort(key=lambda x: (x["date"], -order[x["severity"]]), reverse=True)

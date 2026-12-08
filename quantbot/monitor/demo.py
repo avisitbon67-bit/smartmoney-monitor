@@ -111,6 +111,90 @@ def build_demo(store: MonitorStore, cfg: MonitorConfig, today: date | None = Non
     store.set_cusip_map(cmap)
     store.upsert("reports", ["accession", "symbol", "form", "kind", "filing_date", "report_date", "items", "url"], rep)
     store.upsert("fundamentals", ["symbol", "metric", "period_end", "period_start", "value", "filed", "form", "derived"], fun)
-    for job, n in (("insiders", len(ins)), ("holders", len(h13)), ("funds_13f", len(inst)), ("options", len(secs)), ("reports", len(rep))):
+    _demo_extras(store, cfg, rnd, today, secs)
+    for job, n in (("prices", 180), ("insiders", len(ins)), ("holders", len(h13)), ("funds_13f", len(inst)), ("options", len(secs)), ("reports", len(rep))):
         store.job_start(job)
         store.job_end(job, True, n, "demo data")
+
+
+def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, today: date, secs: dict) -> None:
+    """Made-up prices (3 years), full fundamentals (16 quarters), option IV history and confirmations."""
+    from .prices import SECTOR_ETF
+
+    days = []
+    d = today - timedelta(days=1)
+    while len(days) < 760:
+        if d.weekday() < 5:
+            days.append(d)
+        d -= timedelta(days=1)
+    days.reverse()
+    px_rows = []
+    market = [0.0]
+    for _ in days[1:]:
+        market.append(market[-1] + rnd.gauss(0.0004, 0.010))
+    sector_drift = {k: rnd.gauss(0, 0.0003) for k in SECTOR_ETF}
+
+    def walk(level, beta, drift, vol):
+        out, x = [], 0.0
+        for i in range(len(days)):
+            if i:
+                x += beta * (market[i] - market[i - 1]) + rnd.gauss(drift, vol)
+            out.append(level * pow(2.718281828, x))
+        return out
+
+    def emit(sym, closes, base_vol=1e6):
+        for day, c in zip(days, closes):
+            px_rows.append({"symbol": sym, "date": day.isoformat(), "open": c * rnd.uniform(0.99, 1.01),
+                            "high": c * rnd.uniform(1.0, 1.02), "low": c * rnd.uniform(0.98, 1.0), "close": c,
+                            "volume": base_vol * rnd.uniform(0.6, 1.6)})
+
+    emit("SPY", walk(450, 1.0, 0, 0.0005), 8e7)
+    vix = [max(10.0, 18 + 6 * rnd.gauss(0, 1)) for _ in days]
+    emit("^VIX", vix, 0)
+    for sec, etf in SECTOR_ETF.items():
+        emit(etf, walk(rnd.uniform(40, 200), 1.0, sector_drift[sec], 0.004), 1e7)
+    for sym, sec in secs.items():
+        emit(sym, walk(rnd.uniform(30, 600), rnd.uniform(0.7, 1.4), sector_drift[sec] + rnd.gauss(0, 0.0005), 0.013),
+             rnd.uniform(2e6, 3e7))
+    store.upsert("px_daily", ["symbol", "date", "open", "high", "low", "close", "volume"], px_rows)
+
+    ends = _qends(today, 16, 30)
+    fun = []
+    for sym, sec in secs.items():
+        rev0, g = rnd.uniform(2e9, 6e10), rnd.uniform(-0.02, 0.04)
+        gm, om0, dom = rnd.uniform(0.3, 0.7), rnd.uniform(0.08, 0.35), rnd.uniform(-0.004, 0.004)
+        sh0, dsh = rnd.uniform(4e8, 3e9), rnd.uniform(-0.008, 0.004)
+        debt, cash = rnd.uniform(0, 4e10), rnd.uniform(1e9, 2e10)
+        for i, e in enumerate(ends):
+            rev = rev0 * (1 + g) ** i * rnd.uniform(0.97, 1.03)
+            om = max(0.01, om0 + dom * i)
+            oi = rev * om
+            ni = oi * rnd.uniform(0.7, 0.85)
+            sh = sh0 * (1 + dsh) ** i
+            vals = {"revenue": rev, "gross_profit": rev * gm, "operating_income": oi, "net_income": ni, "eps": ni / sh,
+                    "ocf": ni * rnd.uniform(0.9, 1.4), "capex": rev * rnd.uniform(0.03, 0.08), "da": rev * 0.04,
+                    "buybacks": max(0.0, -dsh) * sh * 60, "diluted_shares": sh}
+            for m, v in vals.items():
+                fun.append({"symbol": sym, "metric": m, "period_end": e.isoformat(), "period_start": (e - timedelta(days=90)).isoformat(),
+                            "value": v, "filed": (e + timedelta(days=35)).isoformat(), "form": "10-Q", "derived": int(e.month == 12)})
+            for m, v in (("cash", cash), ("debt_lt", debt * 0.9), ("debt_st", debt * 0.1), ("shares_out", sh)):
+                fun.append({"symbol": sym, "metric": m, "period_end": e.isoformat(), "period_start": None, "value": v,
+                            "filed": (e + timedelta(days=35)).isoformat(), "form": "10-Q", "derived": 0})
+    store.upsert("fundamentals", ["symbol", "metric", "period_end", "period_start", "value", "filed", "form", "derived"], fun)
+
+    ivs, confs, cal = [], [], []
+    for sym in secs:
+        base = rnd.uniform(0.18, 0.45)
+        for k in range(30):
+            day = (today - timedelta(days=30 - k)).isoformat()
+            ivs.append({"asof": day, "symbol": sym, "atm_iv": base * rnd.uniform(0.8, 1.25),
+                        "implied_move": base * rnd.uniform(0.08, 0.14), "move_expiry": (today + timedelta(days=9)).isoformat()})
+        if rnd.random() < 0.3:
+            n = rnd.randint(2, 8)
+            ok = rnd.randint(0, n)
+            confs.append({"asof": (today - timedelta(days=1)).isoformat(), "symbol": sym, "checked_on": today.isoformat(),
+                          "n": n, "n_confirmed": ok, "premium": n * 6e5, "premium_confirmed": ok * 6e5})
+        cal.append({"symbol": sym, "next_date": (today + timedelta(days=rnd.randint(3, 80))).isoformat(), "updated": today.isoformat()})
+    store.upsert("opt_iv", ["asof", "symbol", "atm_iv", "implied_move", "move_expiry"], ivs)
+    store.upsert("opt_confirm", ["asof", "symbol", "checked_on", "n", "n_confirmed", "premium", "premium_confirmed"], confs)
+    store.upsert("earnings_cal", ["symbol", "next_date", "updated"], cal)
