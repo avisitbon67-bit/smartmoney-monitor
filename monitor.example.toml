@@ -1,0 +1,65 @@
+# SmartMoney Monitor configuration. Copy to monitor.toml (python3 -m quantbot.monitor init).
+
+# REQUIRED by the SEC: a name and a contact e-mail (requests without it are blocked).
+sec_user_agent = "Your Name you@example.com"
+
+db_path = "state/monitor.sqlite"
+cache_dir = "state/edgar_cache"
+host = "127.0.0.1"          # keep it local: the panel has no login
+port = 8050
+
+insider_days = 90           # Form 4 history shown
+holders_days = 365          # 13D / 13G history shown
+reports_days = 400          # 10-K / 10-Q / 8-K history shown
+cusip_csv = ""              # optional "cusip,symbol" file to fix 13F name matching
+
+[intervals]                 # minutes between runs
+insiders = 30
+holders = 60
+funds_13f = 720
+options = 30                # US market hours only, plus one end-of-day snapshot
+reports = 60
+
+[alerts]
+insider_buy_usd = 100000
+insider_sell_usd = 5000000
+cluster_buyers = 2
+cluster_days = 30
+fund_change_pct = 0.25
+fund_min_value_usd = 50000000
+options_premium_usd = 1000000
+revenue_yoy_pct = 0.15
+
+[options]
+provider = "yfinance"       # yfinance (free, unofficial) | csv (export from a paid vendor) | none
+csv_path = ""
+min_dte = 3
+max_dte = 60
+max_moneyness = 0.20
+min_volume = 300
+min_vol_oi = 1.0
+min_premium_usd = 100000
+min_flagged_contracts = 2
+
+# 13F filers to track (CIK = label). `doctor` prints what each CIK resolves to.
+[funds]
+"102909" = "Vanguard Group"
+"1364742" = "BlackRock"
+"93751" = "State Street"
+"315066" = "FMR (Fidelity)"
+"1067983" = "Berkshire Hathaway"
+"1350694" = "Bridgewater"
+"1037389" = "Renaissance Technologies"
+"1423053" = "Citadel Advisors"
+"1179392" = "Two Sigma Investments"
+"1009207" = "D. E. Shaw"
+"1273087" = "Millennium Management"
+"1167557" = "AQR Capital"
+"1336528" = "Pershing Square"
+"1135730" = "Coatue Management"
+"1603466" = "Point72"
+
+# Leave [universe] out to use the built-in 11 sectors x 15 companies (see quantbot/monitor/universe.py),
+# or paste the output of `refresh-universe` here.
+# [universe]
+# technology = ["NVDA", "MSFT", "AAPL", ...]

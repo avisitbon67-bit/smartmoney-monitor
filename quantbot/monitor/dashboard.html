@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<link rel="manifest" href="static/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="static/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SmartMoney">
+<title>SmartMoney Monitor · פאנל מעקב</title>
+<meta name="claude:search" content="A dark Hebrew right-to-left market-monitoring panel in the style of a trading terminal. It tracks insider trades, institutional holdings changes, unusual options activity and company reports for 15 large companies in each of 11 sectors. Users filter by sector, scan an alert feed and a heat map, and open a card per company.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/heebo@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/heebo@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/heebo@5/800.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/500.css">
+<style>
+:root{
+  --bg:#0b0f14; --panel:#111821; --panel2:#16202b; --line:#223041; --text:#dbe6f0; --mute:#7f93a8;
+  --acc:#e8b04a; --pos:#2fbf71; --neg:#ef5b5b; --warn:#e8b04a; --info:#4aa3e8;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Heebo,Assistant,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:14px}
+a{color:var(--info);text-decoration:none} a:hover{text-decoration:underline}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+header{position:sticky;top:0;z-index:20;background:rgba(11,15,20,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:.2px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--pos);box-shadow:0 0 0 0 rgba(47,191,113,.6);animation:pulse 2s infinite}
+.brand.off .dot{background:var(--neg);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,191,113,.55)}70%{box-shadow:0 0 0 9px rgba(47,191,113,0)}100%{box-shadow:0 0 0 0 rgba(47,191,113,0)}}
+.brand small{font-weight:400;color:var(--mute);font-size:12px}
+.jobs{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+.job{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 8px;font-size:12px;color:var(--mute)}
+.job b{color:var(--text);font-weight:600}
+.job i{width:7px;height:7px;border-radius:50%;background:#55606b;display:inline-block}
+.job.ok i{background:var(--pos)} .job.err i{background:var(--neg)} .job.run i{background:var(--warn);animation:pulse 1s infinite}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:6px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+.btn:hover{border-color:var(--acc)} .btn.acc{background:var(--acc);color:#1a1300;border-color:var(--acc);font-weight:600}
+.demo{background:#3a2a07;color:var(--acc);border:1px solid #6b4e12;padding:3px 8px;border-radius:5px;font-size:12px;font-weight:600}
+nav.tabs{display:flex;gap:2px;padding:0 14px;overflow-x:auto}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:9px 12px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+nav.tabs button.on{color:var(--text);border-bottom-color:var(--acc)}
+nav.tabs .cnt{font-family:var(--mono);font-size:11px;background:var(--panel2);border-radius:4px;padding:1px 5px;margin-inline-start:5px;color:var(--mute)}
+main{padding:14px 18px 40px;max-width:1500px;margin:0 auto}
+.filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--mute);border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer;user-select:none}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+input.search{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 10px;font:inherit;min-width:180px;margin-inline-start:auto}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi .l{color:var(--mute);font-size:12px} .kpi .v{font-size:24px;font-weight:800;margin-top:4px} .kpi .s{color:var(--mute);font-size:11.5px;margin-top:2px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.card h3{margin:0;font-size:13.5px;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.card h3 .sub{color:var(--mute);font-weight:400;font-size:12px;margin-inline-start:auto}
+.feed{max-height:620px;overflow:auto}
+.alert{display:grid;grid-template-columns:4px 84px 1fr;gap:10px;padding:9px 14px 9px 10px;border-bottom:1px solid #1a2532;align-items:start}
+.alert .bar{align-self:stretch;border-radius:2px;background:var(--line)}
+.alert.high .bar{background:var(--neg)} .alert.medium .bar{background:var(--warn)} .alert.low .bar{background:var(--info)}
+.alert .t{font-weight:800;cursor:pointer} .alert .d{color:var(--mute);font-size:11.5px;white-space:nowrap}
+.alert .x{line-height:1.45}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--mute);margin-inline-end:6px}
+.heat{padding:10px 12px}
+.hrow{display:grid;grid-template-columns:92px repeat(15,minmax(0,1fr));gap:3px;margin-bottom:3px;align-items:center}
+.hrow .sn{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile{height:30px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;cursor:pointer;color:#e9f1f7;background:#1b2632;position:relative}
+.tile:hover{outline:1px solid var(--acc)}
+.tile .m{position:absolute;top:2px;inset-inline-end:2px;width:5px;height:5px;border-radius:50%;background:var(--acc)}
+.legend{display:flex;gap:12px;color:var(--mute);font-size:11.5px;padding:2px 12px 12px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:5px} .legend i{width:12px;height:8px;border-radius:2px;display:inline-block}
+.tw{overflow:auto;max-height:70vh}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:var(--panel2);color:var(--mute);font-weight:600;text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;font-size:12px}
+td{padding:7px 10px;border-bottom:1px solid #1a2532;white-space:nowrap}
+tr:hover td{background:#131d28}
+td.sym{font-weight:800;cursor:pointer;color:var(--text)}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .mute{color:var(--mute)}
+.pill{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11.5px;font-weight:600}
+.pill.buy{background:rgba(47,191,113,.14);color:var(--pos)} .pill.sell{background:rgba(239,91,91,.14);color:var(--neg)} .pill.oth{background:#1d2834;color:var(--mute)}
+.pill.d13{background:rgba(232,176,74,.16);color:var(--acc)} .pill.g13{background:rgba(74,163,232,.14);color:var(--info)}
+.sbar{display:inline-block;width:70px;height:6px;background:#1d2834;border-radius:3px;position:relative;vertical-align:middle}
+.sbar b{position:absolute;top:0;bottom:0;border-radius:3px}
+.sub-tabs{display:flex;gap:6px;margin-bottom:10px}
+.note{color:var(--mute);font-size:12px;line-height:1.55;padding:10px 14px;border-top:1px solid var(--line)}
+.empty{color:var(--mute);padding:28px;text-align:center}
+.drawer{position:fixed;inset-block:0;inset-inline-start:0;width:min(560px,100vw);background:var(--panel);border-inline-end:1px solid var(--line);z-index:40;transform:translateX(105%);transition:transform .22s ease;overflow:auto;box-shadow:0 0 40px rgba(0,0,0,.5)}
+[dir=rtl] .drawer{inset-inline-start:auto;inset-inline-end:0;border-inline-end:0;border-inline-start:1px solid var(--line);transform:translateX(-105%)}
+.drawer.open{transform:none!important}
+.drawer .hd{position:sticky;top:0;background:var(--panel);padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.drawer .hd h2{margin:0;font-size:20px} .drawer section{padding:12px 16px;border-bottom:1px solid var(--line)}
+.drawer section h4{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mini div{background:var(--panel2);border-radius:6px;padding:8px} .mini .l{font-size:11px;color:var(--mute)} .mini .v{font-weight:800;margin-top:2px}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:35;display:none} .shade.on{display:block}
+.foot{color:var(--mute);font-size:11.5px;text-align:center;padding:18px;line-height:1.6}
+header{padding-top:env(safe-area-inset-top)}
+main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.offline{background:#3a1414;color:#ffb3b3;border:1px solid #6b2020;padding:3px 8px;border-radius:5px;font-size:12px}
+#install{display:none}
+@media (max-width:600px){
+  .top{padding:8px 12px;gap:8px}.brand{font-size:15px}.brand small{display:none}
+  .jobs{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}.job{flex:none}
+  #filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-12px;padding-inline:12px}
+  #filters .chip{flex:none} input.search{min-width:150px;flex:none}
+  main{padding-inline:12px}.kpi .v{font-size:20px}
+  .alert{grid-template-columns:4px 70px 1fr;gap:8px;padding-inline:10px 6px}
+  .btn{min-height:36px}
+}
+@media (max-width:1000px){.grid2{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.hrow{grid-template-columns:64px repeat(15,minmax(0,1fr))}.tile{font-size:0}.jobs{margin-inline-start:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand" id="brand"><span class="dot"></span>SmartMoney Monitor <small id="sub">בוט מעקב · 11 סקטורים × 15 חברות</small></div>
+    <span class="demo" id="demo" hidden>נתוני דוגמה – לא נתוני שוק</span>
+    <div class="jobs" id="jobs"></div>
+    <span class="offline" id="offline" hidden>אין חיבור לבוט – מוצגים הנתונים האחרונים</span>
+    <button class="btn" id="install">התקן כאפליקציה</button>
+    <button class="btn acc" id="runAll" hidden>רענן הכול עכשיו</button>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+<main>
+  <div class="filters" id="filters"></div>
+  <div id="view"></div>
+  <div class="foot">כל הנתונים ממקורות ציבוריים (SEC EDGAR, שרשראות אופציות). 13F מתפרסם עד 45 יום אחרי סוף הרבעון; כיוון עסקאות אופציות מוערך ולא ידוע בוודאות.
+    זה כלי מעקב ומחקר, לא המלצת השקעה. <span id="gen"></span></div>
+</main>
+<div class="shade" id="shade"></div>
+<aside class="drawer" id="drawer"></aside>
+
+<script>
+const EMBED = /*__DATA__*/null;
+const MODE = /*__MODE__*/"server";            // "server" (bot on a computer) | "static" (cloud site)
+const DATA_URL = MODE === "static" ? "data.json" : "api/data";
+let D = null, tab = "overview", sector = "all", q = "", sub = {ins:"ps", inst:"13f", fundKind:"all", fund:"all"};
+const TABS = [["overview","סקירה"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות חריגות"],["reports","דוחות"]];
+const JOBNAME = {insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd = v => { if (v==null||isNaN(v)) return "–"; const a=Math.abs(v), s=v<0?"-":""; return s+"$"+(a>=1e9?(a/1e9).toFixed(1)+"B":a>=1e6?(a/1e6).toFixed(1)+"M":a>=1e3?(a/1e3).toFixed(0)+"K":a.toFixed(0)); };
+const pct = (v,d=1) => v==null||isNaN(v) ? "–" : (v>0?"+":"")+(v*100).toFixed(d)+"%";
+const cls = v => v>0?"pos":v<0?"neg":"mute";
+const n0 = v => v==null?"–":Number(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const secName = k => (D.sectors.find(s=>s.key===k)||{}).name || k;
+const inScope = sym => { const c=D.companies[sym]; if(!c) return false; if(sector!=="all"&&c.sector!==sector) return false;
+  if(q){const t=q.toUpperCase(); return sym.includes(t)||(c.title||"").toUpperCase().includes(t);} return true; };
+const ago = iso => { if(!iso) return "–"; const m=(Date.now()-new Date(iso))/6e4; return m<1?"עכשיו":m<60?`לפני ${m|0} ד'`:m<1440?`לפני ${(m/60)|0} ש'`:`לפני ${(m/1440)|0} ימים`; };
+const symCell = s => `<td class="sym" data-sym="${esc(s)}">${esc(s)}</td>`;
+
+async function load(){
+  if (EMBED) { D = EMBED; render(); return; }
+  try {
+    const r = await fetch(DATA_URL,{cache:"no-store"});
+    if (r.status === 401) { location.href = "./"; return; }
+    const j = await r.json(); if (j.offline) throw new Error("offline");
+    D = j; $("#offline").hidden = r.headers.get("X-SMM-Cached") !== "1"; $("#brand").classList.toggle("off", !$("#offline").hidden); render(); }
+  catch(e){ if (D) { $("#offline").hidden = false; $("#brand").classList.add("off"); return; }
+    $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}). הפעל את הבוט (או בדוק שהאתר בענן עודכן)</div>`; $("#brand").classList.add("off"); }
+}
+
+function header(){
+  $("#demo").hidden = !D.demo;
+  $("#gen").textContent = "עודכן: " + new Date(D.generated_at).toLocaleString("he-IL");
+  const byJob = Object.fromEntries((D.jobs||[]).map(j=>[j.job,j]));
+  $("#jobs").innerHTML = Object.entries(JOBNAME).map(([k,name])=>{
+    const j = byJob[k]; const st = !j ? "" : j.message==="running" ? "run" : j.ok ? "ok" : "err";
+    const nx = D.next_run && D.next_run[k] ? " · הבא " + new Date(D.next_run[k]).toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}) : "";
+    const tip = j ? `${j.message||""} · ${j.finished||""}` : "טרם רץ";
+    return `<span class="job ${st}" title="${esc(tip)}"><i></i><b>${name}</b>${j?ago(j.finished||j.started):"טרם רץ"}${nx}</span>`;
+  }).join("");
+  $("#runAll").hidden = !!EMBED || MODE === "static";
+  const counts = {overview:D.alerts.length, insiders:D.insiders.filter(r=>"PS".includes(r.code)).length, inst:D.holders.length+D.funds.filter(f=>f.kind!=="hold").length,
+    options:D.options.filter(o=>o.n_flagged>0).length, reports:D.reports.length};
+  $("#tabs").innerHTML = TABS.map(([k,l])=>`<button data-tab="${k}" class="${k===tab?"on":""}">${l}<span class="cnt">${counts[k]}</span></button>`).join("");
+}
+
+function filters(){
+  $("#filters").innerHTML = `<span class="chip ${sector==="all"?"on":""}" data-sec="all">כל הסקטורים</span>` +
+    D.sectors.map(s=>`<span class="chip ${sector===s.key?"on":""}" data-sec="${s.key}">${esc(s.name)}</span>`).join("") +
+    `<input class="search" id="q" placeholder="חיפוש סימול / חברה" value="${esc(q)}">`;
+  $("#q").oninput = e => { q = e.target.value.trim(); view(); };
+}
+
+function render(){ header(); filters(); view(); }
+
+function view(){
+  const v = $("#view");
+  v.innerHTML = tab==="overview"?overview():tab==="insiders"?insiders():tab==="inst"?inst():tab==="options"?options():reports();
+}
+
+/* ---------- overview ---------- */
+function overview(){
+  const A = D.alerts.filter(a=>inScope(a.symbol));
+  const since7 = new Date(Date.now()-7*864e5).toISOString().slice(0,10);
+  const since30 = new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+  const syms = Object.keys(D.companies).filter(inScope);
+  let buy=0, sell=0; D.insiders.forEach(r=>{ if(!inScope(r.symbol)||r.filing_date<since30) return; if(r.code==="P") buy+=r.value||0; if(r.code==="S") sell+=r.value||0; });
+  const h13 = D.holders.filter(h=>inScope(h.symbol)&&h.filing_date>=since30&&!h.form.endsWith("/A")).length;
+  const uo = D.options.filter(o=>inScope(o.symbol)&&o.n_flagged>0).length;
+  const rep = D.reports.filter(r=>inScope(r.symbol)&&r.filing_date>=since7).length;
+  const kpis = `<div class="kpis">
+    <div class="kpi"><div class="l">התראות (7 ימים)</div><div class="v num">${A.filter(a=>a.date>=since7).length}</div><div class="s">${A.filter(a=>a.date>=since7&&a.severity==="high").length} בעדיפות גבוהה</div></div>
+    <div class="kpi"><div class="l">קניות בעלי עניין (30 יום)</div><div class="v num pos">${usd(buy)}</div><div class="s">מכירות: <span class="num">${usd(sell)}</span></div></div>
+    <div class="kpi"><div class="l">דיווחי 13D/13G חדשים (30 יום)</div><div class="v num">${h13}</div><div class="s">חציית 5% בחברות במעקב</div></div>
+    <div class="kpi"><div class="l">חברות עם אופציות חריגות</div><div class="v num">${uo}</div><div class="s">מתוך ${syms.length} במעקב</div></div>
+    <div class="kpi"><div class="l">דוחות שפורסמו (7 ימים)</div><div class="v num">${rep}</div><div class="s"><span class="num">10-K · 10-Q · 8-K</span> תוצאות</div></div></div>`;
+  const feed = A.length ? A.slice(0,250).map(a=>`<div class="alert ${a.severity}"><span class="bar"></span>
+     <div><div class="t" data-sym="${esc(a.symbol)}">${esc(a.symbol)}</div><div class="d num">${esc(a.date)}</div></div>
+     <div class="x"><span class="tag">${esc(secName(a.sector))}</span>${esc(a.text)} ${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">מקור ↗</a>`:""}</div></div>`).join("")
+     : `<div class="empty">אין התראות בטווח שנבחר</div>`;
+  return kpis + `<div class="grid2"><div class="card"><h3>פיד התראות<span class="sub">ממוין לפי תאריך פרסום</span></h3><div class="feed">${feed}</div></div>
+    <div class="card"><h3>מפת חום · אות משולב לכל חברה<span class="sub">לחיצה פותחת כרטיס חברה</span></h3>${heat()}</div></div>`;
+}
+
+function score(sym){
+  const s = D.insider_summary[sym] || {}; const o = D.options.find(x=>x.symbol===sym);
+  const ins = Math.tanh(((s.buy||0) - 0.3*(s.sell||0)) / 2e6);
+  const opt = o ? (o.score||0) : 0;
+  const f = D.funds.filter(x=>x.symbol===sym && x.change_pct!=null);
+  const inst = f.length ? Math.tanh(f.reduce((a,x)=>a+x.change_pct,0)/f.length*3) : 0;
+  return 0.5*ins + 0.3*opt + 0.2*inst;
+}
+function color(v){ const a=Math.min(1,Math.abs(v)*1.6); return v>=0?`rgba(47,191,113,${0.12+a*0.75})`:`rgba(239,91,91,${0.12+a*0.75})`; }
+function heat(){
+  const since = new Date(Date.now()-14*864e5).toISOString().slice(0,10);
+  const flagged = new Set(D.alerts.filter(a=>a.date>=since&&a.severity==="high").map(a=>a.symbol));
+  const rows = D.sectors.filter(s=>sector==="all"||s.key===sector).map(s=>`<div class="hrow"><div class="sn">${esc(s.name)}</div>${
+    s.symbols.map(sym=>{ const v=score(sym); const dim = q && !inScope(sym);
+      return `<div class="tile" data-sym="${esc(sym)}" title="${esc(sym)} · ${v.toFixed(2)}" style="background:${color(v)};${dim?"opacity:.2":""}">${esc(sym)}${flagged.has(sym)?'<span class="m"></span>':""}</div>`; }).join("")}</div>`).join("");
+  return `<div class="heat">${rows}</div><div class="legend"><span><i style="background:rgba(47,191,113,.8)"></i>קניות בעלי עניין / זרימה שורית</span><span><i style="background:rgba(239,91,91,.8)"></i>מכירות / זרימה דובית</span><span><i style="background:var(--acc);border-radius:50%;width:8px;height:8px"></i>התראה חשובה ב-14 יום</span></div>
+  <div class="note">האות המשולב = 50% בעלי עניין (קניות נטו), 30% אופציות (פרמיה חריגה מסומנת), 20% 13F (שינוי ממוצע אצל הקרנות במעקב). זה מדד תצוגה לסינון מהיר, לא אות מסחר שנבדק.</div>`;
+}
+
+/* ---------- insiders ---------- */
+function insiders(){
+  let R = D.insiders.filter(r=>inScope(r.symbol));
+  if (sub.ins==="ps") R = R.filter(r=>r.code==="P"||r.code==="S");
+  if (sub.ins==="p") R = R.filter(r=>r.code==="P");
+  if (sub.ins==="noplan") R = R.filter(r=>(r.code==="P"||r.code==="S")&&!r.plan);
+  const chips = [["ps","קניות ומכירות בשוק"],["p","קניות בלבד"],["noplan","ללא תוכנית 10b5-1"],["all","כל סוגי העסקאות"]]
+    .map(([k,l])=>`<span class="chip ${sub.ins===k?"on":""}" data-ins="${k}">${l}</span>`).join("");
+  const sums = Object.entries(D.insider_summary).filter(([s])=>inScope(s)).sort((a,b)=>b[1].net-a[1].net);
+  const top = sums.length ? `<div class="tw" style="max-height:none"><table><thead><tr><th>סימול</th><th>סקטור</th><th>קניות</th><th>מכירות</th><th>נטו</th><th>קונים</th><th>מוכרים</th><th>דיווח אחרון</th></tr></thead><tbody>${
+    sums.slice(0,15).map(([s,v])=>`<tr>${symCell(s)}<td class="mute">${esc(secName(D.companies[s].sector))}</td><td class="num pos">${usd(v.buy)}</td><td class="num neg">${usd(v.sell)}</td><td class="num ${cls(v.net)}">${usd(v.net)}</td><td class="num">${v.n_buyers}</td><td class="num">${v.n_sellers}</td><td class="num mute">${esc(v.last)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">אין עסקאות</div>`;
+  const rows = R.slice(0,800).map(r=>`<tr><td class="num mute">${esc(r.filing_date)}</td>${symCell(r.symbol)}<td>${esc(r.owner)}</td><td class="mute">${esc(r.title||r.role_he)}</td>
+    <td><span class="pill ${r.code==="P"?"buy":r.code==="S"?"sell":"oth"}">${esc(r.code_he)}</span>${r.plan?' <span class="tag">10b5-1</span>':""}</td>
+    <td class="num">${n0(r.shares)}</td><td class="num">${r.price?"$"+r.price.toFixed(2):"–"}</td><td class="num ${r.code==="P"?"pos":r.code==="S"?"neg":""}">${usd(r.value)}</td><td class="num mute">${n0(r.owned_after)}</td>
+    <td>${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">Form 4 ↗</a>`:""}</td></tr>`).join("");
+  return `<div class="sub-tabs">${chips}</div>
+   <div class="grid2" style="grid-template-columns:1fr"><div class="card"><h3>מובילי קניות נטו<span class="sub">${D.settings.insider_days} ימים אחרונים, לפי תאריך הגשה</span></h3>${top}</div>
+   <div class="card"><h3>כל העסקאות (Form 4)<span class="sub">${R.length} שורות</span></h3><div class="tw"><table><thead><tr><th>הוגש</th><th>סימול</th><th>בעל עניין</th><th>תפקיד</th><th>סוג</th><th>מניות</th><th>מחיר</th><th>שווי</th><th>מחזיק אחרי</th><th></th></tr></thead><tbody>${rows||""}</tbody></table>${rows?"":'<div class="empty">אין עסקאות בסינון הזה</div>'}</div>
+   <div class="note">קניות בשוק פתוח (קוד P) של מנכ"ל/סמנכ"ל כספים, ובמיוחד כמה בעלי עניין יחד, הן האות שנחקר הכי הרבה. מכירות הן ראיה חלשה (מס, גיוון, תוכניות 10b5-1).</div></div></div>`;
+}
+
+/* ---------- institutions ---------- */
+function inst(){
+  const chips = [["13f","שינויים בקרנות (13F)"],["13dg","חציית 5% (13D/13G)"]].map(([k,l])=>`<span class="chip ${sub.inst===k?"on":""}" data-inst="${k}">${l}</span>`).join("");
+  if (sub.inst==="13dg"){
+    const H = D.holders.filter(h=>inScope(h.symbol));
+    const rows = H.map(h=>`<tr><td class="num mute">${esc(h.filing_date)}</td>${symCell(h.symbol)}<td><span class="pill ${h.form.includes("13D")?"d13":"g13"}">${esc(h.form)}</span></td><td>${esc(h.holder||"–")}</td><td class="num">${h.pct!=null?h.pct.toFixed(1)+"%":"–"}</td><td class="num">${n0(h.shares)}</td><td><a href="${esc(h.url)}" target="_blank" rel="noopener">EDGAR ↗</a></td></tr>`).join("");
+    return `<div class="sub-tabs">${chips}</div><div class="card"><h3>דיווחי 13D / 13G על החברות במעקב<span class="sub">${H.length} דיווחים · ${D.settings.holders_days} ימים</span></h3><div class="tw"><table><thead><tr><th>הוגש</th><th>סימול</th><th>טופס</th><th>מחזיק</th><th>% מהמניות</th><th>מניות</th><th></th></tr></thead><tbody>${rows}</tbody></table>${rows?"":'<div class="empty">אין דיווחים</div>'}</div>
+      <div class="note">13D = מחזיק מעל 5% עם כוונה להשפיע (אקטיביסט). 13G = מחזיק פסיבי מעל 5%. שם המחזיק והאחוז נקראים מהטופס המובנה (מאז 2024); בטפסים ישנים יופיע "–" והקישור למקור.</div></div>`;
+  }
+  const funds = [...new Set(D.funds.map(f=>f.fund))].sort();
+  let F = D.funds.filter(f=>inScope(f.symbol) && f.kind!=="hold" && f.kind!=="first_report");
+  if (sub.fund!=="all") F = F.filter(f=>f.fund===sub.fund);
+  if (sub.fundKind!=="all") F = F.filter(f=>f.kind===sub.fundKind);
+  const kinds = [["all","הכול"],["new","פוזיציה חדשה"],["add","הגדלה"],["trim","הקטנה"],["exit","יציאה"]].map(([k,l])=>`<span class="chip ${sub.fundKind===k?"on":""}" data-fk="${k}">${l}</span>`).join("");
+  const sel = `<select class="btn" id="fundSel"><option value="all">כל הקרנות (${funds.length})</option>${funds.map(f=>`<option ${sub.fund===f?"selected":""}>${esc(f)}</option>`).join("")}</select>`;
+  const KH = {new:["buy","חדשה"],add:["buy","הגדלה"],trim:["sell","הקטנה"],exit:["sell","יציאה"]};
+  const rows = F.slice(0,1500).map(f=>`<tr><td class="num mute">${esc(f.filing_date)}</td>${symCell(f.symbol)}<td>${esc(f.fund)}</td><td><span class="pill ${KH[f.kind][0]}">${KH[f.kind][1]}</span></td>
+     <td class="num ${cls(f.change_pct)}">${pct(f.change_pct,0)}</td><td class="num">${n0(f.prev_shares)}</td><td class="num">${n0(f.shares)}</td><td class="num">${usd(f.value)}</td><td class="num mute">${esc(f.period)}</td></tr>`).join("");
+  // per-symbol aggregate
+  const agg = {}; F.forEach(f=>{ const a=agg[f.symbol]||(agg[f.symbol]={buy:0,sell:0}); if(f.change_pct>0) a.buy++; else a.sell++; });
+  const top = Object.entries(agg).sort((a,b)=>(b[1].buy-b[1].sell)-(a[1].buy-a[1].sell));
+  const strip = top.length ? top.slice(0,12).map(([s,a])=>`<span class="chip" data-sym="${esc(s)}"><b>${esc(s)}</b> <span class="pos num">${a.buy}↑</span> <span class="neg num">${a.sell}↓</span></span>`).join(" ") : "";
+  return `<div class="sub-tabs">${chips}</div><div class="filters">${kinds}${sel}</div>
+    ${strip?`<div class="card" style="margin-bottom:12px"><h3>מספר קרנות שהגדילו ↑ / הקטינו ↓ לפי חברה</h3><div style="padding:10px 12px;display:flex;gap:6px;flex-wrap:wrap">${strip}</div></div>`:""}
+    <div class="card"><h3>שינויי החזקות רבעוניים של קרנות גדולות<span class="sub">${F.length} שינויים</span></h3><div class="tw"><table><thead><tr><th>הוגש</th><th>סימול</th><th>קרן</th><th>פעולה</th><th>שינוי</th><th>מניות לפני</th><th>מניות אחרי</th><th>שווי</th><th>רבעון</th></tr></thead><tbody>${rows}</tbody></table>${rows?"":'<div class="empty">אין שינויים בסינון הזה (או שעדיין לא נאספו שני רבעונים)</div>'}</div>
+    <div class="note">13F הוא תמונת מצב רבעונית שמתפרסמת עד 45 יום אחרי סוף הרבעון, וכוללת רק פוזיציות לונג. זה אישור איטי, לא אות לטווח קצר. רשימת הקרנות נקבעת ב-monitor.toml.</div></div>`;
+}
+
+/* ---------- options ---------- */
+function options(){
+  const O = D.options.filter(o=>inScope(o.symbol));
+  if (!O.length) return `<div class="card"><div class="empty">אין עדיין נתוני אופציות. ספק: <b>${esc(D.settings.options_provider)}</b>. עם yfinance (pip install yfinance) הבוט סורק כל 30 דקות בשעות המסחר.</div></div>`;
+  const bar = s => { const w=Math.min(50,Math.abs(s||0)*50); return `<span class="sbar"><b style="${(s||0)>=0?"left":"right"}:50%;width:${w}%;background:${(s||0)>=0?"var(--pos)":"var(--neg)"}"></b></span>`; };
+  const rows = O.map(o=>`<tr>${symCell(o.symbol)}<td class="mute">${esc(secName(D.companies[o.symbol].sector))}</td><td class="num">${o.price?"$"+o.price.toFixed(2):"–"}</td>
+    <td class="num">${o.n_flagged}</td><td class="num">${usd(o.flagged_premium)}</td><td class="num ${o.vs_avg>=3?"neg":""}">${o.vs_avg?("×"+o.vs_avg.toFixed(1)):"–"}</td>
+    <td class="num ${cls(o.net_premium)}">${usd(o.net_premium)}</td><td>${bar(o.score)}</td><td class="num">${o.pc_ratio!=null?o.pc_ratio.toFixed(2):"–"}</td>
+    <td class="mute" style="white-space:normal;max-width:360px">${(o.contracts||[]).slice(0,3).map(c=>`<span class="tag num">${c.right==="C"?"CALL":"PUT"} ${c.strike} ${c.expiry.slice(5)} · ${usd(c.premium)}</span>`).join("")}</td><td class="num mute">${esc(o.asof)}</td></tr>`).join("");
+  return `<div class="card"><h3>פעילות אופציות חריגה<span class="sub">חוזה מסומן: מחזור ≥ open interest, קרוב לכסף, עד 60 יום, פרמיה גבוהה</span></h3><div class="tw"><table><thead><tr><th>סימול</th><th>סקטור</th><th>מחיר</th><th>חוזים חריגים</th><th>פרמיה מסומנת</th><th>מול ממוצע</th><th>פרמיה נטו (כיוון)</th><th>נטייה</th><th>Put/Call</th><th>חוזים בולטים</th><th>תאריך</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="note">כיוון העסקה מוערך ממיקום המחיר האחרון בין ה-bid ל-ask, כי בתמונת מצב אי אפשר לדעת מי יזם. הרבה מזרימת האופציות היא גידור. זה אות חלש; ספק נתונים בתשלום עם נתוני עסקאות ייתן תמונה טובה יותר.</div></div>`;
+}
+
+/* ---------- reports ---------- */
+function spark(vals){
+  if(!vals||vals.length<2) return "";
+  const mx=Math.max(...vals), mn=Math.min(...vals), w=80, h=20, r=(mx-mn)||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(1)},${(h-(v-mn)/r*h).toFixed(1)}`).join(" ");
+  return `<svg width="${w}" height="${h}" style="direction:ltr;vertical-align:middle"><polyline points="${pts}" fill="none" stroke="${vals[vals.length-1]>=vals[0]?"#2fbf71":"#ef5b5b"}" stroke-width="1.5"/></svg>`;
+}
+function reports(){
+  const syms = Object.keys(D.companies).filter(inScope);
+  const rows = syms.map(s=>{ const f=D.fundamentals[s]||{}; const lr=D.last_report[s]; return {s,f,lr}; })
+    .sort((a,b)=>((b.lr||{}).filing_date||"").localeCompare((a.lr||{}).filing_date||""))
+    .map(({s,f,lr})=>`<tr>${symCell(s)}<td class="mute">${esc(secName(D.companies[s].sector))}</td><td class="num mute">${esc(f.period_end||"–")}</td>
+      <td class="num">${usd(f.revenue)}</td><td class="num ${cls(f.revenue_yoy)}">${pct(f.revenue_yoy)}</td><td>${spark(f.revenue_q)}</td>
+      <td class="num ${cls(f.net_income)}">${usd(f.net_income)}</td><td class="num ${cls(f.net_income_yoy)}">${pct(f.net_income_yoy)}</td>
+      <td class="num">${f.eps!=null?"$"+f.eps.toFixed(2):"–"}${f.eps_derived?'<span class="mute" title="רבעון 4 מחושב: שנתי פחות 9 חודשים">*</span>':""}</td><td class="num ${cls(f.eps_yoy)}">${pct(f.eps_yoy)}</td>
+      <td>${lr?`<a href="${esc(lr.url)}" target="_blank" rel="noopener"><span class="num">${esc(lr.form)} · ${esc(lr.filing_date)}</span></a>`:"–"}</td></tr>`).join("");
+  const R = D.reports.filter(r=>inScope(r.symbol)).slice(0,300);
+  const KH = {earnings:"תוצאות (8-K)",quarterly:"10-Q",annual:"10-K"};
+  const feed = R.map(r=>`<tr><td class="num mute">${esc(r.filing_date)}</td>${symCell(r.symbol)}<td><span class="pill ${r.kind==="earnings"?"d13":"g13"}">${KH[r.kind]}</span></td><td class="num mute">${esc(r.report_date||"")}</td><td><a href="${esc(r.url)}" target="_blank" rel="noopener">פתח ↗</a></td></tr>`).join("");
+  return `<div class="card" style="margin-bottom:14px"><h3>תוצאות רבעון אחרון (XBRL)<span class="sub">מול אותו רבעון אשתקד</span></h3><div class="tw"><table><thead><tr><th>סימול</th><th>סקטור</th><th>סוף רבעון</th><th>הכנסות</th><th>שינוי שנתי</th><th>8 רבעונים</th><th>רווח נקי</th><th>שינוי</th><th>EPS מדולל</th><th>שינוי</th><th>דוח אחרון</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="note">המספרים נשאבים מ-XBRL של ה-SEC. רבעון רביעי בדרך כלל לא מדווח בנפרד ומחושב כשנתי פחות 9 חודשים (מסומן *). בנקים וחברות ביטוח מתייגים הכנסות אחרת, לכן ייתכנו חוסרים.</div></div>
+    <div class="card"><h3>פיד דיווחים<span class="sub">${R.length}</span></h3><div class="tw" style="max-height:420px"><table><thead><tr><th>הוגש</th><th>סימול</th><th>סוג</th><th>תקופה</th><th></th></tr></thead><tbody>${feed}</tbody></table></div></div>`;
+}
+
+/* ---------- company drawer ---------- */
+function drawer(sym){
+  const c = D.companies[sym]; if(!c) return;
+  const s = D.insider_summary[sym]||{}; const f = D.fundamentals[sym]||{}; const o = D.options.find(x=>x.symbol===sym);
+  const ins = D.insiders.filter(r=>r.symbol===sym&&"PS".includes(r.code)).slice(0,8);
+  const fu = D.funds.filter(x=>x.symbol===sym&&x.kind!=="hold"&&x.kind!=="first_report").slice(0,8);
+  const h = D.holders.filter(x=>x.symbol===sym).slice(0,5);
+  const al = D.alerts.filter(a=>a.symbol===sym).slice(0,8);
+  $("#drawer").innerHTML = `<div class="hd"><h2>${esc(sym)}</h2><span class="mute">${esc(c.title||"")} · ${esc(secName(c.sector))}</span><button class="btn" id="close" style="margin-inline-start:auto">סגור ✕</button></div>
+   <section><h4>דוח אחרון${f.period_end?" · "+esc(f.period_end):""}</h4><div class="mini"><div><div class="l">הכנסות</div><div class="v num">${usd(f.revenue)} <small class="${cls(f.revenue_yoy)}">${pct(f.revenue_yoy)}</small></div></div>
+     <div><div class="l">רווח נקי</div><div class="v num">${usd(f.net_income)} <small class="${cls(f.net_income_yoy)}">${pct(f.net_income_yoy)}</small></div></div><div><div class="l">EPS</div><div class="v num">${f.eps!=null?"$"+f.eps.toFixed(2):"–"} <small class="${cls(f.eps_yoy)}">${pct(f.eps_yoy)}</small></div></div></div></section>
+   <section><h4>בעלי עניין (${D.settings.insider_days} יום)</h4><div class="mini"><div><div class="l">קניות</div><div class="v num pos">${usd(s.buy)}</div></div><div><div class="l">מכירות</div><div class="v num neg">${usd(s.sell)}</div></div><div><div class="l">קונים / מוכרים</div><div class="v num">${s.n_buyers||0} / ${s.n_sellers||0}</div></div></div>
+     ${ins.length?`<table style="margin-top:8px"><tbody>${ins.map(r=>`<tr><td class="num mute">${esc(r.filing_date)}</td><td>${esc(r.owner)}</td><td><span class="pill ${r.code==="P"?"buy":"sell"}">${esc(r.code_he)}</span></td><td class="num">${usd(r.value)}</td></tr>`).join("")}</tbody></table>`:""}</section>
+   <section><h4>אופציות</h4>${o?`<div class="mini"><div><div class="l">חוזים חריגים</div><div class="v num">${o.n_flagged}</div></div><div><div class="l">פרמיה מסומנת</div><div class="v num">${usd(o.flagged_premium)}</div></div><div><div class="l">נטו (כיוון)</div><div class="v num ${cls(o.net_premium)}">${usd(o.net_premium)}</div></div></div>`:'<span class="mute">אין נתונים</span>'}</section>
+   <section><h4>מוסדיים</h4>${fu.length?`<table><tbody>${fu.map(x=>`<tr><td>${esc(x.fund)}</td><td class="num ${cls(x.change_pct)}">${pct(x.change_pct,0)}</td><td class="num">${usd(x.value)}</td><td class="num mute">${esc(x.period)}</td></tr>`).join("")}</tbody></table>`:'<span class="mute">אין שינויים מהקרנות במעקב</span>'}
+     ${h.length?`<table style="margin-top:8px"><tbody>${h.map(x=>`<tr><td class="num mute">${esc(x.filing_date)}</td><td><span class="pill ${x.form.includes("13D")?"d13":"g13"}">${esc(x.form)}</span></td><td>${esc(x.holder||"–")}</td><td class="num">${x.pct!=null?x.pct.toFixed(1)+"%":""}</td></tr>`).join("")}</tbody></table>`:""}</section>
+   <section><h4>התראות</h4>${al.length?al.map(a=>`<div class="alert ${a.severity}" style="padding-inline:0"><span class="bar"></span><div class="d num">${esc(a.date)}</div><div class="x">${esc(a.text)}</div></div>`).join(""):'<span class="mute">אין</span>'}</section>`;
+  $("#drawer").classList.add("open"); $("#shade").classList.add("on");
+  $("#close").onclick = closeDrawer;
+}
+function closeDrawer(){ $("#drawer").classList.remove("open"); $("#shade").classList.remove("on"); }
+
+document.addEventListener("click", e=>{
+  const t = e.target.closest("[data-tab],[data-sec],[data-sym],[data-ins],[data-inst],[data-fk]"); if(!t) return;
+  if (t.dataset.tab){ tab=t.dataset.tab; header(); view(); }
+  else if (t.dataset.sec){ sector=t.dataset.sec; filters(); view(); }
+  else if (t.dataset.ins){ sub.ins=t.dataset.ins; view(); }
+  else if (t.dataset.inst){ sub.inst=t.dataset.inst; view(); }
+  else if (t.dataset.fk){ sub.fundKind=t.dataset.fk; view(); }
+  else if (t.dataset.sym){ drawer(t.dataset.sym); }
+});
+document.addEventListener("change", e=>{ if(e.target.id==="fundSel"){ sub.fund=e.target.value; view(); } });
+$("#shade").onclick = closeDrawer;
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeDrawer(); });
+$("#runAll").onclick = async ()=>{ await fetch("api/run/all",{method:"POST"}); $("#runAll").textContent="נשלח לבוט ✓"; setTimeout(()=>{$("#runAll").textContent="רענן הכול עכשיו"; load();},4000); };
+load();
+if (!EMBED) {
+  setInterval(load, 60000);
+  document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) load(); });   // fresh data when the app is reopened
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+  let deferred = null;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; $("#install").style.display = "inline-block"; });
+  $("#install").onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("#install").style.display = "none"; };
+}
+</script>
+</body>
+</html>

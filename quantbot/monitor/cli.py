@@ -1,0 +1,270 @@
+"""python3 -m quantbot.monitor <command>
+
+  init               write monitor.toml (edit sec_user_agent first)
+  doctor             check SEC access, CIKs of the tracked funds, options provider
+  collect [--job J]  run collectors once (J = insiders|holders|funds_13f|options|reports|all)
+  serve              start the bot (scheduler) + the panel at http://127.0.0.1:8050
+  serve --phone      same, reachable from your phone on the home Wi-Fi (installable app, access code)
+  export --out F     write a self-contained panel HTML with the current data
+  cloud-run          one pass of the cloud bot (GitHub Actions): due jobs + static site in ./site
+  export-site        write the installable static site (for GitHub Pages or any static host)
+  demo --out F       panel with MADE-UP data (no network needed), to see the layout
+  refresh-universe   re-rank the 15 largest per sector by market cap (needs yfinance)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import shutil
+import sys
+from pathlib import Path
+
+from .config import load_monitor_config
+from .db import MonitorStore
+from .payload import build_payload
+from .server import JOBS, Scheduler, render_html, serve
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "monitor.example.toml"
+
+
+def _cfg(args):
+    path = args.config if Path(args.config).exists() else None
+    if path is None and args.cmd not in ("demo",):
+        print(f"note: {args.config} not found, using defaults (run `init` to create it)", file=sys.stderr)
+    return load_monitor_config(path)
+
+
+def cmd_init(args) -> int:
+    if Path(args.config).exists():
+        print(f"{args.config} already exists")
+        return 0
+    shutil.copy(EXAMPLE, args.config)
+    print(f"wrote {args.config}: set sec_user_agent = 'Your Name you@example.com' before collecting")
+    return 0
+
+
+def _need_agent(cfg) -> None:
+    if "@" not in cfg.sec_user_agent:
+        raise SystemExit("set sec_user_agent (name + e-mail) in monitor.toml: SEC requires it")
+
+
+def cmd_doctor(args) -> int:
+    cfg = _cfg(args)
+    _need_agent(cfg)
+    from . import collectors as C
+
+    client = C.make_client(cfg)
+    ok = True
+    try:
+        n = len(json.loads(client._get("https://www.sec.gov/files/company_tickers.json")))
+        print(f"[ok]   SEC reachable, {n} tickers")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[fail] SEC: {exc}")
+        return 1
+    store = MonitorStore(cfg.db_path)
+    found = C.sync_companies(client, store, cfg)
+    total = len(store.companies())
+    print(f"[{'ok' if found == total else 'warn'}]   {found}/{total} companies mapped to a CIK"
+          + ("" if found == total else ": " + ", ".join(c["symbol"] for c in store.companies() if not c["cik"])))
+    for cik, label in cfg.funds.items():
+        try:
+            name = client.submissions(int(cik)).get("name", "?")
+            f = client.filings(int(cik), ("13F-HR",))[:1]
+            print(f"[{'ok' if f else 'warn'}]   fund {cik} '{label}' -> {name}; latest 13F: {f[0].filing_date if f else 'none'}")
+            ok &= bool(f)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[fail] fund {cik} '{label}': {exc}")
+            ok = False
+    try:
+        C.options_provider(cfg)
+        print(f"[ok]   options provider: {cfg.options.provider}")
+    except RuntimeError as exc:
+        print(f"[warn] options: {exc}")
+    store.close()
+    return 0 if ok else 2
+
+
+def cmd_collect(args) -> int:
+    cfg = _cfg(args)
+    _need_agent(cfg)
+    store = MonitorStore(cfg.db_path)
+    sched = Scheduler(cfg)
+    jobs = JOBS if args.job == "all" else (args.job,)
+    for j in jobs:
+        print(f"-> {j} ...", flush=True)
+        sched.run_job(store, j, force=True)
+    for j in store.jobs():
+        print(f"   {j['job']:<10} {'ok ' if j['ok'] else 'ERR'} {j['message']}")
+    store.close()
+    return 0
+
+
+def phone_token(cfg, rotate: bool = False) -> str:
+    """Access code for the phone app: monitor.toml's access_token, else one generated once and kept in the DB."""
+    import secrets
+
+    if cfg.access_token and not rotate:
+        return cfg.access_token
+    store = MonitorStore(cfg.db_path)
+    try:
+        tok = None if rotate else store.kv_get("access_token")
+        if not tok:
+            tok = secrets.token_urlsafe(18)
+            store.kv_set("access_token", tok)
+        return tok
+    finally:
+        store.close()
+
+
+def cmd_serve(args) -> int:
+    cfg = _cfg(args)
+    if args.port:
+        cfg.port = args.port
+    if args.phone:
+        cfg.host = "0.0.0.0"
+        cfg.access_token = phone_token(cfg, rotate=args.new_code)
+    if not args.no_bot:
+        _need_agent(cfg)
+    serve(cfg, run_bot=not args.no_bot)
+    return 0
+
+
+def cmd_export(args) -> int:
+    cfg = _cfg(args)
+    store = MonitorStore(cfg.db_path)
+    Path(args.out).write_text(render_html(build_payload(store, cfg)), encoding="utf-8")
+    store.close()
+    print(f"wrote {args.out}")
+    return 0
+
+
+def export_site(store, cfg, out: str | Path, payload: dict | None = None) -> Path:
+    """Static, installable copy of the panel for any static host (GitHub Pages):
+    index.html + data.json + sw.js + static/ (manifest, icons). All paths relative."""
+    from .server import STATIC
+
+    out = Path(out)
+    (out / "static").mkdir(parents=True, exist_ok=True)
+    p = payload if payload is not None else build_payload(store, cfg)
+    p["next_run"] = store.kv_get("cloud_next_run", {})
+    (out / "data.json").write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
+    (out / "index.html").write_text(render_html(None, mode="static"), encoding="utf-8")
+    shutil.copy(STATIC / "sw.js", out / "sw.js")
+    for f in STATIC.iterdir():
+        if f.name != "sw.js":
+            shutil.copy(f, out / "static" / f.name)
+    (out / ".nojekyll").write_text("")
+    return out
+
+
+def cloud_run(cfg, store, sched, now=None) -> list[str]:
+    """One pass of the cloud bot: run every job whose interval has elapsed (options keep to US market
+    hours plus an end-of-day snapshot), remember when each is next due. Returns the jobs that ran."""
+    from datetime import datetime, timedelta, timezone
+
+    now = now or datetime.now(timezone.utc)
+    last = store.kv_get("cloud_last_run", {})
+    ran = []
+    for job in JOBS:
+        prev = last.get(job)
+        due = prev is None or now >= datetime.fromisoformat(prev) + timedelta(minutes=sched.interval(job) - 2)
+        if not due:
+            continue
+        sched.run_job(store, job, force=False)
+        last[job] = now.isoformat()
+        ran.append(job)
+    store.kv_set("cloud_last_run", last)
+    store.kv_set("cloud_next_run", {j: (datetime.fromisoformat(last[j]) + timedelta(minutes=sched.interval(j))).isoformat()
+                                    for j in last})
+    return ran
+
+
+def cmd_cloud_run(args) -> int:
+    cfg = _cfg(args)
+    _need_agent(cfg)
+    store = MonitorStore(cfg.db_path)
+    try:
+        ran = cloud_run(cfg, store, Scheduler(cfg))
+        print("ran:", ", ".join(ran) or "nothing due")
+        for j in store.jobs():
+            print(f"   {j['job']:<10} {'ok ' if j['ok'] else 'ERR'} {j['message']}")
+        export_site(store, cfg, args.out)
+        print(f"site written to {args.out}")
+    finally:
+        store.close()
+    return 0
+
+
+def cmd_export_site(args) -> int:
+    cfg = _cfg(args)
+    store = MonitorStore(cfg.db_path)
+    try:
+        export_site(store, cfg, args.out)
+    finally:
+        store.close()
+    print(f"wrote {args.out}/")
+    return 0
+
+
+def cmd_demo(args) -> int:
+    from .demo import build_demo
+
+    cfg = _cfg(args)
+    store = MonitorStore(":memory:")
+    build_demo(store, cfg, seed=args.seed)
+    Path(args.out).write_text(render_html(build_payload(store, cfg, demo=True)), encoding="utf-8")
+    print(f"wrote {args.out} (MADE-UP demo data)")
+    return 0
+
+
+def cmd_refresh_universe(args) -> int:
+    from .universe import refresh_universe
+
+    cfg = _cfg(args)
+    uni = refresh_universe(cfg.universe, top_n=args.top)
+    print("[universe]")
+    for sec, syms in uni.items():
+        print(f'{sec} = [{", ".join(json.dumps(s) for s in syms)}]')
+    print("\n# paste into monitor.toml to use it")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="quantbot.monitor", description="Insider / institutional / options / reports monitor")
+    p.add_argument("--log", default="INFO")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add(name, fn, help_):
+        sp = sub.add_parser(name, help=help_)
+        sp.add_argument("--config", default="monitor.toml")
+        sp.set_defaults(fn=fn)
+        return sp
+
+    add("init", cmd_init, "create monitor.toml")
+    add("doctor", cmd_doctor, "check access and configuration")
+    sp = add("collect", cmd_collect, "run collectors once")
+    sp.add_argument("--job", default="all", choices=[*JOBS, "all"])
+    sp = add("serve", cmd_serve, "run the bot and the panel")
+    sp.add_argument("--port", type=int)
+    sp.add_argument("--no-bot", action="store_true", help="panel only, no collection")
+    sp.add_argument("--phone", action="store_true", help="open the panel to phones on the same network (with an access code)")
+    sp.add_argument("--new-code", action="store_true", help="with --phone: replace the access code (logs out old phones)")
+    sp = add("export", cmd_export, "write a static panel HTML")
+    sp.add_argument("--out", default="panel.html")
+    sp = add("cloud-run", cmd_cloud_run, "cloud bot: run the jobs that are due, then write the static site")
+    sp.add_argument("--out", default="site")
+    sp = add("export-site", cmd_export_site, "write the installable static site (index.html + data.json)")
+    sp.add_argument("--out", default="site")
+    sp = add("demo", cmd_demo, "panel with made-up data")
+    sp.add_argument("--out", default="panel-demo.html")
+    sp.add_argument("--seed", type=int, default=11)
+    sp = add("refresh-universe", cmd_refresh_universe, "re-rank top companies per sector")
+    sp.add_argument("--top", type=int, default=15)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    logging.basicConfig(level=getattr(logging, args.log.upper(), logging.INFO), format="%(asctime)s %(levelname)s %(message)s")
+    return int(args.fn(args) or 0)
