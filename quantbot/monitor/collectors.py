@@ -99,9 +99,13 @@ def job_holders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
     return n
 
 
+FUND_VERSION = 2          # bump when METRICS changes: every company is refreshed once
+
+
 def job_reports(client, store: MonitorStore, cfg: MonitorConfig) -> int:
     since = (date.today() - timedelta(days=cfg.reports_days)).isoformat()
     n = 0
+    refreshed = set(store.kv_get(f"fund_v{FUND_VERSION}", []))
     for c in _companies(store):
         try:
             sub = client.submissions(c["cik"])
@@ -122,9 +126,10 @@ def job_reports(client, store: MonitorStore, cfg: MonitorConfig) -> int:
                          "items": f.get("items", ""),
                          "url": client.doc_url(c["cik"], f["accessionNumber"], f.get("primaryDocument") or "")})
         n += store.upsert("reports", ["accession", "symbol", "form", "kind", "filing_date", "report_date", "items", "url"], rows)
-        have = store.db.execute("SELECT 1 FROM fundamentals WHERE symbol=? LIMIT 1", (c["symbol"],)).fetchone()
-        if new_periodic or not have:
+        if new_periodic or c["symbol"] not in refreshed:
             refresh_fundamentals(client, store, c)
+            refreshed.add(c["symbol"])
+            store.kv_set(f"fund_v{FUND_VERSION}", sorted(refreshed))      # progress survives an interrupted run
     return n
 
 
