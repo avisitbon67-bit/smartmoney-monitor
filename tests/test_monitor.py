@@ -333,6 +333,22 @@ class TestPhoneApp(unittest.TestCase):
         self.assertEqual(phone_token(cfg), "from-config-0123456789")
 
 
+class TestOptionsGaps(unittest.TestCase):
+    def test_nan_quotes_are_skipped_not_fatal(self):
+        from quantbot.config import OptionsCfg
+        from quantbot.smartmoney import _f, detect_unusual
+        nan = float("nan")
+        asof = date(2026, 12, 8)
+        e = asof + timedelta(days=20)
+        chain = [OptionQuote("X", e, 100, "C", nan, 10, 1.0, 1.2, 1.1, 100.0),       # Yahoo gap
+                 OptionQuote("X", e, 100, "C", 5000, 500, 2.0, 2.2, 2.2, 100.0),
+                 OptionQuote("X", e, 105, "C", 4000, 300, 1.0, 1.2, 1.2, 100.0)]
+        flow = detect_unusual(chain, asof, OptionsCfg())
+        self.assertEqual(flow.n_flagged, 2)
+        self.assertTrue(all(c["premium"] > 0 for c in flow.flagged))
+        self.assertEqual((_f(nan), _f(None), _f("x"), _f("3.5")), (0.0, 0.0, 0.0, 3.5))
+
+
 class TestCloud(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
