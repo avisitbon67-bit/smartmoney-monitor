@@ -66,6 +66,11 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}      # optional: push alerts
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}          # optional: found automatically after /start
           PANEL_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          # members mode (subscriptions): when these three are set, data goes to private Supabase storage
+          # and the public site carries only the app shell. See docs/SUBSCRIPTIONS.he.md
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           CFG=monitor.toml; [ -f "$CFG" ] || CFG=monitor.example.toml
           python -m quantbot.monitor cloud-run --config "$CFG" --out site --force "${{ github.event.inputs.force }}"

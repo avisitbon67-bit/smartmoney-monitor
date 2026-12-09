@@ -591,3 +591,90 @@ class TestSignals(unittest.TestCase):
         json.dumps(parts, allow_nan=False)                       # no NaN reaches the phone
         self.assertLess(sum(1 for a in core["alerts"] if a["type"] == "funds_flow"), 100)
         st.close()
+
+
+class TestMembers(unittest.TestCase):
+    """Subscriptions: tiered files, members-mode site holds no data, billing logic (node, if present)."""
+
+    def setUp(self):
+        from quantbot.monitor.payload import build_parts
+        self.cfg = MonitorConfig()
+        self.st = MonitorStore(":memory:")
+        build_demo(self.st, self.cfg)
+        self.parts = build_parts(self.st, self.cfg, demo=True)
+
+    def tearDown(self):
+        self.st.close()
+
+    def test_tier_files_put_each_dataset_in_its_plan_folder(self):
+        from quantbot.monitor.publish import tier_files
+        files = tier_files(self.parts, {"prices": "x"})
+        folders = {p.split("/")[0] for p in files}
+        self.assertEqual(folders, {"free", "news", "insiders", "pro"})
+        base = files["free/base.json"]
+        for leak in ("scores", "alerts", "options", "fundamentals", "insiders", "tech"):
+            self.assertNotIn(leak, base)                     # the free file carries no paid data
+        self.assertIn("market", base)
+        ins = files["insiders/insiders.json"]
+        self.assertTrue(ins["insiders"])
+        self.assertTrue(all(a["type"].startswith("insider_") for a in ins["alerts"]))
+        self.assertNotIn("holders", ins)                     # institutions are pro only
+        self.assertEqual(sum(1 for p in files if p.startswith("pro/px/")), 165)
+        self.assertEqual(files["pro/core.json"]["next_run"], {"prices": "x"})
+
+    def test_upload_uses_service_key_and_upsert(self):
+        from quantbot.monitor.publish import SupabaseCfg, upload
+        calls = []
+
+        class S:
+            def post(self, url, data, headers, timeout):
+                calls.append((url, headers))
+                return FakeResponse(200, {"Key": "ok"})
+        n = upload(SupabaseCfg("https://p.supabase.co", "anon", "svc"), {"free/base.json": {"a": 1}, "pro/core.json": {}}, S())
+        self.assertEqual(n, 2)
+        self.assertEqual(calls[0][0], "https://p.supabase.co/storage/v1/object/data/free/base.json")
+        self.assertEqual((calls[0][1]["Authorization"], calls[0][1]["x-upsert"]), ("Bearer svc", "true"))
+
+        class Bad:
+            def post(self, *a, **k):
+                return FakeResponse(403, {"error": "denied"})
+        with self.assertRaises(RuntimeError):
+            upload(SupabaseCfg("https://p", "a", "s"), {"x/y.json": {}}, Bad())
+
+    def test_members_site_is_shell_only_and_never_holds_the_service_key(self):
+        from quantbot.monitor.cli import export_site
+        from quantbot.monitor.publish import SupabaseCfg
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "site"
+            export_site(self.st, self.cfg, out)                                   # public mode first
+            self.assertTrue((out / "data.json").exists())
+            export_site(self.st, self.cfg, out, members=SupabaseCfg("https://p.supabase.co", "anon-key", "SERVICE-SECRET"))
+            names = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
+            self.assertFalse([n for n in names if n.endswith(".json") and not n.startswith("static/")])   # stale data removed
+            html = (out / "index.html").read_text(encoding="utf-8")
+            self.assertIn('const MODE = "members"', html)
+            self.assertIn("anon-key", html)
+            self.assertNotIn("SERVICE-SECRET", html)
+
+    def test_migration_protects_paid_folders(self):
+        sql = (Path(__file__).resolve().parents[1] / "supabase/migrations/20261209000000_subscriptions.sql").read_text()
+        self.assertIn("values ('data', 'data', false)", sql)                    # private bucket
+        self.assertIn("enable row level security", sql)
+        self.assertIn("public.plan_level() >= public.folder_level", sql)
+        self.assertNotIn("plan_level(uid", sql)                                 # nobody can query another user's plan
+
+    def test_billing_logic_with_node(self):
+        import shutil
+        import subprocess
+        node, tsc = shutil.which("node"), shutil.which("tsc")
+        if not node or not tsc:
+            self.skipTest("node/tsc not installed")
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as t:
+            subprocess.run([tsc, "--target", "es2022", "--module", "es2022", "--lib", "es2022", "--outDir", t,
+                            str(root / "supabase/functions/_shared/billing.ts")], check=True, capture_output=True)
+            Path(t, "billing.js").rename(Path(t, "billing.mjs"))
+            test = (root / "tests/billing.test.mjs").read_text().replace("../supabase/functions/_shared/billing.ts", "./billing.mjs")
+            Path(t, "t.mjs").write_text(test)
+            r = subprocess.run([node, str(Path(t, "t.mjs"))], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)

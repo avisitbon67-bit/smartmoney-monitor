@@ -140,26 +140,35 @@ def cmd_export(args) -> int:
     return 0
 
 
-def export_site(store, cfg, out: str | Path, parts: dict | None = None) -> Path:
-    """Static, installable copy of the panel for any static host (GitHub Pages): index.html, data.json
-    (core), insiders/inst/reports.json, px/<SYMBOL>.json, sw.js and static/. All paths relative."""
+def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=None) -> Path:
+    """Static, installable copy of the panel for any static host (GitHub Pages).
+
+    Public mode: index.html + data.json (core) + insiders/inst/reports.json + px/<SYMBOL>.json.
+    Members mode (``members`` = SupabaseCfg): ONLY the app shell; the data goes to private storage."""
     from .server import STATIC
 
     out = Path(out)
-    if (out / "px").exists():
-        shutil.rmtree(out / "px")
+    for stale in ("px",):
+        if (out / stale).exists():
+            shutil.rmtree(out / stale)
+    for f in out.glob("*.json") if out.exists() else []:
+        f.unlink()
     (out / "static").mkdir(parents=True, exist_ok=True)
-    (out / "px").mkdir(parents=True, exist_ok=True)
-    parts = parts if parts is not None else build_parts(store, cfg)
-    for name, obj in parts.items():
-        if name == "core":
-            obj = dict(obj)
-            obj["next_run"] = store.kv_get("cloud_next_run", {})
-            target = out / "data.json"
-        else:
-            target = out / f"{name}.json"
-        target.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out / "index.html").write_text(render_html(None, mode="static"), encoding="utf-8")
+    if members is None:
+        (out / "px").mkdir(parents=True, exist_ok=True)
+        parts = parts if parts is not None else build_parts(store, cfg)
+        for name, obj in parts.items():
+            if name == "core":
+                obj = dict(obj)
+                obj["next_run"] = store.kv_get("cloud_next_run", {})
+                target = out / "data.json"
+            else:
+                target = out / f"{name}.json"
+            target.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        html = render_html(None, mode="static")
+    else:
+        html = render_html(None, mode="members", auth=members.public())
+    (out / "index.html").write_text(html, encoding="utf-8")
     shutil.copy(STATIC / "sw.js", out / "sw.js")
     for f in STATIC.iterdir():
         if f.name != "sw.js":
@@ -205,8 +214,16 @@ def cmd_cloud_run(args) -> int:
         print("ran:", ", ".join(ran) or "nothing due")
         for j in store.jobs():
             print(f"   {j['job']:<10} {'ok ' if j['ok'] else 'ERR'} {j['message']}")
-        export_site(store, cfg, args.out)
-        print(f"site written to {args.out}")
+        from .publish import supabase_from_env, tier_files, upload
+
+        sb = supabase_from_env()
+        if sb.enabled:
+            n = upload(sb, tier_files(build_parts(store, cfg), store.kv_get("cloud_next_run", {})))
+            export_site(store, cfg, args.out, members=sb)
+            print(f"members mode: {n} files uploaded to private storage; public site = app shell only")
+        else:
+            export_site(store, cfg, args.out)
+            print(f"public mode: site written to {args.out}")
     finally:
         store.close()
     return 0

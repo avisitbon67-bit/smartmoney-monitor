@@ -126,6 +126,36 @@ td.sym{font-weight:700;cursor:pointer}
 .bd div{display:grid;grid-template-columns:96px 1fr 50px;gap:10px;align-items:center;padding:7px 18px;font-size:14px}
 .jobs{display:flex;flex-direction:column}
 .foot{color:var(--sub);font-size:12px;line-height:1.6;padding:18px}
+.lock{position:absolute;margin-top:-8px;margin-inline-start:30px;font-size:11px}
+.rail button{position:relative}
+.loginbtn[hidden],.demo[hidden],.offline[hidden]{display:none!important}
+.loginbtn{all:unset;cursor:pointer;background:var(--acc);color:#1a1000;font-weight:700;border-radius:4px;padding:7px 14px;font-size:14px;white-space:nowrap}
+.auth{max-width:440px;margin:24px auto;padding:0 18px}
+.auth h2{font-size:24px;margin:8px 0 4px}.auth p{color:var(--sub);margin:0 0 16px;line-height:1.5}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:16px}
+.seg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:10px;color:var(--tab);font-size:15px}
+.seg button.on{background:var(--pill);color:var(--text);font-weight:700}
+.fld{display:block;margin-bottom:12px}.fld span{display:block;color:var(--sub);font-size:13.5px;margin-bottom:5px}
+.fld input{width:100%;background:var(--hdr);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:12px;font:inherit;font-size:16px}
+.fld input:focus{outline:2px solid var(--info);border-color:transparent}
+.cta{all:unset;cursor:pointer;display:block;text-align:center;width:100%;box-sizing:border-box;background:var(--pos);color:#06210a;font-weight:800;border-radius:6px;padding:13px;font-size:16px}
+.cta.alt{background:var(--pill);color:var(--text)}.cta[disabled]{opacity:.5;pointer-events:none}
+.link{all:unset;cursor:pointer;color:var(--info);font-size:14px}
+.msg{border-radius:6px;padding:10px 12px;margin:0 0 14px;font-size:14px;line-height:1.5}
+.msg.err{background:rgba(227,86,86,.12);color:#ff9b9b}.msg.ok{background:rgba(110,194,86,.12);color:#a8e59a}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:6px 18px 10px}
+.plan{border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px;background:var(--row2)}
+.plan.best{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.plan .nm{font-size:19px;font-weight:800}.plan .pr{font-size:32px;font-weight:800}.plan .pr small{font-size:14px;color:var(--sub);font-weight:400}
+.plan .sv{color:var(--pos);font-size:13px;min-height:18px}
+.plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:14.5px;flex:1}
+.plan li.no{color:#6b7278}.plan li::before{content:"✓";color:var(--pos);font-weight:800;margin-inline-end:8px}.plan li.no::before{content:"–";color:#6b7278}
+.badge{align-self:flex-start;background:var(--acc);color:#1a1000;font-size:12px;font-weight:800;border-radius:4px;padding:2px 8px}
+.wall{max-width:560px;margin:40px auto;text-align:center;padding:0 18px}
+.wall .ic{font-size:40px}.wall h2{margin:8px 0}.wall p{color:var(--sub);line-height:1.6}
+.acct{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--sep)}
+.acct div{padding:12px 18px;border-bottom:1px solid var(--sep)}.acct div span{display:block;color:var(--sub);font-size:13px}
+@media (max-width:899px){.plans{grid-template-columns:1fr}}
 
 @media (max-width:899px){
   .cols{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}
@@ -135,7 +165,8 @@ td.sym{font-weight:700;cursor:pointer}
 @media (max-width:520px){
   :root{--railw:76px}
   .rail button{font-size:11px;gap:4px;padding:8px 0 10px}.rail button .ic{width:54px;height:32px}.rail button svg{width:23px;height:23px}
-  .top{padding:10px 12px;min-height:56px}.logo{font-size:22px}
+  .top{padding:10px 12px;min-height:56px;gap:8px}.logo{font-size:20px;flex:none}.demo{display:none}
+  .loginbtn{padding:6px 10px;font-size:13px}.tools{gap:2px}
   .row{padding:11px 12px}.sech,.pills,.note,.heat{padding-inline:12px}
   .tabs button{font-size:15px;padding:12px 9px 10px}
   .kv{grid-template-columns:1fr}
@@ -152,6 +183,7 @@ td.sym{font-weight:700;cursor:pointer}
     <span class="offline" id="offline" hidden>אין חיבור – נתונים אחרונים</span>
     <div class="tools">
       <input id="q" type="search" placeholder="חיפוש סימול / חברה" autocomplete="off">
+      <button class="loginbtn" id="loginbtn" hidden data-tab="account">התחברות</button>
       <button class="iconbtn" id="qbtn" aria-label="חיפוש"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
     </div>
   </div>
@@ -168,6 +200,16 @@ const EMBED = /*__DATA__*/null;
 const MODE = /*__MODE__*/"server";            // "server" (bot on a computer) | "static" (cloud site)
 const DATA_URL = MODE === "static" ? "data.json" : "api/data";
 const UI = /*__UI__*/"";                        // this page's version; data.json carries the latest one
+const AUTH = /*__AUTH__*/null;                  // members mode: {url, anon} of the Supabase project
+const MEMBERS = MODE === "members" && !!AUTH;
+let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : 3, authView = "login", authMsg = null, period = "monthly", afterLogin = false;
+const NEED = {overview:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
+const PLAN_LEVEL = {news:1, insiders:2, pro:3};
+const PLANS = [
+  {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
+  {k:"insiders", n:"בעלי עניין", m:199, y:1990, f:[["כל מה שבמסלול חדשות",1],["רכישות ומכירות של בעלי עניין (Form 4)",1],["סיכום לפי חברה וציון בעלי עניין",1],["התראות: קנייה של מנכ\"ל, קנייה מקובצת, מכירה חריגה",1],["כל שאר המדורים",0]]},
+  {k:"pro", n:"פרו – הכול", m:399, y:3990, best:true, f:[["כל מה שבמסלולי חדשות ובעלי עניין",1],["סקירה: דירוג חברות, מפת חום ופיד התראות מלא",1],["מוסדיים: שינויי החזקות 13F ודיווחי 13D/13G",1],["אופציות חריגות: אימות למחרת, IV ותנועה צפויה",1],["ניתוח טכני: מגמה, חוזק יחסי, RSI",1],["פונדמנטלי ושווי: מרווחים, תזרים, מכפילים",1],["ביצועי התראות: מה באמת עבד",1],["דף חברה עם גרף ואירועים",1]]}];
+const NEED_PLAN = {1:"חדשות",2:"בעלי עניין",3:"פרו"};
 let D = null, tab = "overview", sector = "all", q = "", sev = "imp";
 const P = {}, sortState = {}, more = {};
 const sub = {ins:"ps", inst:"13f", fundKind:"all"};
@@ -179,8 +221,11 @@ const IC = {
   tech:'<path d="M6 4v16M18 4v16"/><rect x="4" y="8" width="4" height="7"/><rect x="16" y="6" width="4" height="6"/><path d="M12 3v18"/><rect x="10" y="10" width="4" height="7"/>',
   fund:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>',
   track:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12l7-7"/>',
-  more:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
-const SECTIONS = [["overview","סקירה"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["more","עוד"]];
+  more:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  news:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h6"/>',
+  account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
+const SECTIONS = [["overview","סקירה"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["news","חדשות"]]
+  .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
   holder_13g:"13G מעל 5%",funds_flow:"זרימת קרנות 13F",options:"אופציות חריגות",options_confirmed:"אופציות – אושר למחרת",
@@ -208,6 +253,7 @@ const sbar = (v,w=70) => { if(v==null) return '<span class="mute">–</span>'; c
 /* ---------- data ---------- */
 async function load(){
   if (EMBED) { D = EMBED; render(); return; }
+  if (MEMBERS) return loadMembers();
   try {
     const r = await fetch(DATA_URL,{cache:"no-store"});
     if (r.status === 401) { location.href = "./"; return; }
@@ -225,17 +271,77 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
+const MPATH = n => n === "news" ? "news/news.json" : n === "insiders" ? "insiders/insiders.json" : "pro/" + n + ".json";
+async function sget(path){
+  const {data, error} = await sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
+  if (error || !data) return null;
+  return JSON.parse(await data.text());
+}
 async function part(name){
   if (P[name]) return P[name];
+  if (MEMBERS) { if (LEVEL < partLevel(name)) return null; const j = await sget(MPATH(name)); if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null; return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url); if (!r.ok) return null; P[name] = await r.json(); return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
+const partLevel = n => n === "news" ? 1 : n === "insiders" ? 2 : 3;
+
+/* ---------- members: auth, subscription, data by plan ---------- */
+function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
+async function initAuth(){
+  if (sb) return;
+  await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
+  sb = window.supabase.createClient(AUTH.url, AUTH.anon, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
+  sb.auth.onAuthStateChange((ev, s) => {
+    const changed = (s && s.user && s.user.id) !== (session && session.user && session.user.id);
+    session = s;
+    if (ev === "PASSWORD_RECOVERY") { authView = "newpass"; tab = "account"; }
+    if (changed || ev === "PASSWORD_RECOVERY") { for (const k in P) delete P[k]; loadMembers(); }
+  });
+  session = (await sb.auth.getSession()).data.session;
+}
+function levelOf(row){
+  if (!row || row.status !== "active") return 0;
+  return new Date(row.current_period_end).getTime() + 3*864e5 > Date.now() ? (PLAN_LEVEL[row.plan]||0) : 0;
+}
+async function loadMembers(){
+  try {
+    await initAuth();
+    subRow = null; LEVEL = 0;
+    if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = levelOf(subRow); }
+    if (afterLogin && session) { afterLogin = false; tab = LEVEL ? "overview" : "plans"; }
+    const base = await sget("free/base.json");
+    if (!base) throw new Error("no data");
+    if (UI && base.ui_version && base.ui_version !== UI) {
+      let tried = ""; try { tried = sessionStorage.getItem("ui_reload") || ""; } catch(e) {}
+      if (tried !== base.ui_version) { try { sessionStorage.setItem("ui_reload", base.ui_version); } catch(e) {}
+        location.replace(location.pathname + "?v=" + base.ui_version); return; }
+    }
+    const core = LEVEL >= 3 ? await sget("pro/core.json") : null;
+    D = Object.assign({scores:{}, tech:{}, fundamentals:{}, options:[], alerts:[], insider_summary:{}, earnings_cal:{}, sector_medians:{}}, base, core || {});
+    $("#loginbtn").hidden = !!session;
+    $("#state").classList.remove("off");
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("paid") === "1") { tab = "account"; authMsg = ["ok","התשלום התקבל. המנוי יופעל תוך דקה – הדף יתעדכן לבד."]; history.replaceState(null, "", location.pathname); pollSub(); }
+    if (qs.get("paid") === "0") { tab = "plans"; authMsg = ["err","התשלום בוטל. אפשר לנסות שוב."]; history.replaceState(null, "", location.pathname); }
+    render();
+  } catch(e) {
+    $("#view").innerHTML = `<div class="empty">אין חיבור לשרת (${esc(e.message)}).</div>`; $("#state").classList.add("off");
+  }
+}
+function pollSub(n = 0){
+  setTimeout(async () => {
+    if (!sb || !session) return;
+    const r = await sb.from("subscriptions").select("*").maybeSingle();
+    if (levelOf(r.data) > LEVEL) { authMsg = ["ok","המנוי פעיל. תהנה!"]; for (const k in P) delete P[k]; loadMembers(); }
+    else if (n < 18) pollSub(n + 1);
+  }, 5000);
+}
 
 /* ---------- frame ---------- */
 function rail(){
-  $("#rail").innerHTML = SECTIONS.map(([k,l])=>`<button data-tab="${k}" class="${k===tab?"on":""}" aria-current="${k===tab}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span>${l}</button>`).join("");
+  $("#rail").innerHTML = SECTIONS.map(([k,l])=>`<button data-tab="${k}" class="${k===tab?"on":""}" aria-current="${k===tab}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span>${l}${MEMBERS && LEVEL < NEED[k] ? '<span class="lock" aria-label="נעול">🔒</span>' : ""}</button>`).join("");
 }
 function tabs(){
   const all = [["all","הכול"]].concat(D.sectors.map(s=>[s.key,s.name]));
@@ -257,8 +363,8 @@ function render(){
 }
 async function view(){
   const t = tab;
-  const fn = {overview, insiders, inst, options, tech, fund, track, more:moreTab}[tab];
-  const html = await fn();
+  const fn = {overview, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView}[tab];
+  const html = (MEMBERS && LEVEL < NEED[tab]) ? paywall(NEED[tab]) : await fn();
   if (t === tab) $("#view").innerHTML = html;
 }
 function pills(arr, key, cur){ return `<div class="pills">${arr.map(([k,l])=>`<button class="pill ${cur===k?"on":""}" data-${key}="${k}">${l}</button>`).join("")}</div>`; }
@@ -287,6 +393,7 @@ const symTd = s => `<td class="sym" data-sym="${esc(s)}">${esc(s)}</td>`;
 
 /* ---------- 1. overview ---------- */
 function overview(){
+  if (MEMBERS && LEVEL < 3) return overviewLite();
   const m = D.market || {}, syms = Object.keys(D.companies).filter(inScope);
   const since7 = new Date(Date.now()-7*864e5).toISOString().slice(0,10);
   const in14 = new Date(Date.now()+14*864e5).toISOString().slice(0,10);
@@ -319,6 +426,14 @@ function overview(){
     </div></div>
     <div class="note">הציון המשולב (בעלי עניין 30%, טכני 25%, פונדמנטלי 25%, אופציות 10%, 13F 10%) הוא כלי מיון, לא המלצה. המשקלות עוד לא הוכחו – ראה "ביצועים".</div>`;
 }
+function overviewLite(){
+  const m = D.market || {};
+  const quotes = m.label ? [{n:"S&P 500",c:"SPY",d:m.spy_date,p:m.spy,ch:m.spy_ret_1d},{n:"מדד הפחד VIX",c:"VIX",d:m.spy_date,p:m.vix,abs:m.vix_chg_1d}]
+    .concat((m.sectors||[]).map(s=>({n:s.name,c:s.etf,d:s.date,p:s.close,ch:s.ret_1d}))) : [];
+  return `<div class="cols"><div><div class="sec"><div class="sech">שוק וסקטורים<span class="r">סגירה אחרונה</span></div><div class="list">${quotes.map(x=>`<div class="row"><div class="nm"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.c)} | ${dm(x.d)} ${clk}</div></div>
+    <div class="v"><div class="a num">${px2(x.p)}</div><div class="b num ${cls(x.ch??x.abs)}">${x.abs!=null?(x.abs>0?"+":"")+x.abs.toFixed(2):pct(x.ch)}</div></div></div>`).join("")}</div></div></div>
+    <div>${paywall(3)}</div></div>`;
+}
 function color(v){ if (v==null) return "#2c343b"; const a=Math.min(1,Math.abs(v)*1.8); return v>=0?`rgba(110,194,86,${0.15+a*0.7})`:`rgba(227,86,86,${0.15+a*0.7})`; }
 function heat(){
   const since = new Date(Date.now()-14*864e5).toISOString().slice(0,10);
@@ -335,7 +450,8 @@ async function insiders(){
   if (sub.ins==="ps") R = R.filter(r=>r.code==="P"||r.code==="S");
   if (sub.ins==="p") R = R.filter(r=>r.code==="P");
   if (sub.ins==="noplan") R = R.filter(r=>(r.code==="P"||r.code==="S")&&!r.plan);
-  const sums = Object.entries(D.insider_summary||{}).filter(([s])=>inScope(s)).map(([s,v])=>({s,...v,sc:(D.scores[s]||{}).insider}));
+  const isum = p.insider_summary || D.insider_summary || {}, isc = p.insider_scores || {};
+  const sums = Object.entries(isum).filter(([s])=>inScope(s)).map(([s,v])=>({s,...v,sc:isc[s] ?? (D.scores[s]||{}).insider}));
   const top = grid("ins_sum", [
     {h:"סימול",v:r=>symTd(r.s),s:r=>r.s},{h:"סקטור",v:r=>`<td class="mute">${esc(secName(D.companies[r.s].sector))}</td>`},
     {h:"קניות",v:r=>`<td class="num pos">${usd(r.buy)}</td>`,s:r=>r.buy},{h:"מכירות",v:r=>`<td class="num neg">${usd(r.sell)}</td>`,s:r=>r.sell},
@@ -484,6 +600,70 @@ function track(){
     <div class="sec"><div class="sech">התראות אחרונות שנמדדו</div>${rec}</div>`;
 }
 
+/* ---------- members screens ---------- */
+function paywall(lvl){
+  return `<div class="wall"><div class="ic">🔒</div><h2>המדור הזה במסלול ${NEED_PLAN[lvl]}</h2>
+    <p>${session ? "שדרג את המנוי כדי לפתוח אותו." : "התחבר או הירשם, ובחר מסלול שכולל את המדור."}</p>
+    <button class="cta" data-goto="${session ? "plans" : "account"}" style="max-width:280px;margin:18px auto 0">${session ? "למסלולים" : "התחברות / הרשמה"}</button></div>`;
+}
+async function news(){
+  const [p] = await need("news");
+  const N = (p && p.news) || [];
+  if (!N.length) return `<div class="wall"><div class="ic">📰</div><h2>חדשות – בקרוב</h2><p>מדור החדשות נבנה עכשיו ויופיע כאן אוטומטית.</p></div>`;
+  return `<div class="sec"><div class="sech">חדשות</div><div class="list">${N.map(n=>`<a class="row" href="${esc(n.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t wrapt">${esc(n.title)}</div><div class="s">${esc(n.source||"")} | ${dm(n.date)} ${clk}</div></div></a>`).join("")}</div></div>`;
+}
+function msgBox(){ if (!authMsg) return ""; const [k,t] = authMsg; return `<div class="msg ${k}">${esc(t)}</div>`; }
+function account(){
+  if (!MEMBERS) return moreTab();
+  if (authView === "newpass") return `<div class="auth"><h2>סיסמה חדשה</h2>${msgBox()}<form id="f-newpass">
+      <label class="fld"><span>סיסמה חדשה (8 תווים לפחות)</span><input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+      <button class="cta">שמירה</button></form></div>`;
+  if (!session) {
+    const reg = authView === "register", forgot = authView === "forgot";
+    return `<div class="auth"><h2>${forgot ? "שחזור סיסמה" : reg ? "הרשמה" : "התחברות"}</h2><p>Lord's Alerts – מעקב בעלי עניין, מוסדיים ואופציות</p>
+      ${forgot ? "" : `<div class="seg"><button data-av="login" class="${!reg?"on":""}">התחברות</button><button data-av="register" class="${reg?"on":""}">הרשמה</button></div>`}
+      ${msgBox()}
+      <form id="f-${forgot ? "forgot" : reg ? "register" : "login"}">
+      ${reg ? `<label class="fld"><span>שם מלא (פרטי ומשפחה)</span><input name="full_name" required autocomplete="name"></label>
+               <label class="fld"><span>טלפון נייד</span><input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="05X-XXXXXXX"></label>` : ""}
+      <label class="fld"><span>אימייל</span><input name="email" type="email" required autocomplete="email"></label>
+      ${forgot ? "" : `<label class="fld"><span>סיסמה${reg ? " (8 תווים לפחות)" : ""}</span><input name="password" type="password" minlength="${reg?8:1}" required autocomplete="${reg?"new-password":"current-password"}"></label>`}
+      <button class="cta">${forgot ? "שלחו לי קישור" : reg ? "יצירת חשבון" : "כניסה"}</button></form>
+      <p style="margin-top:14px">${forgot ? `<button class="link" data-av="login">חזרה להתחברות</button>` : `<button class="link" data-av="forgot">שכחתי סיסמה</button>`}</p>
+      <p class="mute" style="font-size:12.5px">בהרשמה אתה מאשר שהמידע באפליקציה הוא מידע כללי ממקורות ציבוריים ואינו ייעוץ השקעות.</p></div>`;
+  }
+  const u = session.user, m = u.user_metadata || {}, plan = PLANS.find(x=>x.k===(subRow||{}).plan);
+  const active = LEVEL > 0, end = subRow ? new Date(subRow.current_period_end) : null;
+  return `${msgBox()?`<div style="padding:12px 18px 0">${msgBox()}</div>`:""}<div class="sec"><div class="sech">החשבון שלי</div><div class="acct">
+      <div><span>שם</span>${esc(m.full_name||"")}</div><div><span>אימייל</span>${esc(u.email||"")}</div>
+      <div><span>מסלול</span>${active ? `<b class="pos">${esc(plan.n)}</b> · ${subRow.period==="yearly"?"שנתי":"חודשי"}` : '<span class="mute">אין מנוי פעיל</span>'}</div>
+      <div><span>${subRow && subRow.period==="monthly" ? "חיוב הבא / בתוקף עד" : "בתוקף עד"}</span>${end ? end.toLocaleDateString("he-IL") : "–"}</div></div>
+    <div class="pills"><button class="pill" data-goto="plans">${active ? "שינוי מסלול" : "בחירת מסלול"}</button><button class="pill" id="logout">התנתקות</button></div>
+    <div class="note">ביטול הוראת קבע חודשית: דרך הקבלה מ-Grow שנשלחה למייל, או בפנייה אלינו. הגישה נשארת עד סוף התקופה ששולמה.</div></div>${active ? "" : plansView()}`;
+}
+function plansView(){
+  const cards = PLANS.map(p=>{ const cur = subRow && LEVEL===PLAN_LEVEL[p.k] && subRow.period===period;
+    return `<div class="plan ${p.best?"best":""}">${p.best?'<span class="badge">הכי משתלם</span>':""}<div class="nm">${p.n}</div>
+      <div class="pr num">₪${period==="monthly"?p.m:p.y}<small> / ${period==="monthly"?"חודש":"שנה"}</small></div>
+      <div class="sv">${period==="yearly"?`חיסכון של ₪${p.m*12-p.y} בשנה`:""}</div>
+      <ul>${p.f.map(([t,y])=>`<li class="${y?"":"no"}">${t}</li>`).join("")}</ul>
+      <button class="cta ${cur?"alt":""}" data-buy="${p.k}" ${cur?"disabled":""}>${cur?"המסלול הנוכחי":"בחירה"}</button></div>`; }).join("");
+  return `<div class="sec"><div class="sech">מסלולי מנוי</div>${msgBox()&&tab==="plans"?`<div style="padding:0 18px">${msgBox()}</div>`:""}
+    <div class="pills"><button class="pill ${period==="monthly"?"on":""}" data-period="monthly">חודשי</button><button class="pill ${period==="yearly"?"on":""}" data-period="yearly">שנתי – חודשיים מתנה</button></div>
+    <div class="plans">${cards}</div>
+    <div class="note">חודשי: הוראת קבע בכרטיס אשראי דרך Grow, מתחדשת כל חודש. שנתי: תשלום אחד לשנה. המחירים כוללים מע"מ אם חל. המידע באפליקציה הוא מידע כללי ממקורות ציבוריים ואינו ייעוץ השקעות.</div></div>`;
+}
+async function buy(plan, btn){
+  if (!session) { authMsg = ["err","כדי לרכוש מנוי צריך להתחבר או להירשם."]; tab = "account"; rail(); view(); return; }
+  const m = session.user.user_metadata || {};
+  btn.disabled = true; btn.textContent = "מעביר לתשלום מאובטח…";
+  const {data, error} = await sb.functions.invoke("create-checkout", {body:{plan, period, fullName:m.full_name||"", phone:m.phone||""}});
+  if (data && data.url) { location.href = data.url; return; }
+  let code = ""; try { code = (await error.context.json()).error; } catch(e) {}
+  const T = {full_name:"צריך שם מלא (פרטי ומשפחה) בחשבון.", phone:"צריך מספר טלפון נייד ישראלי תקין בחשבון.", payments_not_configured:"הסליקה עוד לא הוגדרה. נסה שוב מאוחר יותר.", login_required:"צריך להתחבר מחדש."};
+  authMsg = ["err", T[code] || "לא הצלחנו לפתוח את דף התשלום. נסה שוב."]; view();
+}
+
 /* ---------- 8. more: bot status, install ---------- */
 function moreTab(){
   const byJob = Object.fromEntries((D.jobs||[]).map(j=>[j.job,j]));
@@ -523,6 +703,16 @@ function chart(px, events){
 async function drawer(sym){
   const c = D.companies[sym]; if(!c) return;
   const dr = $("#drawer");
+  if (MEMBERS && LEVEL < 3) {
+    const [pi] = LEVEL >= 2 ? await need("insiders") : [null];
+    const ins = pi ? pi.insiders.filter(r=>r.symbol===sym && (r.code==="P"||r.code==="S")) : [];
+    dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div><h2>${esc(sym)}</h2><div class="sub" style="font-size:13px">${esc(c.title||"")} · ${esc(secName(c.sector))}</div></div></div>
+      ${LEVEL >= 2 ? `<div class="sech">בעלי עניין</div><div class="list">${ins.length?ins.slice(0,15).map(r=>`<div class="row"><div class="nm"><div class="t" style="font-size:15px">${esc(r.owner)}</div><div class="s">${esc(r.role_he)} | ${dm(r.filing_date)}</div></div>
+        <div class="v"><div class="a num" style="font-size:16px">${usd(r.value)}</div><div class="b ${r.code==="P"?"pos":"neg"}">${esc(r.code_he)}</div></div></div>`).join(""):'<div class="note">אין עסקאות בשוק בתקופה</div>'}</div>` : ""}
+      ${paywall(3)}`;
+    dr.classList.add("open"); dr.scrollTop = 0; history.pushState({drawer:sym}, ""); return;
+  }
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h2>${esc(sym)}</h2></div><div class="empty">טוען…</div>`;
   dr.classList.add("open"); dr.scrollTop = 0;
   history.pushState({drawer:sym}, "");
@@ -564,8 +754,12 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-tab],[data-sec],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir]"); if(!t) return;
-  if (t.dataset.tab){ tab=t.dataset.tab; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
+  const t = e.target.closest("[data-tab],[data-sec],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
+  else if (t.dataset.goto){ tab=t.dataset.goto; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
+  else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
+  else if (t.dataset.period){ period=t.dataset.period; view(); }
+  else if (t.dataset.buy){ buy(t.dataset.buy, t); }
   else if (t.dataset.sortdir){ const id=t.dataset.sortdir; const st=sortState[id]||{i:-1,asc:false}; sortState[id]={i:st.i,asc:!st.asc}; view(); }
   else if (t.dataset.more){ more[t.dataset.more] = (more[t.dataset.more]||60) + 100; view(); }
   else if (t.dataset.sym){ drawer(t.dataset.sym); }
@@ -575,6 +769,31 @@ document.addEventListener("click", e=>{
   else if (t.dataset.inst){ sub.inst=t.dataset.inst; view(); }
   else if (t.dataset.fk){ sub.fundKind=t.dataset.fk; view(); }
 });
+document.addEventListener("submit", async e => {
+  const f = e.target; if (!f.id || !f.id.startsWith("f-") || !sb) return;
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(f).entries()), btn = f.querySelector("button"); btn.disabled = true;
+  const here = location.origin + location.pathname;
+  let r;
+  if (f.id === "f-login") r = await sb.auth.signInWithPassword({email:v.email, password:v.password});
+  if (f.id === "f-register") {
+    const name = (v.full_name||"").trim(), phone = (v.phone||"").replace(/[^0-9]/g,"").replace(/^972/,"0");
+    if (name.split(/\s+/).filter(w=>w.length>=2).length < 2) { authMsg=["err","צריך שם פרטי ושם משפחה."]; return view(); }
+    if (!/^05\d{8}$/.test(phone)) { authMsg=["err","צריך מספר טלפון נייד ישראלי, למשל 0521234567."]; return view(); }
+    r = await sb.auth.signUp({email:v.email, password:v.password, options:{data:{full_name:name, phone}, emailRedirectTo:here}});
+    if (!r.error && !r.data.session) { authMsg=["ok","נשלח אליך מייל לאימות הכתובת. אחרי האימות אפשר להתחבר."]; authView="login"; return view(); }
+  }
+  if (f.id === "f-forgot") { r = await sb.auth.resetPasswordForEmail(v.email, {redirectTo:here}); if (!r.error) { authMsg=["ok","אם הכתובת רשומה, נשלח אליה קישור לסיסמה חדשה."]; return view(); } }
+  if (f.id === "f-newpass") { r = await sb.auth.updateUser({password:v.password}); if (!r.error) { authView="login"; authMsg=["ok","הסיסמה עודכנה."]; return view(); } }
+  if (r && r.error) {
+    const m = r.error.message || "";
+    authMsg = ["err", /Invalid login/i.test(m) ? "אימייל או סיסמה שגויים." : /already registered/i.test(m) ? "הכתובת כבר רשומה. נסה להתחבר." : /Email not confirmed/i.test(m) ? "צריך לאשר את הכתובת דרך המייל שנשלח." : "שגיאה: " + m];
+    btn.disabled = false; return view();
+  }
+  authMsg = null;
+  if (f.id === "f-login" || f.id === "f-register") { afterLogin = true; if (session) loadMembers(); }
+});
+document.addEventListener("click", async e => { if (e.target.id === "logout" && sb) { await sb.auth.signOut(); tab = "account"; } });
 document.addEventListener("change", e=>{ const s=e.target.dataset.sortsel; if (s){ const st=sortState[s]||{asc:false}; sortState[s]={i:+e.target.value,asc:st.asc}; view(); } });
 $("#qbtn").onclick = () => { const i=$("#q"); i.classList.toggle("open"); if (i.classList.contains("open")) i.focus(); else { i.value=""; q=""; view(); } };
 $("#q").oninput = e => { q = e.target.value.trim(); view(); };
