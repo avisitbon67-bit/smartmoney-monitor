@@ -500,7 +500,7 @@ async function insiders(){
     {h:"נטו",v:r=>`<td class="num ${cls(r.net)}">${usd(r.net)}</td>`,s:r=>r.net},{h:"קונים",v:r=>`<td class="num">${r.n_buyers}</td>`,s:r=>r.n_buyers},
     {h:"ציון",v:r=>`<td>${sbar(r.sc)}</td>`,s:r=>r.sc},{h:"אחרון",v:r=>`<td class="num mute">${esc(r.last)}</td>`,s:r=>r.last}], sums,
     {sym:r=>r.s,t:r=>esc(r.s),s:r=>`${esc(secName(D.companies[r.s].sector))} | ${dm(r.last)} ${clk}`,a:r=>`<span class="num ${cls(r.net)}">${usd(r.net)}</span>`,
-     b:r=>`<span class="num pos">${r.n_buyers} קונים</span> · <span class="num neg">${r.n_sellers} מוכרים</span>`}, {i:6, asc:false}, 15);
+     b:r=>`<span class="num pos">${r.n_buyers} קונים</span> · <span class="num neg">${r.n_sellers} מוכרים</span>`}, {i:7, asc:false}, 15);
   const all = grid("ins_all", [
     {h:"הוגש",v:r=>`<td class="num mute">${esc(r.filing_date)}</td>`,s:r=>r.filing_date},{h:"סימול",v:r=>symTd(r.symbol),s:r=>r.symbol},
     {h:"בעל עניין",v:r=>`<td>${esc(r.owner)}</td>`},{h:"תפקיד",v:r=>`<td class="mute">${esc(r.title||r.role_he)}</td>`},
