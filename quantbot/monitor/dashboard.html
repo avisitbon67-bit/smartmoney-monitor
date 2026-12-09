@@ -34,6 +34,15 @@ a{color:var(--info);text-decoration:none}
 .rail button .ic{width:64px;height:38px;border-radius:19px;display:grid;place-items:center}
 .rail button svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rail button.on{color:var(--text)} .rail button.on .ic{background:var(--pill)}
+.rail .menu{display:none}
+.sheet[hidden]{display:none}
+.sheet{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
+.sheet-in{width:100%;background:var(--rail);border-radius:14px 14px 0 0;padding:8px 0 calc(78px + env(safe-area-inset-bottom))}
+.sheet-h{color:var(--sub);font-size:13px;padding:8px 20px 4px}
+.sheet button{all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;padding:12px 20px;font-size:16px;color:var(--text)}
+.sheet button.on{background:var(--pill)}
+.sheet svg{width:24px;height:24px;stroke:var(--icon);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sheet .lock{position:static;margin:0;margin-inline-start:auto}
 .rail button:focus-visible .ic{outline:2px solid var(--info)}
 .wrap{margin-inline-start:var(--railw)}
 
@@ -162,9 +171,20 @@ td.sym{font-weight:700;cursor:pointer}
   .kpi:nth-child(2n){border-inline-end:0}.kpi:nth-child(-n+2){border-bottom:1px solid var(--sep)}
   .hrow{grid-template-columns:repeat(8,minmax(0,1fr))}.tile{font-size:10.5px;height:30px}
 }
+@media (max-width:600px){
+  :root{--railw:0px}
+  .rail{top:auto;bottom:0;left:0;right:0;width:auto;height:auto;flex-direction:row;justify-content:space-around;align-items:stretch;
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom));overflow:visible;border-top:1px solid var(--sep);z-index:46}
+  .rail button{flex:1;padding:4px 0 2px;font-size:12px;gap:3px;min-width:0}
+  .rail button .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .rail button .ic{width:56px;height:32px;border-radius:16px}.rail button svg{width:23px;height:23px}
+  .rail .sec{display:none}.rail .menu{display:flex}
+  .rail .lock{margin-inline-start:22px;margin-top:-4px}
+  main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .drawer{inset-inline-start:0;z-index:47}
+}
+@media (max-width:380px){.rail button{font-size:10.5px}.rail button .ic{width:48px}}
 @media (max-width:520px){
-  :root{--railw:76px}
-  .rail button{font-size:11px;gap:4px;padding:8px 0 10px}.rail button .ic{width:54px;height:32px}.rail button svg{width:23px;height:23px}
   .top{padding:10px 12px;min-height:56px;gap:8px}.logo{font-size:20px;flex:none}.demo{display:none}
   .loginbtn{padding:6px 10px;font-size:13px}.tools{gap:2px}
   .row{padding:11px 12px}.sech,.pills,.note,.heat{padding-inline:12px}
@@ -175,6 +195,7 @@ td.sym{font-weight:700;cursor:pointer}
 </head>
 <body>
 <nav class="rail" id="rail" aria-label="מדורים"></nav>
+<div class="sheet" id="sheet" hidden></div>
 <div class="wrap">
 <header>
   <div class="top">
@@ -340,8 +361,14 @@ function pollSub(n = 0){
 }
 
 /* ---------- frame ---------- */
+const PRIMARY = 4;   // on narrow screens (folded phone) the first 4 sections sit in the bottom bar, the rest under "עוד"
 function rail(){
-  $("#rail").innerHTML = SECTIONS.map(([k,l])=>`<button data-tab="${k}" class="${k===tab?"on":""}" aria-current="${k===tab}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span>${l}${MEMBERS && LEVEL < NEED[k] ? '<span class="lock" aria-label="נעול">🔒</span>' : ""}</button>`).join("");
+  const lock = k => MEMBERS && LEVEL < NEED[k] ? '<span class="lock" aria-label="נעול">🔒</span>' : "";
+  const btn = ([k,l], i) => `<button data-tab="${k}" class="${k===tab?"on":""} ${i>=PRIMARY?"sec":""}" aria-current="${k===tab}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span><span class="lb">${l}</span>${lock(k)}</button>`;
+  const inSec = SECTIONS.findIndex(([k])=>k===tab) >= PRIMARY;
+  $("#rail").innerHTML = SECTIONS.map(btn).join("") +
+    `<button class="menu ${inSec?"on":""}" data-sheet="1" aria-haspopup="true"><span class="ic"><svg viewBox="0 0 24 24">${IC.more}</svg></span><span class="lb">עוד</span></button>`;
+  $("#sheet").innerHTML = `<div class="sheet-in" role="menu"><div class="sheet-h">עוד מדורים</div>${SECTIONS.slice(PRIMARY).map(([k,l])=>`<button data-tab="${k}" role="menuitem" class="${k===tab?"on":""}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span><span>${k==="more"?"סטטוס הבוט":l}</span>${lock(k)}</button>`).join("")}</div>`;
 }
 function tabs(){
   const all = [["all","הכול"]].concat(D.sectors.map(s=>[s.key,s.name]));
@@ -411,8 +438,8 @@ function overview(){
   const rrow = ([s,v]) => { const t=(D.tech||{})[s]||{}; return `<div class="row" data-sym="${esc(s)}"><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(secName(D.companies[s].sector))}${t.trend?` | <span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>`:""}</div></div>
     <div class="v"><div class="a num">${t.close?px2(t.close):"–"}</div><div class="b ${cls(v)}">ציון <span class="num">${v>0?"+":""}${v.toFixed(2)}</span></div></div></div>`; };
   return `<div class="kpis">
-      <div class="kpi"><div class="l">התראות חשובות · 7 ימים</div><div class="v num">${(D.alerts||[]).filter(a=>inScope(a.symbol)&&a.date>=since7&&a.severity==="high").length}</div></div>
-      <div class="kpi"><div class="l">קניות בעלי עניין · ${D.settings.insider_days} יום</div><div class="v num pos">${usd(buy)}</div></div>
+      <div class="kpi"><div class="l">התראות חשובות (7 ימים)</div><div class="v num">${(D.alerts||[]).filter(a=>inScope(a.symbol)&&a.date>=since7&&a.severity==="high").length}</div></div>
+      <div class="kpi"><div class="l">קניות בעלי עניין (${D.settings.insider_days} יום)</div><div class="v num pos">${usd(buy)}</div></div>
       <div class="kpi"><div class="l">מכירות בעלי עניין</div><div class="v num neg">${usd(sell)}</div></div>
       <div class="kpi"><div class="l">דוחות ב-14 יום</div><div class="v num">${ern.length}</div></div></div>
     <div class="cols"><div>
@@ -751,6 +778,9 @@ window.addEventListener("popstate", ()=>closeDrawer(true));        // Android ba
 /* ---------- events ---------- */
 document.addEventListener("click", e=>{
   if (e.target.closest("[data-close]")) { closeDrawer(); return; }
+  if (e.target.closest("[data-sheet]")) { $("#sheet").hidden = !$("#sheet").hidden; return; }
+  if (e.target.id === "sheet") { $("#sheet").hidden = true; return; }
+  if (e.target.closest("#sheet [data-tab]")) $("#sheet").hidden = true;
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
