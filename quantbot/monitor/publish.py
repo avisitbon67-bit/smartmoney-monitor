@@ -45,6 +45,8 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
     if next_run is not None:
         core["next_run"] = next_run
     base = {k: core.get(k) for k in BASE_KEYS}
+    market_syms = {"SPY", "^VIX"} | {s.get("etf") for s in (core.get("market") or {}).get("sectors", [])}
+    base["quotes"] = {k: v for k, v in (core.get("quotes") or {}).items() if k in market_syms}
     scores = core.get("scores") or {}
     files = {
         "free/base.json": base,

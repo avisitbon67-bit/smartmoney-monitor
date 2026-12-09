@@ -23,7 +23,7 @@ from .universe import all_symbols
 
 log = logging.getLogger(__name__)
 HTML = Path(__file__).with_name("dashboard.html")
-JOBS = ("prices", "insiders", "holders", "funds_13f", "options", "reports")
+JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports")
 
 
 def ui_version() -> str:
@@ -88,7 +88,8 @@ class Scheduler:
             if changed or stale:
                 C.sync_companies(client, store, self.cfg)      # ticker -> CIK, weekly
                 store.kv_set("companies_synced", datetime.now(timezone.utc).isoformat())
-            n = {"prices": lambda: C.job_prices(store, self.cfg, self.price_provider),
+            n = {"quotes": lambda: C.job_quotes(store, self.cfg, self.price_provider, force=force),
+                 "prices": lambda: C.job_prices(store, self.cfg, self.price_provider),
                  "insiders": lambda: C.job_insiders(client, store, self.cfg),
                  "holders": lambda: C.job_holders(client, store, self.cfg),
                  "funds_13f": lambda: C.job_funds(client, store, self.cfg),

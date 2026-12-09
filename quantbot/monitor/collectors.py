@@ -249,6 +249,21 @@ def job_options(store: MonitorStore, cfg: MonitorConfig, provider=None, asof: da
 
 
 # ----------------------------------------------------------------------------------
+def job_quotes(store: MonitorStore, cfg: MonitorConfig, provider=None, now=None, force: bool = False) -> int:
+    """Current (≈15 min delayed) price of every company, sector ETF, SPY and VIX during the US session.
+    The daily-bar technicals stay on completed closes; this only feeds the 'live' price and day change."""
+    now = now or datetime.now(NY)
+    if not force and not market_open(now):
+        return 0
+    provider = provider or YFinancePrices()
+    syms = [c["symbol"] for c in store.companies()] + list(SECTOR_ETF.values()) + MARKET
+    got = provider.quotes(syms)
+    session = now.astimezone(NY).date().isoformat()
+    return store.upsert("quotes", ["symbol", "price", "ts", "session"],
+                        [{"symbol": s, "price": p, "ts": ts, "session": session} for s, (p, ts) in got.items()])
+
+
+# ----------------------------------------------------------------------------------
 def job_prices(store: MonitorStore, cfg: MonitorConfig, provider=None, now=None) -> int:
     """Daily bars for the companies, the 11 sector ETFs, SPY and VIX (5 years first, then the last month),
     plus each company's next earnings date once a day."""

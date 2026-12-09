@@ -76,6 +76,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     market = market_regime({k: v["close"] for k, v in closes.items() if k in ("SPY", "^VIX")}, tech, sector_tech) if closes else {}
     for row in market.get("sectors", []):
         row["name"] = SECTOR_NAMES_HE.get(row["sector"], row["sector"])
+    quotes = live_quotes(store, closes)
 
     # ---- insiders (collected window feeds "first in 12 months"; the panel shows insider_days)
     since_all = (today - timedelta(days=max(cfg.insider_days, cfg.insider_collect_days))).isoformat()
@@ -202,6 +203,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     core = {"generated_at": now_utc(), "today": today.isoformat(), "demo": demo, "ui_version": ui_version(),
             "sectors": sectors, "companies": comps, "jobs": store.jobs(), "market": market,
             "tech": {s: {k: v for k, v in t.items() if k not in ("sma50", "sma200")} for s, t in tech.items()},
+            "quotes": quotes,
             "scores": scores, "fundamentals": fundamentals, "sector_medians": sec_med,
             "insider_summary": insider_summary, "options": options, "last_report": last_report,
             "earnings_cal": cal, "fund_names": cfg.funds,
@@ -225,6 +227,22 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
                             "s50": [None if pd.isna(x) else round(float(x), 2) for x in s50],
                             "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200]}
     return {k: _clean(v) for k, v in parts.items()}
+
+
+def live_quotes(store: MonitorStore, closes: dict) -> dict[str, dict]:
+    """{symbol: {p, c, ts}} from the latest US session's intraday quotes; c = change vs the previous close."""
+    rows = store.rows("SELECT * FROM quotes WHERE session=(SELECT MAX(session) FROM quotes)")
+    out = {}
+    for r in rows:
+        c = closes.get(r["symbol"])
+        if c is None or not len(c):
+            continue
+        prev = c["close"].loc[:pd.Timestamp(r["session"]) - pd.Timedelta(days=1)]
+        if not len(prev) or not r["price"]:
+            continue
+        p0 = float(prev.iloc[-1])
+        out[r["symbol"]] = {"p": r["price"], "c": r["price"] / p0 - 1.0, "ts": r["ts"], "session": r["session"]}
+    return out
 
 
 def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = None, demo: bool = False) -> dict:

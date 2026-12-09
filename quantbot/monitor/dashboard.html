@@ -86,6 +86,7 @@ select.pill{appearance:none;background:var(--bg);color:var(--tab);font:inherit;f
 .row .t{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .s{font-size:14px;color:var(--sub);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .row .s .clk{width:14px;height:14px;stroke:var(--neg);fill:none;stroke-width:2}
+.row .s .clk.live{stroke:var(--pos)}
 .row .v{text-align:left;flex:none;max-width:52%}
 .row .v .a{font-size:18px;font-weight:600}
 .row .v .b{font-size:15px;margin-top:3px;white-space:nowrap}
@@ -268,6 +269,16 @@ const inScope = sym => { const c=D.companies[sym]; if(!c) return false; if(secto
   if(q){const t=q.toUpperCase(); return sym.includes(t)||(c.title||"").toUpperCase().includes(t);} return true; };
 const ago = iso => { if(!iso) return "–"; const m=(Date.now()-new Date(iso))/6e4; return m<1?"עכשיו":m<60?`לפני ${m|0} ד'`:m<1440?`לפני ${(m/60)|0} ש'`:`לפני ${(m/1440)|0} ימים`; };
 const clk = '<svg class="clk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const clkLive = '<svg class="clk live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+/* live (delayed) quote when the US session is on, otherwise the last daily close: {p, c, when, live} */
+function lq(sym, fbP, fbC, fbDate){
+  const q = (D.quotes||{})[sym];
+  const fresh = q && (Date.now() - new Date(q.ts)) < 30*60*1000;
+  if (q && fresh) return {p:q.p, c:q.c, when:new Date(q.ts).toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}), live:true};
+  if (q) return {p:q.p, c:q.c, when:dm(q.session), live:false};
+  return {p:fbP, c:fbC, when:dm(fbDate), live:false};
+}
+const stamp = x => `${x.when} ${x.live ? clkLive : clk}`;
 const sbar = (v,w=70) => { if(v==null) return '<span class="mute">–</span>'; const x=Math.min(50,Math.abs(v)*50);
   return `<span class="sbar" style="width:${w}px"><b style="${v>=0?"left":"right"}:50%;width:${x}%;background:${v>=0?"var(--pos)":"var(--neg)"}"></b></span>`; };
 
@@ -378,8 +389,8 @@ function mkt(){
   const m = D.market || {};
   const RL = {risk_on:"שוק חיובי",risk_off:"שוק שלילי",neutral:"שוק מעורב"};
   $("#mkt").innerHTML = m.label ? `<span class="rg ${m.label}">${RL[m.label]}</span>
-    <span>S&amp;P 500 <b class="num ${cls(m.spy_ret_1d)}">${pct(m.spy_ret_1d)}</b></span>
-    <span>VIX <b class="num">${x1(m.vix)}</b></span>
+    <span>S&amp;P 500 <b class="num ${cls(lq("SPY",m.spy,m.spy_ret_1d,m.spy_date).c)}">${pct(lq("SPY",m.spy,m.spy_ret_1d,m.spy_date).c)}</b></span>
+    <span>VIX <b class="num">${x1(lq("^VIX",m.vix,null,m.spy_date).p)}</b></span>
     <span>מעל ממוצע 200 <b class="num">${pc0(m.breadth_200)}</b></span>
     <span>חודש <b class="num ${cls(m.spy_ret_1m)}">${pct(m.spy_ret_1m)}</b></span>` : "";
   $("#mkt").hidden = !m.label;
@@ -428,22 +439,20 @@ function overview(){
   if (sev==="imp") A = A.filter(a=>a.severity!=="low"); else if (sev==="high") A = A.filter(a=>a.severity==="high");
   let buy=0, sell=0; syms.forEach(s=>{ const v=(D.insider_summary||{})[s]; if(v){buy+=v.buy; sell+=v.sell;} });
   const ern = syms.filter(s=>{ const d=(D.earnings_cal||{})[s]; return d && d>=D.today && d<=in14; });
-  const quotes = m.label ? [{n:"S&P 500",c:"SPY",d:m.spy_date,p:m.spy,ch:m.spy_ret_1d},{n:"מדד הפחד VIX",c:"VIX",d:m.spy_date,p:m.vix,abs:m.vix_chg_1d}]
-    .concat((m.sectors||[]).filter(s=>sector==="all"||s.sector===sector).map(s=>({n:s.name,c:s.etf,d:s.date,p:s.close,ch:s.ret_1d,sec:s.sector}))) : [];
-  const qrows = quotes.map(x=>`<div class="row" ${x.sec?`data-sec="${x.sec}"`:""}><div class="nm"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.c)} | ${dm(x.d)} ${clk}</div></div>
-    <div class="v"><div class="a num">${px2(x.p)}</div><div class="b num ${cls(x.ch??x.abs)}">${x.abs!=null?(x.abs>0?"+":"")+x.abs.toFixed(2):pct(x.ch)}</div></div></div>`).join("");
+  const quotes = m.label ? [1] : [];
+  const qrows = marketRows(m, sector);
   const feed = A.slice(0, more.feed||25).map(a=>`<div class="row" data-sym="${esc(a.symbol)}"><div class="nm"><div class="t">${esc(a.symbol)} <span class="tag">${esc(secName(a.sector))}</span></div>
     <div class="s wrapt">${esc(a.text)}</div></div><div class="v"><div class="b"><span class="dot ${a.severity}"></span></div><div class="b mute num">${dm(a.date)}</div></div></div>`).join("");
   const ranked = syms.map(s=>[s,(D.scores[s]||{}).total]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
   const rrow = ([s,v]) => { const t=(D.tech||{})[s]||{}; return `<div class="row" data-sym="${esc(s)}"><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(secName(D.companies[s].sector))}${t.trend?` | <span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>`:""}</div></div>
-    <div class="v"><div class="a num">${t.close?px2(t.close):"–"}</div><div class="b ${cls(v)}">ציון <span class="num">${v>0?"+":""}${v.toFixed(2)}</span></div></div></div>`; };
+    <div class="v"><div class="a num">${t.close?px2(lq(s,t.close,t.ret_1d,t.date).p):"–"}</div><div class="b ${cls(v)}">ציון <span class="num">${v>0?"+":""}${v.toFixed(2)}</span></div></div></div>`; };
   return `<div class="kpis">
       <div class="kpi"><div class="l">התראות חשובות (7 ימים)</div><div class="v num">${(D.alerts||[]).filter(a=>inScope(a.symbol)&&a.date>=since7&&a.severity==="high").length}</div></div>
       <div class="kpi"><div class="l">קניות בעלי עניין (${D.settings.insider_days} יום)</div><div class="v num pos">${usd(buy)}</div></div>
       <div class="kpi"><div class="l">מכירות בעלי עניין</div><div class="v num neg">${usd(sell)}</div></div>
       <div class="kpi"><div class="l">דוחות ב-14 יום</div><div class="v num">${ern.length}</div></div></div>
     <div class="cols"><div>
-      ${quotes.length?`<div class="sec"><div class="sech">שוק וסקטורים<span class="r">סגירה אחרונה</span></div><div class="list">${qrows}</div></div>`:""}
+      ${quotes.length?`<div class="sec"><div class="sech">שוק וסקטורים<span class="r">${liveNote()}</span></div><div class="list">${qrows}</div></div>`:""}
       <div class="sec"><div class="sech">התראות</div>${pills([["imp","חשובות"],["high","גבוהות"],["all","הכול"]],"sev",sev)}
         <div class="list">${feed||'<div class="empty">אין התראות</div>'}</div>${A.length>(more.feed||25)?`<button class="more" data-more="feed">עוד התראות ▾</button>`:""}</div>
     </div><div>
@@ -453,12 +462,18 @@ function overview(){
     </div></div>
     <div class="note">הציון המשולב (בעלי עניין 30%, טכני 25%, פונדמנטלי 25%, אופציות 10%, 13F 10%) הוא כלי מיון, לא המלצה. המשקלות עוד לא הוכחו – ראה "ביצועים".</div>`;
 }
+function liveNote(){ return Object.values(D.quotes||{}).some(q => Date.now() - new Date(q.ts) < 30*60*1000) ? "מחיר חי (בהשהיה של כ-15 דק')" : "סגירה אחרונה"; }
+function marketRows(m, sec){
+  if (!m.label) return "";
+  const items = [{n:"S&P 500",c:"SPY",q:lq("SPY",m.spy,m.spy_ret_1d,m.spy_date)},{n:"מדד הפחד VIX",c:"^VIX",show:"VIX",q:lq("^VIX",m.vix,null,m.spy_date),abs:true}]
+    .concat((m.sectors||[]).filter(s=>sec==="all"||s.sector===sec).map(s=>({n:s.name,c:s.etf,sec:s.sector,q:lq(s.etf,s.close,s.ret_1d,s.date)})));
+  return items.map(x=>{ const ch = x.abs ? ((D.quotes||{})["^VIX"] ? x.q.p*x.q.c/(1+x.q.c) : m.vix_chg_1d) : x.q.c;
+    return `<div class="row" ${x.sec?`data-sec="${x.sec}"`:""}><div class="nm"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.show||x.c)} | ${stamp(x.q)}</div></div>
+    <div class="v"><div class="a num">${px2(x.q.p)}</div><div class="b num ${cls(ch)}">${ch==null?"–":x.abs?(ch>0?"+":"")+ch.toFixed(2):pct(ch)}</div></div></div>`; }).join("");
+}
 function overviewLite(){
   const m = D.market || {};
-  const quotes = m.label ? [{n:"S&P 500",c:"SPY",d:m.spy_date,p:m.spy,ch:m.spy_ret_1d},{n:"מדד הפחד VIX",c:"VIX",d:m.spy_date,p:m.vix,abs:m.vix_chg_1d}]
-    .concat((m.sectors||[]).map(s=>({n:s.name,c:s.etf,d:s.date,p:s.close,ch:s.ret_1d}))) : [];
-  return `<div class="cols"><div><div class="sec"><div class="sech">שוק וסקטורים<span class="r">סגירה אחרונה</span></div><div class="list">${quotes.map(x=>`<div class="row"><div class="nm"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.c)} | ${dm(x.d)} ${clk}</div></div>
-    <div class="v"><div class="a num">${px2(x.p)}</div><div class="b num ${cls(x.ch??x.abs)}">${x.abs!=null?(x.abs>0?"+":"")+x.abs.toFixed(2):pct(x.ch)}</div></div></div>`).join("")}</div></div></div>
+  return `<div class="cols"><div><div class="sec"><div class="sech">שוק וסקטורים<span class="r">${liveNote()}</span></div><div class="list">${marketRows(m, "all")}</div></div></div>
     <div>${paywall(3)}</div></div>`;
 }
 function color(v){ if (v==null) return "#2c343b"; const a=Math.min(1,Math.abs(v)*1.8); return v>=0?`rgba(110,194,86,${0.15+a*0.7})`:`rgba(227,86,86,${0.15+a*0.7})`; }
@@ -564,15 +579,15 @@ function tech(){
   const R = Object.entries(D.tech||{}).filter(([s])=>inScope(s)).map(([s,t])=>({s,...t}));
   if (!R.length) return '<div class="empty">אין עדיין מחירים.</div>';
   return `<div class="sec"><div class="sech">ניתוח טכני<span class="r">נרות יומיים</span></div>${grid("tech",[
-    {h:"סימול",v:r=>symTd(r.s),s:r=>r.s},{h:"מחיר",v:r=>`<td class="num">${px2(r.close)}</td>`},
-    {h:"יומי",v:r=>`<td class="num ${cls(r.ret_1d)}">${pct(r.ret_1d)}</td>`,s:r=>r.ret_1d},
+    {h:"סימול",v:r=>symTd(r.s),s:r=>r.s},{h:"מחיר",v:r=>`<td class="num">${px2(lq(r.s,r.close,r.ret_1d,r.date).p)}</td>`},
+    {h:"יומי",v:r=>{const x=lq(r.s,r.close,r.ret_1d,r.date);return `<td class="num ${cls(x.c)}">${pct(x.c)}</td>`},s:r=>lq(r.s,r.close,r.ret_1d,r.date).c},
     {h:"מגמה",v:r=>`<td class="${TREND[r.trend][0]}">${TREND[r.trend][1]}</td>`,s:r=>({up:2,mixed:1,down:0})[r.trend]},
     {h:"חודש",v:r=>`<td class="num ${cls(r.ret_1m)}">${pct(r.ret_1m)}</td>`,s:r=>r.ret_1m},{h:"3 חודשים",v:r=>`<td class="num ${cls(r.ret_3m)}">${pct(r.ret_3m)}</td>`,s:r=>r.ret_3m},
     {h:"מול הסקטור",v:r=>`<td class="num ${cls(r.rs_sector_3m)}">${pct(r.rs_sector_3m)}</td>`,s:r=>r.rs_sector_3m},
     {h:"מהשיא",v:r=>`<td class="num">${pct(r.from_high)}</td>`,s:r=>r.from_high},{h:"RSI",v:r=>`<td class="num ${r.rsi>70||r.rsi<30?"warn":""}">${x1(r.rsi)}</td>`,s:r=>r.rsi},
     {h:"מחזור",v:r=>`<td class="num ${r.vol_ratio>1.5?"warn":""}">${r.vol_ratio?"×"+r.vol_ratio.toFixed(1):"–"}</td>`,s:r=>r.vol_ratio}], R,
     {sym:r=>r.s,t:r=>esc(r.s),s:r=>`<span class="${TREND[r.trend][0]}">${TREND[r.trend][1]}</span> | מול הסקטור <span class="num ${cls(r.rs_sector_3m)}">${pct(r.rs_sector_3m,1)}</span>`,
-     a:r=>`<span class="num">${px2(r.close)}</span>`,b:r=>`<span class="num ${cls(r.ret_1d)}">${pct(r.ret_1d)}</span>`}, {i:6, asc:false})}</div>
+     a:r=>`<span class="num">${px2(lq(r.s,r.close,r.ret_1d,r.date).p)}</span>`,b:r=>{const x=lq(r.s,r.close,r.ret_1d,r.date);return `<span class="num ${cls(x.c)}">${pct(x.c)}</span>`}}, {i:6, asc:false})}</div>
   <div class="note">מגמה = מחיר מול ממוצעי 50 ו-200. "מול הסקטור" = תשואת 3 חודשים פחות תעודת הסקטור. אות של בעלי עניין או אופציות חזק יותר כשהוא תואם את המגמה.</div>`;
 }
 
@@ -755,8 +770,8 @@ async function drawer(sym){
     .map(([k,l])=>`<div><span>${l}</span>${sbar(sc[k],200)}<span class="num ${cls(sc[k])}">${sc[k]==null?"–":sc[k].toFixed(2)}</span></div>`).join("");
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2>${esc(sym)}</h2><div class="sub" style="font-size:13px">${esc(c.title||"")} · ${esc(secName(c.sector))}</div></div></div>
-    <div class="quote"><span class="p num">${t.close?px2(t.close):"–"}</span><span class="num ${cls(t.ret_1d)}" style="font-size:18px">${pct(t.ret_1d)}</span>
-      <span class="sub">${t.date?dm(t.date):""} ${t.trend?`· <span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>`:""}</span></div>
+    ${(()=>{ const x = lq(sym, t.close, t.ret_1d, t.date); return `<div class="quote"><span class="p num">${x.p!=null?px2(x.p):"–"}</span><span class="num ${cls(x.c)}" style="font-size:18px">${pct(x.c)}</span>
+      <span class="sub">${x.when}${x.live?' <span class="pos">· חי</span>':""} ${t.trend?`· <span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>`:""}</span></div>`; })()}
     ${chart(px, ev)}
     <div class="sech">ציון משולב<span class="r num ${cls(sc.total)}">${sc.total==null?"–":(sc.total>0?"+":"")+sc.total.toFixed(2)}</span></div><div class="bd">${bd}</div>
     <div class="sech">טכני</div>${kv([["3 חודשים",`<span class="${cls(t.ret_3m)}">${pct(t.ret_3m)}</span>`],["מול הסקטור",`<span class="${cls(t.rs_sector_3m)}">${pct(t.rs_sector_3m)}</span>`],
