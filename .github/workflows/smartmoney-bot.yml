@@ -9,9 +9,9 @@ on:
   workflow_dispatch:                # "Run workflow" button: refresh now
     inputs:
       force:
-        description: "Jobs to run now even if not due (e.g. reports,insiders or all)"
+        description: "due = only jobs whose time has come (the 30-minute scheduler); all = everything now; or e.g. reports,insiders"
         required: false
-        default: "all"
+        default: "due"
   push:
     branches: [main]
     paths-ignore: [".keepalive", "**.md"]
