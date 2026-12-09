@@ -1,0 +1,83 @@
+"""Members mode: the bot uploads the panel data to a PRIVATE Supabase storage bucket, one folder per
+plan, and the public site carries only the app shell. Who may read which folder is enforced by the
+database (supabase/migrations/*_subscriptions.sql), not by the page.
+
+  free/base.json            market strip, company list           everyone
+  news/news.json            news (section to be filled later)    99 ILS and up
+  insiders/insiders.json    Form 4 trades, summary, insider alerts 199 ILS and up
+  pro/core.json, pro/inst.json, pro/reports.json, pro/px/*.json    399 ILS
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+from dataclasses import dataclass
+
+log = logging.getLogger(__name__)
+BUCKET = "data"
+BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run")
+INSIDER_ALERTS = ("insider_buy", "insider_sell", "insider_cluster")
+
+
+@dataclass
+class SupabaseCfg:
+    url: str
+    anon_key: str
+    service_key: str
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.url and self.anon_key and self.service_key)
+
+    def public(self) -> dict:
+        """What the page may know (the anon key is public by design; RLS does the protecting)."""
+        return {"url": self.url, "anon": self.anon_key}
+
+
+def supabase_from_env() -> SupabaseCfg:
+    return SupabaseCfg(os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_ANON_KEY", ""),
+                       os.environ.get("SUPABASE_SERVICE_ROLE_KEY", ""))
+
+
+def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str, dict]:
+    core = dict(parts["core"])
+    if next_run is not None:
+        core["next_run"] = next_run
+    base = {k: core.get(k) for k in BASE_KEYS}
+    scores = core.get("scores") or {}
+    files = {
+        "free/base.json": base,
+        "news/news.json": {"news": [], "generated_at": core.get("generated_at")},
+        "insiders/insiders.json": {
+            **parts["insiders"],
+            "insider_summary": core.get("insider_summary") or {},
+            "insider_scores": {s: v.get("insider") for s, v in scores.items()},
+            "alerts": [a for a in core.get("alerts") or [] if a["type"] in INSIDER_ALERTS],
+        },
+        "pro/core.json": core,
+        "pro/inst.json": parts["inst"],
+        "pro/reports.json": parts["reports"],
+    }
+    for name, obj in parts.items():
+        if name.startswith("px/"):
+            files[f"pro/{name}.json"] = obj
+    return files
+
+
+def upload(cfg: SupabaseCfg, files: dict[str, dict], session=None) -> int:
+    """Upsert every file into the private bucket with the service-role key (server side only)."""
+    if session is None:
+        import requests  # lazy
+
+        session = requests.Session()
+    headers = {"Authorization": f"Bearer {cfg.service_key}", "apikey": cfg.service_key,
+               "Content-Type": "application/json", "x-upsert": "true", "cache-control": "max-age=60"}
+    n = 0
+    for path, obj in files.items():
+        body = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        r = session.post(f"{cfg.url}/storage/v1/object/{BUCKET}/{path}", data=body, headers=headers, timeout=60)
+        if r.status_code >= 300:
+            raise RuntimeError(f"upload {path}: HTTP {r.status_code} {r.text[:200]}")
+        n += 1
+    return n

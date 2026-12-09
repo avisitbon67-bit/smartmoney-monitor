@@ -1,0 +1,8 @@
+# Minimal Supabase CLI config (used by .github/workflows/deploy-supabase.yml)
+project_id = "lords-alerts"
+
+[functions.create-checkout]
+verify_jwt = true
+
+[functions.grow-webhook]
+verify_jwt = false   # Grow cannot send a Supabase token; the function checks its own secret
