@@ -32,6 +32,7 @@ DEFAULT_FUNDS: dict[str, str] = {
 
 @dataclass
 class Intervals:            # minutes between runs of each job
+    quotes: int = 15        # live (delayed) prices, US market hours only
     prices: int = 60
     insiders: int = 30
     holders: int = 60       # Schedule 13D / 13G on the tracked companies

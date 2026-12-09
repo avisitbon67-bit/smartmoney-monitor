@@ -45,6 +45,25 @@ class YFinancePrices:
                     out[s] = d
         return out
 
+    def quotes(self, symbols: list[str]) -> dict[str, tuple[float, str]]:
+        """Latest intraday price per symbol (Yahoo, ~15 min delayed): {symbol: (price, iso time)}."""
+        import yfinance as yf  # lazy
+
+        out: dict[str, tuple[float, str]] = {}
+        for i in range(0, len(symbols), 60):
+            chunk = symbols[i:i + 60]
+            df = yf.download(chunk, period="1d", interval="5m", group_by="ticker", threads=True, progress=False,
+                             prepost=False, auto_adjust=False)
+            for s in chunk:
+                try:
+                    d = df[s] if isinstance(df.columns, pd.MultiIndex) else df
+                    c = d["Close"].dropna()
+                except KeyError:
+                    continue
+                if len(c):
+                    out[s] = (float(c.iloc[-1]), pd.Timestamp(c.index[-1]).isoformat())
+        return out
+
     def calendar(self, symbol: str) -> str | None:
         """Next earnings date (YYYY-MM-DD) or None."""
         import yfinance as yf  # lazy

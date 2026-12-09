@@ -120,6 +120,9 @@ class FakePrices:
     def calendar(self, symbol):
         return (TODAY + timedelta(days=10)).isoformat()
 
+    def quotes(self, symbols):
+        return {s: (110.0, f"{TODAY.isoformat()}T15:55:00-05:00") for s in symbols}
+
 
 def make_cfg(tmp: Path) -> MonitorConfig:
     cfg = MonitorConfig(sec_user_agent="Test test@example.com", db_path=str(tmp / "m.sqlite"), cache_dir=str(tmp / "cache"))
@@ -390,13 +393,13 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["prices", "insiders", "holders", "funds_13f", "options", "reports"])
+                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports"])
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), [])
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
-        self.assertEqual(ran, ["insiders", "options"])                     # 30-minute jobs only
+        self.assertEqual(ran, ["quotes", "insiders", "options"])           # 15/30-minute jobs only
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports"])
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"prices", "insiders", "holders", "funds_13f", "options", "reports"})
+        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
@@ -678,3 +681,26 @@ class TestMembers(unittest.TestCase):
             Path(t, "t.mjs").write_text(test)
             r = subprocess.run([node, str(Path(t, "t.mjs"))], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class TestLiveQuotes(unittest.TestCase):
+    def test_quotes_only_in_session_and_change_vs_previous_close(self):
+        from datetime import datetime
+        from quantbot.monitor.payload import live_quotes
+        cfg = MonitorConfig()
+        cfg.universe = {"technology": ["EXMP"]}
+        st = MonitorStore(":memory:")
+        st.set_companies([{"symbol": "EXMP", "sector": "technology", "cik": None, "title": "x"}])
+        closed = datetime(2026, 12, 8, 20, 0, tzinfo=C.NY)
+        self.assertEqual(C.job_quotes(st, cfg, FakePrices(), now=closed), 0)          # market closed: nothing
+        open_ = datetime(2026, 12, 8, 11, 0, tzinfo=C.NY)
+        n = C.job_quotes(st, cfg, FakePrices(), now=open_)
+        self.assertEqual(n, 1 + 11 + 2)                                               # company + sector ETFs + SPY, VIX
+        import pandas as pd
+        idx = pd.to_datetime(["2026-12-04", "2026-12-07"])
+        closes = {"EXMP": pd.DataFrame({"close": [90.0, 100.0]}, index=idx)}
+        q = live_quotes(st, closes)
+        self.assertAlmostEqual(q["EXMP"]["p"], 110.0)
+        self.assertAlmostEqual(q["EXMP"]["c"], 0.10)                                  # vs 12-07 close, not 12-04
+        self.assertEqual(q["EXMP"]["session"], "2026-12-08")
+        st.close()

@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS earnings_cal (symbol TEXT PRIMARY KEY, next_date TEXT
 CREATE TABLE IF NOT EXISTS alert_log (key TEXT PRIMARY KEY, date TEXT, symbol TEXT, sector TEXT, type TEXT,
   severity TEXT, text TEXT, url TEXT, logged_at TEXT, notified INT DEFAULT 0);
 CREATE INDEX IF NOT EXISTS ix_alog ON alert_log(type, date);
+CREATE TABLE IF NOT EXISTS quotes (symbol TEXT PRIMARY KEY, price REAL, ts TEXT, session TEXT);
 CREATE TABLE IF NOT EXISTS job_runs (job TEXT PRIMARY KEY, started TEXT, finished TEXT, ok INT,
   n INT, message TEXT);
 """
