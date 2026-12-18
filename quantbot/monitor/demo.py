@@ -225,3 +225,11 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
     store.upsert("wide_ins", ["accession", "idx", "ticker", "owner", "role", "code", "txn_date", "filing_date", "shares", "price", "value", "plan", "url"], wins)
     store.upsert("wide_hold", ["accession", "ticker", "form", "filing_date", "holder", "pct", "shares", "url"], whold)
     store.upsert("wide_rep", ["accession", "ticker", "form", "filing_date", "url"], wrep)
+
+    # the owner's videos (made-up captions; the links are placeholders)
+    from .videos import ensure_schema as _vs
+    _vs(store)
+    store.upsert("videos", ["id", "source", "caption", "permalink", "embed", "thumb", "ts"],
+                 [{"id": f"ig:demo{i}", "source": "instagram", "caption": f"סרטון דוגמה {i + 1}: סקירת שוק (demo)",
+                   "permalink": f"https://www.instagram.com/reel/DEMO{i}/", "embed": f"https://www.instagram.com/reel/DEMO{i}/embed/",
+                   "thumb": "", "ts": (today - timedelta(hours=5 * i)).isoformat() + "T09:00:00"} for i in range(8)])

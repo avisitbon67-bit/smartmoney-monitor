@@ -365,6 +365,17 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   section[aria-label="מרכז התראות"] .pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   section[aria-label="מרכז התראות"] .pills .pill{justify-content:center}
 }
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.vcard{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}
+.vth{position:relative;display:block;aspect-ratio:9/16;border-radius:16px;overflow:hidden;border:1.5px solid #fff;box-shadow:var(--shadow);
+  background:linear-gradient(150deg,#dbe6f6,#b9cde9) center/cover no-repeat}
+.vplay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,transparent 55%,#0b143066)}
+.vplay svg{width:44px;height:44px;fill:#fff;filter:drop-shadow(0 2px 6px #0007);opacity:.92}
+.vcap{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vdt{font-size:11.5px;color:var(--sub);align-self:flex-start}
+.vcard:focus-visible .vth{outline:3px solid #0959e8;outline-offset:2px}
+.vplayer{max-width:480px;margin:0 auto;border-radius:20px;overflow:hidden;border:1.5px solid #fff;box-shadow:var(--shadow);background:#fff}
+.vplayer iframe{display:block;width:100%;height:min(78vh,760px);border:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -407,7 +418,7 @@ const UI = /*__UI__*/"";                        // this page's version; data.jso
 const AUTH = /*__AUTH__*/null;                  // members mode: {url, anon} of the Supabase project
 const MEMBERS = MODE === "members" && !!AUTH;
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : 3, authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:2, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:2, videos:1, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -418,6 +429,7 @@ let D = null, tab = "overview", sector = "all", q = "", sev = "imp";
 const P = {}, sortState = {}, more = {};
 const sub = {ins:"ps", inst:"13f", fundKind:"all"};
 const IC = {
+  videos:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
   watch:'<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   bell:'<path d="M7 8a5 5 0 0 1 10 0v5l2 4H5l2-4Z"/><path d="M10 20h4"/>',
   cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>',
@@ -431,7 +443,7 @@ const IC = {
   more:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   news:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h6"/>',
   account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
-const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["news","חדשות"]]
+const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["videos","סרטונים"],["news","חדשות"]]
   .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
@@ -488,7 +500,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n === "news" ? "news/news.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
+const MPATH = n => n === "news" ? "news/news.json" : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
 async function sget(path){
   const {data, error} = await sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
   if (error || !data) return null;
@@ -498,13 +510,13 @@ async function part(name){
   if (P[name]) return P[name];
   if (MEMBERS) { if (LEVEL < partLevel(name)) return null; const j = await sget(MPATH(name)); if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
-    if (name === "search") return EMBED.search || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    if (name === "search") return EMBED.search || null; if (name === "videos") return EMBED.videos || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url); if (!r.ok) return null; P[name] = await r.json(); return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "search" ? 0 : n === "news" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "search" ? 0 : n === "news" || n === "videos" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -590,7 +602,7 @@ function render(){
 }
 async function view(){
   const t = tab;
-  const fn = {overview, watch, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView}[tab];
+  const fn = {overview, watch, videos, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView}[tab];
   const html = (MEMBERS && LEVEL < NEED[tab]) ? paywall(NEED[tab]) : await fn();
   if (t === tab) $("#view").innerHTML = html;
 }
@@ -872,6 +884,31 @@ function paywall(lvl){
   return `<div class="wall"><div class="ic">🔒</div><h2>המדור הזה במסלול ${NEED_PLAN[lvl]}</h2>
     <p>${session ? "שדרג את המנוי כדי לפתוח אותו." : "התחבר או הירשם, ובחר מסלול שכולל את המדור."}</p>
     <button class="cta" data-goto="${session ? "plans" : "account"}" style="max-width:280px;margin:18px auto 0">${session ? "למסלולים" : "התחברות / הרשמה"}</button></div>`;
+}
+/* ---------- videos: the owner's Instagram videos, played inside the app ---------- */
+let VIDS = [];
+async function videos(){
+  const [p] = await need("videos");
+  VIDS = (p && p.videos) || [];
+  if (!VIDS.length) return `<div class="wall"><div class="ic"><svg viewBox="0 0 24 24" class="ico" style="width:40px;height:40px">${IC.videos}</svg></div><h2>סרטונים – בקרוב</h2><p>כאן יופיעו אוטומטית הסרטונים מאינסטגרם, כל סרטון חדש תוך כחצי שעה מהעלאתו.</p></div>`;
+  const n = more.vids || 24;
+  return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.videos}</svg>סרטונים<span class="r">${VIDS.length} סרטונים</span></div>
+    <div class="vgrid">${VIDS.slice(0, n).map((v,i)=>`<button class="vcard" data-vid="${i}" aria-label="${esc((v.caption||"סרטון").slice(0,80))}">
+      <span class="vth" ${v.thumb?`style="background-image:url('${esc(v.thumb)}')"`:""}><span class="vplay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>
+      <span class="vcap">${esc((v.caption||"").split("\n")[0].slice(0,110)) || "סרטון"}</span><span class="vdt num">${v.ts?dm(v.ts.slice(0,10)):""}</span></button>`).join("")}</div>
+    ${VIDS.length > n ? `<button class="more" data-more="vids">עוד סרטונים ▾</button>` : ""}</section>`;
+}
+function videoSheet(i){
+  const v = VIDS[i]; if (!v) return;
+  DRSYM = null;
+  const dr = $("#drawer");
+  dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div><h2 style="direction:rtl">סרטון</h2><div class="sub" style="font-size:13px">${v.ts?dm(v.ts.slice(0,10)):""}</div></div></div>
+    <div class="vplayer"><iframe src="${esc(v.embed)}" title="סרטון" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    ${v.caption?`<div class="sec" style="margin-top:12px"><div class="note" style="white-space:pre-line;color:var(--ink);font-size:14px;padding:0">${esc(v.caption)}</div></div>`:""}
+    <div class="pills" style="margin-top:10px">${ext(v.permalink,"פתיחה באינסטגרם")}</div><div style="height:40px"></div>`;
+  if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"video"}, ""); }
+  dr.scrollTop = 0;
 }
 async function news(){
   const [p] = await need("news");
@@ -1239,7 +1276,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-wstar],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -1256,6 +1293,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.wctx && t.dataset.sym){ focusSheet(t.dataset.sym, t.dataset.wctx, null); }
   else if (t.dataset.wfull && t.dataset.sym){ fullProfile(t.dataset.sym); }
   else if (t.dataset.wlite){ liteProfile(t.dataset.wlite); }
+  else if (t.dataset.vid != null && t.dataset.vid !== ""){ videoSheet(+t.dataset.vid); }
   else if (t.dataset.full){ fullProfile(t.dataset.full); }
   else if (t.dataset.sym){ drawer(t.dataset.sym, tab); }
   else if (t.dataset.sec){ sector=t.dataset.sec; tabs(); view(); if (t.classList.contains("row")) window.scrollTo(0,0); }

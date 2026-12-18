@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+from unittest import mock
 import tempfile
 import threading
 import unittest
@@ -406,13 +408,13 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide"])
+                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos"])
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), [])
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
-        self.assertEqual(ran, ["quotes", "insiders", "options", "wide"])   # 15/30-minute jobs only
+        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos"])   # 15/30-minute jobs only
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports"])
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide"})
+        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
@@ -872,3 +874,45 @@ class TestWidePrices(unittest.TestCase):
         self.assertEqual(wide.refresh_prices(st, P(), set()), 1)          # no explicit time: uses now in New York
         self.assertEqual(wide.refresh_prices(st, P(), set()), 0)          # same session: not again
         self.assertEqual(P.calls, 1)
+
+
+class TestVideos(unittest.TestCase):
+    """The owner's Instagram videos: videos only, embed links, token refresh written for the workflow."""
+    def setUp(self):
+        from quantbot.monitor import videos
+        self.v = videos
+        self.st = MonitorStore(":memory:")
+
+    def test_videos_only_with_embed_links(self):
+        rows = self.v.parse_media([
+            {"id": "1", "media_type": "VIDEO", "permalink": "https://www.instagram.com/reel/AbC-1_x/", "caption": "שוק", "timestamp": "2026-12-18T10:00:00+0000", "thumbnail_url": "https://t/1.jpg"},
+            {"id": "2", "media_type": "IMAGE", "permalink": "https://www.instagram.com/p/XYZ/"},
+            {"id": "3", "media_type": "VIDEO", "permalink": "https://www.instagram.com/lord/p/Q1w2/"}])
+        self.assertEqual([r["embed"] for r in rows], ["https://www.instagram.com/reel/AbC-1_x/embed/", "https://www.instagram.com/p/Q1w2/embed/"])
+        self.assertEqual(rows[0]["ts"], "2026-12-18T10:00:00")
+
+    def test_no_token_does_nothing(self):
+        with mock.patch.dict(os.environ, {"IG_ACCESS_TOKEN": ""}):
+            self.assertEqual(self.v.job_videos(self.st), 0)
+        self.assertIsNone(self.v.build_video_part(self.st))
+
+    def test_job_pages_and_refreshes_token_for_the_workflow(self):
+        import tempfile
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            if "refresh_access_token" in url:
+                return {"access_token": "NEW", "expires_in": 5184000}
+            if "after=p2" in url:
+                return {"data": [{"id": "9", "media_type": "VIDEO", "permalink": "https://www.instagram.com/reel/Z9/", "timestamp": "2026-12-17T08:00:00+0000"}]}
+            return {"data": [{"id": "8", "media_type": "VIDEO", "permalink": "https://www.instagram.com/reel/Z8/", "timestamp": "2026-12-18T08:00:00+0000"}],
+                    "paging": {"next": "https://graph.instagram.com/me/media?after=p2"}}
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"IG_ACCESS_TOKEN": "OLD", "MONITOR_SECRETS_OUT": d + "/out/x"}):
+            self.assertEqual(self.v.job_videos(self.st, fetch=fetch), 2)
+            self.assertEqual(open(d + "/out/IG_ACCESS_TOKEN").read(), "NEW")
+            self.assertIn("access_token=NEW", calls[1])                     # the fresh token is used right away
+            self.v.job_videos(self.st, fetch=fetch)                          # within a week: no second refresh
+        self.assertEqual(sum("refresh_access_token" in c for c in calls), 1)
+        part = self.v.build_video_part(self.st)
+        self.assertEqual([v["id"] for v in part["videos"]], ["ig:8", "ig:9"])
+        self.assertNotIn("OLD", json.dumps(part)); self.assertNotIn("NEW", json.dumps(part))

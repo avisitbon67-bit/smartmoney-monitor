@@ -228,6 +228,9 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
                             "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200]}
     from .wide import build_wide_parts
     parts.update(build_wide_parts(store))       # search index of every listed stock + light data by letter
+    from .videos import build_video_part
+    if (vp := build_video_part(store)):
+        parts["videos"] = vp                     # the owner's Instagram videos
     return {k: _clean(v) for k, v in parts.items()}
 
 
@@ -254,6 +257,7 @@ def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
         out.update(parts[name])
     out["px"] = {k[3:]: v for k, v in parts.items() if k.startswith("px/")}
     out["search"] = parts.get("search")
+    out["videos"] = parts.get("videos")
     out["wide"] = {k[5:]: v for k, v in parts.items() if k.startswith("wide/")}
     return out
 
