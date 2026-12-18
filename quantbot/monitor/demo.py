@@ -149,7 +149,7 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
                             "volume": base_vol * rnd.uniform(0.6, 1.6)})
 
     emit("SPY", walk(450, 1.0, 0, 0.0005), 8e7)
-    emit("^IXIC", walk(19800, 1.0, 0, 0.0005), 8e7)
+    emit("QQQ", walk(520, 1.0, 0, 0.0005), 8e7)
     vix = [max(10.0, 18 + 6 * rnd.gauss(0, 1)) for _ in days]
     emit("^VIX", vix, 0)
     for sec, etf in SECTOR_ETF.items():

@@ -721,13 +721,13 @@ class TestNasdaqHeat(unittest.TestCase):
         import pandas as pd
         from pathlib import Path
         from quantbot.monitor.prices import MARKET, market_regime
-        self.assertIn("^IXIC", MARKET)
+        self.assertIn("QQQ", MARKET)
         idx = pd.bdate_range("2025-01-01", periods=260)
         spy = pd.Series(range(400, 660), index=idx, dtype=float)
         ndx = pd.Series(range(18000, 18260), index=idx, dtype=float)
-        m = market_regime({"SPY": spy, "^IXIC": ndx}, {}, {})
+        m = market_regime({"SPY": spy, "QQQ": ndx}, {}, {})
         self.assertAlmostEqual(m["nasdaq"], 18259.0)
         self.assertGreater(m["nasdaq_ret_1d"], 0)
         h = (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text()
         self.assertIn('data-heat="chg"', h)
-        self.assertIn("^IXIC", h)
+        self.assertIn("QQQ", h)

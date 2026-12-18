@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 SECTOR_ETF = {"technology": "XLK", "communication": "XLC", "consumer_discretionary": "XLY",
               "consumer_staples": "XLP", "energy": "XLE", "financials": "XLF", "health_care": "XLV",
               "industrials": "XLI", "materials": "XLB", "real_estate": "XLRE", "utilities": "XLU"}
-MARKET = ["SPY", "^VIX", "^IXIC"]
+MARKET = ["SPY", "^VIX", "QQQ"]
 COLS = ["symbol", "date", "open", "high", "low", "close", "volume"]
 
 
@@ -182,7 +182,7 @@ def market_regime(closes: dict[str, pd.Series], universe_tech: dict[str, dict], 
         m200 = float(spy.rolling(200).mean().iloc[-1])
         out.update({"spy": s, "spy_vs_200": s / m200 - 1.0, "spy_ret_1d": _ret(spy, 1), "spy_ret_1m": _ret(spy, 21),
                     "spy_from_high": s / float(spy.iloc[-252:].max()) - 1.0, "spy_date": str(pd.Timestamp(spy.index[-1]).date())})
-    ndx = closes.get("^IXIC")
+    ndx = closes.get("QQQ")
     if ndx is not None and len(ndx):
         out.update({"nasdaq": float(ndx.iloc[-1]), "nasdaq_ret_1d": _ret(ndx, 1), "nasdaq_ret_1m": _ret(ndx, 21),
                     "nasdaq_date": str(pd.Timestamp(ndx.index[-1]).date())})

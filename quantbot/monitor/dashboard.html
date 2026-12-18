@@ -231,7 +231,7 @@ let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : 3, authView 
 const NEED = {overview:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
-  {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, נאסד\"ק, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
+  {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
   {k:"insiders", n:"בעלי עניין", m:199, y:1990, f:[["כל מה שבמסלול חדשות",1],["רכישות ומכירות של בעלי עניין (Form 4)",1],["סיכום לפי חברה וציון בעלי עניין",1],["התראות: קנייה של מנכ\"ל, קנייה מקובצת, מכירה חריגה",1],["כל שאר המדורים",0]]},
   {k:"pro", n:"פרו – הכול", m:399, y:3990, best:true, f:[["כל מה שבמסלולי חדשות ובעלי עניין",1],["סקירה: דירוג חברות, מפת חום ופיד התראות מלא",1],["מוסדיים: שינויי החזקות 13F ודיווחי 13D/13G",1],["אופציות חריגות: אימות למחרת, IV ותנועה צפויה",1],["ניתוח טכני: מגמה, חוזק יחסי, RSI",1],["פונדמנטלי ושווי: מרווחים, תזרים, מכפילים",1],["ביצועי התראות: מה באמת עבד",1],["דף חברה עם גרף ואירועים",1]]}];
 const NEED_PLAN = {1:"חדשות",2:"בעלי עניין",3:"פרו"};
@@ -393,7 +393,7 @@ function mkt(){
   const RL = {risk_on:"שוק חיובי",risk_off:"שוק שלילי",neutral:"שוק מעורב"};
   $("#mkt").innerHTML = m.label ? `<span class="rg ${m.label}">${RL[m.label]}</span>
     <span>S&amp;P 500 <b class="num ${cls(lq("SPY",m.spy,m.spy_ret_1d,m.spy_date).c)}">${pct(lq("SPY",m.spy,m.spy_ret_1d,m.spy_date).c)}</b></span>
-    ${m.nasdaq!=null?`<span>נאסד"ק <b class="num ${cls(lq("^IXIC",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date).c)}">${pct(lq("^IXIC",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date).c)}</b></span>`:""}
+    ${m.nasdaq!=null?`<span>QQQ <b class="num ${cls(lq("QQQ",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date).c)}">${pct(lq("QQQ",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date).c)}</b></span>`:""}
     <span>VIX <b class="num">${x1(lq("^VIX",m.vix,null,m.spy_date).p)}</b></span>
     <span>מעל ממוצע 200 <b class="num">${pc0(m.breadth_200)}</b></span>
     <span>חודש <b class="num ${cls(m.spy_ret_1m)}">${pct(m.spy_ret_1m)}</b></span>` : "";
@@ -471,7 +471,7 @@ function liveNote(){ return Object.values(D.quotes||{}).some(q => Date.now() - n
 function marketRows(m, sec){
   if (!m.label) return "";
   const items = [{n:"S&P 500",c:"SPY",q:lq("SPY",m.spy,m.spy_ret_1d,m.spy_date)}]
-    .concat(m.nasdaq!=null ? [{n:"נאסד\"ק מורכב",c:"^IXIC",show:"Nasdaq",q:lq("^IXIC",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date)}] : [])
+    .concat(m.nasdaq!=null ? [{n:"נאסד\"ק 100",c:"QQQ",q:lq("QQQ",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date)}] : [])
     .concat([{n:"מדד הפחד VIX",c:"^VIX",show:"VIX",q:lq("^VIX",m.vix,null,m.spy_date),abs:true}])
     .concat((m.sectors||[]).filter(s=>sec==="all"||s.sector===sec).map(s=>({n:s.name,c:s.etf,sec:s.sector,q:lq(s.etf,s.close,s.ret_1d,s.date)})));
   return items.map(x=>{ const ch = x.abs ? ((D.quotes||{})["^VIX"] ? x.q.p*x.q.c/(1+x.q.c) : m.vix_chg_1d) : x.q.c;
