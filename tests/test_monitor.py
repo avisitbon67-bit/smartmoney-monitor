@@ -916,3 +916,31 @@ class TestVideos(unittest.TestCase):
         part = self.v.build_video_part(self.st)
         self.assertEqual([v["id"] for v in part["videos"]], ["ig:8", "ig:9"])
         self.assertNotIn("OLD", json.dumps(part)); self.assertNotIn("NEW", json.dumps(part))
+
+    def test_facebook_page_token_finds_the_linked_instagram_account(self):
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            if "/me?" in url:
+                return {"instagram_business_account": {"id": "1784"}, "id": "page1"}
+            if "/1784/media?" in url:
+                return {"data": [{"id": "5", "media_type": "VIDEO", "permalink": "https://www.instagram.com/reel/F5/", "timestamp": "2026-12-18T09:00:00+0000"}]}
+            raise AssertionError(url)
+        with mock.patch.dict(os.environ, {"IG_ACCESS_TOKEN": "EAAxyz"}):
+            self.assertEqual(self.v.job_videos(self.st, fetch=fetch), 1)
+        self.assertFalse(any("refresh_access_token" in c for c in calls))   # page tokens are not refreshed
+        self.assertTrue(all(c.startswith("https://graph.facebook.com/") for c in calls))
+        self.assertNotIn("EAAxyz", json.dumps(self.v.build_video_part(self.st)))
+
+    def test_facebook_user_token_looks_through_pages(self):
+        def fetch(url):
+            if "/me?" in url:
+                return {"id": "user1"}
+            if "/me/accounts?" in url:
+                return {"data": [{"id": "p0"}, {"id": "p1", "instagram_business_account": {"id": "77"}}]}
+            if "/77/media?" in url:
+                return {"data": []}
+            raise AssertionError(url)
+        with mock.patch.dict(os.environ, {"IG_ACCESS_TOKEN": "EAAuser"}):
+            self.assertEqual(self.v.job_videos(self.st, fetch=fetch), 0)
+        self.assertEqual(self.st.kv_get("ig_user_id"), "77")
