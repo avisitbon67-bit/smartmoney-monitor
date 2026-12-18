@@ -322,6 +322,11 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   background:linear-gradient(150deg,#f6f9fef7,#dfe8f5f7);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 18px 50px #1a2b4c40;padding:6px;max-height:min(70vh,520px);overflow:auto}
 .qres .row{padding:10px 8px;border-radius:12px}.qres .row.sel{background:#dbe7fb}
 .qres .qh{font-size:11.5px;color:var(--sub);font-weight:700;padding:6px 10px 4px}
+.wstar{margin-inline-start:auto;color:#8a96a8}.wstar svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round}
+.wstar.on{color:#c58a1e}.wstar.on svg{fill:#f0b429;stroke:#c58a1e}
+.wchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.wchip{font-size:11px;font-weight:700;border-radius:7px;padding:1px 7px;background:#eef3fb;color:var(--sub);border:1px solid #d3deee}
+.wchip.pos{color:var(--pos);background:#e3f4ec}.wchip.neg{color:var(--neg);background:#fbe7ea}
+.wbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;color:#fff;border-radius:12px;padding:10px 14px;min-height:24px;background:var(--blue,#1f4fd8)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -361,7 +366,7 @@ const UI = /*__UI__*/"";                        // this page's version; data.jso
 const AUTH = /*__AUTH__*/null;                  // members mode: {url, anon} of the Supabase project
 const MEMBERS = MODE === "members" && !!AUTH;
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : 3, authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:2, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -372,6 +377,7 @@ let D = null, tab = "overview", sector = "all", q = "", sev = "imp";
 const P = {}, sortState = {}, more = {};
 const sub = {ins:"ps", inst:"13f", fundKind:"all"};
 const IC = {
+  watch:'<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   bell:'<path d="M7 8a5 5 0 0 1 10 0v5l2 4H5l2-4Z"/><path d="M10 20h4"/>',
   cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>',
   overview:'<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/>',
@@ -384,7 +390,7 @@ const IC = {
   more:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   news:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h6"/>',
   account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
-const SECTIONS = [["overview","סקירה"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["news","חדשות"]]
+const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["news","חדשות"]]
   .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
@@ -479,7 +485,7 @@ async function loadMembers(){
   try {
     await initAuth();
     subRow = null; LEVEL = 0;
-    if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = levelOf(subRow); }
+    if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = levelOf(subRow); await wlPull(); }
     if (afterLogin && session) { afterLogin = false; tab = LEVEL ? "overview" : "plans"; }
     const base = await sget("free/base.json");
     if (!base) throw new Error("no data");
@@ -541,7 +547,7 @@ function render(){
 }
 async function view(){
   const t = tab;
-  const fn = {overview, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView}[tab];
+  const fn = {overview, watch, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView}[tab];
   const html = (MEMBERS && LEVEL < NEED[tab]) ? paywall(NEED[tab]) : await fn();
   if (t === tab) $("#view").innerHTML = html;
 }
@@ -918,6 +924,68 @@ function chart(px, events){
     <path d="${area}" fill="url(#ga)"/>${line(px.s200,"#8fb0ff",1.3)}${line(px.s50,"#e08a1e",1.3)}${line(px.c,col,2)}${marks}</svg>
     <div class="legend"><span><i style="background:#e08a1e"></i>ממוצע 50</span><span><i style="background:#8fb0ff"></i>ממוצע 200</span><span><i style="background:#0a8f4e"></i>קנייה ▲</span><span><i style="background:#d23b3b"></i>מכירה ▼</span><span><i style="background:#e08a1e;border-radius:50%"></i>דוח</span></div>`;
 }
+/* ---------- personal portfolio ("התיק שלי"): symbols kept on this device, and in the member's account when signed in ---------- */
+let WL = wlLoad(), DRSYM = null;
+function wlLoad(){ try { const a = JSON.parse(localStorage.getItem("lord_watchlist") || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x==="string").slice(0,100) : []; } catch(e) { return []; } }
+function wlStore(){ try { localStorage.setItem("lord_watchlist", JSON.stringify(WL)); } catch(e) {} }
+function wlSave(){ wlStore(); if (MEMBERS && sb && session) sb.from("watchlists").upsert({user_id: session.user.id, symbols: WL, updated_at: new Date().toISOString()}).then(()=>{}, ()=>{}); }
+async function wlPull(){
+  if (!(MEMBERS && sb && session)) return;
+  try { const r = await sb.from("watchlists").select("symbols").maybeSingle();
+    const remote = r.data && Array.isArray(r.data.symbols) ? r.data.symbols : [];
+    const merged = [...new Set(remote.concat(WL))].slice(0,100);
+    WL = merged; wlStore(); if (merged.length !== remote.length) wlSave();
+  } catch(e) {}
+}
+const inWL = s => WL.includes(s);
+function wlToggle(sym){ WL = inWL(sym) ? WL.filter(x=>x!==sym) : [sym].concat(WL).slice(0,100); wlSave();
+  document.querySelectorAll(`[data-wstar="${CSS.escape(sym)}"]`).forEach(b=>{ b.classList.toggle("on", inWL(sym)); b.setAttribute("aria-pressed", inWL(sym)); b.setAttribute("aria-label", inWL(sym)?"הסרה מהתיק":"הוספה לתיק"); });
+  if (tab === "watch") view(); }
+const starBtn = sym => `<button class="iconbtn wstar ${inWL(sym)?"on":""}" data-wstar="${esc(sym)}" aria-pressed="${inWL(sym)}" aria-label="${inWL(sym)?"הסרה מהתיק":"הוספה לתיק"}" title="התיק שלי"><svg viewBox="0 0 24 24">${IC.watch}</svg></button>`;
+new MutationObserver(()=>{ const dh = document.querySelector("#drawer .dh"); if (DRSYM && dh && !dh.querySelector(".wstar")) dh.insertAdjacentHTML("beforeend", starBtn(DRSYM)); })
+  .observe(document.getElementById("drawer"), {childList:true});
+async function watch(){
+  const syms = WL.filter(s=>D.companies[s]);
+  const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>התיק שלי<span class="r">${syms.length} מניות</span></div>`;
+  if (!WL.length) return `<section class="sec">${head}<div class="empty">התיק עוד ריק.<br>חפשו מניה (🔍 למעלה) ופתחו אותה, ואז לחצו על הכוכב ☆ בראש הכרטיס כדי להוסיף אותה לתיק.<br>כאן יופיעו המחירים שלה וכל הפעילות עליה: בעלי עניין, מוסדיים, אופציות ודוחות.</div>
+    <div style="text-align:center;margin-top:12px"><button class="wbtn" data-wsearch="1">חיפוש מניה להוספה</button></div></section>`;
+  const [pi, pn, pr] = await need("insiders", "inst", "reports");
+  const since = new Date(Date.now()-30*864e5).toISOString().slice(0,10), S = new Set(syms);
+  const ins = pi ? pi.insiders.filter(r=>S.has(r.symbol) && (r.code==="P"||r.code==="S")) : [];
+  const hol = pn ? (pn.holders||[]).filter(h=>S.has(h.symbol)) : [];
+  const fun = pn ? (pn.funds||[]).filter(f=>S.has(f.symbol) && f.kind!=="hold" && f.kind!=="first_report") : [];
+  const rep = pr ? pr.reports.filter(r=>S.has(r.symbol)) : [];
+  const opt = (D.options||[]).filter(o=>S.has(o.symbol) && o.n_flagged > 0);
+  const card = s => { const c = D.companies[s], t=(D.tech||{})[s]||{}, x=lq(s,t.close,t.ret_1d,t.date), sc=(D.scores[s]||{}).total;
+    const b = ins.filter(r=>r.symbol===s && r.code==="P" && (r.filing_date||"")>=since).length, sl = ins.filter(r=>r.symbol===s && r.code==="S" && (r.filing_date||"")>=since).length;
+    const h = hol.filter(r=>r.symbol===s && (r.filing_date||"")>=since).length + fun.filter(r=>r.symbol===s).length;
+    const o = opt.find(r=>r.symbol===s), rp = rep.filter(r=>r.symbol===s && (r.filing_date||"")>=since).length;
+    const chips = [b?`<span class="wchip pos">${b} קניות בעלי עניין</span>`:"", sl?`<span class="wchip neg">${sl} מכירות בעלי עניין</span>`:"", h?`<span class="wchip">${h} מוסדיים</span>`:"",
+      o?`<span class="wchip">${o.n_flagged} אופציות חריגות</span>`:"", rp?`<span class="wchip">${rp} דוחות</span>`:""].join("");
+    return `<div class="row" data-sym="${esc(s)}" data-wfull="1"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="mute" style="font-weight:400;font-size:12.5px">${esc(c.title||"")}</span></div>
+      <div class="s">${esc(secName(c.sector))}${sc!=null?` | ציון <span class="num ${cls(sc)}">${sc>0?"+":""}${sc.toFixed(2)}</span>`:""}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}</div>
+      <div class="v"><div class="a num">${x.p!=null?px2(x.p):"–"}</div><div class="b num ${cls(x.c)}">${pct(x.c)}</div><div class="b">${starBtn(s)}</div></div></div>`; };
+  // one chronological feed of everything that happened on the portfolio's stocks
+  const ev = []
+    .concat(ins.map(r=>({d:r.filing_date, s:r.symbol, c:"insiders", t:`${r.owner}: ${r.code_he} ${usd(r.value)}`, k:r.code==="P"?"pos":"neg"})))
+    .concat(hol.map(h=>({d:h.filing_date, s:h.symbol, c:"inst", t:`${h.form} · ${h.holder||"מחזיק"}${h.pct!=null?` ${h.pct.toFixed(1)}%`:""}`, k:""})))
+    .concat(fun.map(f=>({d:f.filing_date, s:f.symbol, c:"inst", t:`${f.fund}: ${({new:"פוזיציה חדשה",add:"הגדלה",trim:"הקטנה",exit:"יציאה"})[f.kind]||f.kind} (13F ${f.period})`, k:f.kind==="new"||f.kind==="add"?"pos":"neg"})))
+    .concat(opt.map(o=>({d:o.asof, s:o.symbol, c:"options", t:`${o.n_flagged} חוזים חריגים, פרמיה ${usd(o.flagged_premium)}`, k:(o.score||0)>0?"pos":(o.score||0)<0?"neg":""})))
+    .concat(rep.map(r=>({d:r.filing_date, s:r.symbol, c:"fund", t:({earnings:"הודעת תוצאות (8-K)",quarterly:"דוח רבעוני 10-Q",annual:"דוח שנתי 10-K"})[r.kind]||r.form, k:""})))
+    .filter(e=>e.d).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+  const CL = {insiders:"בעלי עניין", inst:"מוסדיים", options:"אופציות", fund:"דוחות"};
+  const n = more.wfeed || 30;
+  const feed = ev.slice(0, n).map(e=>`<div class="row" data-sym="${esc(e.s)}" data-wctx="${e.c}"><div class="av">${esc(e.s)}</div><div class="nm"><div class="t"><span class="num">${esc(e.s)}</span> <span class="tag">${CL[e.c]}</span></div><div class="s wrapt">${esc(e.t)}</div></div>
+    <div class="v"><div class="b num ${e.k}">${dm(e.d)}</div></div></div>`).join("");
+  const miss = WL.filter(s=>!D.companies[s]);
+  return `<section class="sec">${head}<div class="list">${syms.map(card).join("")}</div>
+      ${miss.length?`<div class="note">לא במעקב כרגע: ${miss.map(esc).join(", ")}</div>`:""}
+      <div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div></section>
+    <section class="sec"><div class="sech">עדכונים על התיק<span class="r">מהחדש לישן</span></div>
+      <div class="list">${feed || '<div class="empty">אין עדכונים על המניות בתיק בתקופה.</div>'}</div>${ev.length>n?`<button class="more" data-more="wfeed">עוד עדכונים ▾</button>`:""}
+      ${MEMBERS && LEVEL < 3 ? `<div class="note">מחירים, מוסדיים ואופציות נכללים במסלול פרו.</div>` : ""}</section>
+    <div class="foot">התיק נשמר במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. זה כלי מעקב בלבד, לא המלצה.</div>`;
+}
 /* ---------- stock sheets: each section opens ITS information about the stock; the full profile is one tap away ---------- */
 let ALERTS_VIEW = [], TRACK_VIEW = [];
 const FOCUS = {insiders:"עסקאות בעלי עניין", inst:"עסקאות מוסדיים", options:"אופציות חריגות", tech:"ניתוח טכני", fund:"דוחות ופונדמנטלי"};
@@ -1008,6 +1076,7 @@ async function focusBody(sym, ctx){
   return "";
 }
 async function focusSheet(sym, ctx, alert){
+  DRSYM = sym;
   const dr = $("#drawer");
   dr.innerHTML = sheetShell(sym, FOCUS[ctx] || "התראה", alertCard(alert) + '<div class="empty">טוען…</div>');
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:sym}, ""); }
@@ -1021,6 +1090,7 @@ async function drawer(sym, ctx){
   return fullProfile(sym);
 }
 async function fullProfile(sym){
+  DRSYM = sym;
   const c = D.companies[sym]; if(!c) return;
   const dr = $("#drawer");
   if (MEMBERS && LEVEL < 3) {
@@ -1077,7 +1147,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-wstar],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -1089,6 +1159,10 @@ document.addEventListener("click", e=>{
   else if (t.dataset.alert != null && ALERTS_VIEW[+t.dataset.alert]){ const a = ALERTS_VIEW[+t.dataset.alert]; focusSheet(a.symbol, TYPE_CTX(a.type), a); }
   else if (t.dataset.arec != null && TRACK_VIEW[+t.dataset.arec]){ const r = TRACK_VIEW[+t.dataset.arec]; focusSheet(r.symbol, TYPE_CTX(r.type), {...r, sector:(D.companies[r.symbol]||{}).sector}); }
   else if (t.dataset.heat){ heatBy = t.dataset.heat; view(); }
+  else if (t.dataset.wstar){ wlToggle(t.dataset.wstar); }
+  else if (t.dataset.wsearch){ const i=$("#q"); i.classList.add("open"); i.focus(); window.scrollTo(0,0); }
+  else if (t.dataset.wctx && t.dataset.sym){ focusSheet(t.dataset.sym, t.dataset.wctx, null); }
+  else if (t.dataset.wfull && t.dataset.sym){ fullProfile(t.dataset.sym); }
   else if (t.dataset.full){ fullProfile(t.dataset.full); }
   else if (t.dataset.sym){ drawer(t.dataset.sym, tab); }
   else if (t.dataset.sec){ sector=t.dataset.sec; tabs(); view(); if (t.classList.contains("row")) window.scrollTo(0,0); }
