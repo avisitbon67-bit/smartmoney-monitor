@@ -343,73 +343,27 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .splash-line{width:min(56vw,240px);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#18c7f4,#3f8cff,transparent);box-shadow:0 0 14px #2fb8ffcc}
 .splash-sub{font:700 13px/1 Georgia,serif;color:#53627a;letter-spacing:.04em;direction:ltr}
 @keyframes splashIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
-/* ===== unfolded screen (620px and up): the approved open-fold reference ===== */
+/* ===== unfolded screen (620px and up): placement as in the approved open-fold reference (look unchanged) ===== */
 .sig{display:none}
 @media (min-width:620px){
   /* header and sector chips run the full width, over the side menu's column */
   header{margin-inline-start:calc(-1 * (var(--railw) + 12px))}
-  .top{background:none;border:0;box-shadow:none;padding:6px 2px 14px;min-height:74px}
-  .top::after{display:none}
-  .top .iconbtn{width:52px;height:52px;border-radius:15px}
-  .mark{height:56px}.wordmark{font-size:40px;letter-spacing:-.9px}.wordmark small{font-size:10px;letter-spacing:2.6px}
-  .mstat{font-size:14px;padding:11px 18px;box-shadow:inset 0 0 0 1px #d6e1f4,0 4px 12px #35587c1f}
-  .tabs{gap:12px;padding:2px 2px 18px}
-  .tabs button,.pill{min-height:44px;padding:10px 22px;font-size:14.5px;border-radius:16px}
-  /* active chip, rail tile, filter and badge: slanted glass blades with a cyan edge */
-  .tabs button.on,.pill.on,.rail button.on{background:none!important;box-shadow:none!important;isolation:isolate;overflow:visible}
-  .tabs button.on::before,.pill.on::before,.rail button.on::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:12px;transform:skewX(-14deg);
-    background:var(--activeg);box-shadow:var(--activesh),0 6px 18px #0549de4d}
-  .rail button.on::before{border-radius:16px 16px 16px 16px;transform:skewX(-8deg)}
-  .badge-blue{position:relative;background:none;border:0;box-shadow:none;isolation:isolate;padding:8px 20px;font-size:14px}
-  .badge-blue::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:10px;transform:skewX(-16deg);background:linear-gradient(135deg,#2f78ff,#0c45db 55%,#0a2fae);
-    box-shadow:0 3px 12px #1c8dfb55,inset 0 0 0 1px #46d9ffa0}
-  /* side menu: glass column beside the panels, items divided by fine lines */
-  .rail{padding:10px 8px;gap:0;border-radius:24px;bottom:16px}
-  .rail button{min-height:84px;font-size:15px;font-weight:600;gap:8px;border-radius:0}
-  .rail button svg{width:30px;height:30px;stroke-width:1.6}
-  .rail button.x2+button.x2,.rail button:not(.on)+button:not(.on){box-shadow:inset 0 1px 0 #b7c8df80}
-  .rail button.on{color:#fff;margin:4px 2px 8px;border-radius:16px}
-  /* panel titles as in the reference */
-  .sech{font-size:25px;letter-spacing:-.5px}
-  .sech svg{width:28px;height:28px}
+  /* side panels: smart money wide on the left, markets on the right, same height */
   .ovtop{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);align-items:stretch}
   .ovtop .smart{display:flex;flex-direction:column}.ovtop .smart .stage{flex:1}
   .ovtop .msub,.ovtop .msub~*{display:none}
-  .plinth{background:linear-gradient(110deg,#f6faffee 6%,#b9d5f4c0 48%,#f2f8ffee 76%,#a9c6ea);box-shadow:0 9px 1px #8baed7c8,0 13px 0 #9ec6ecb0,0 14px 5px #0e70d890,0 20px 18px #159ef866,inset 0 2px 1px #fff,inset 0 0 0 1px #ffffffb0}
-  .plinth::after{height:4px;box-shadow:0 0 18px 5px #23b7ffb0}
-  .floor{height:180px;background-size:30px 26px}
-  /* smart money: big title with the period under it, values on leader lines */
-  .smart .sech{flex-direction:column;align-items:flex-end;gap:2px;font-size:38px;margin-bottom:0;position:relative;z-index:3}
-  .smart .sech .r{margin:0;font-size:15px}
-  .smart .period{border:0;box-shadow:none;background:none;padding:0;font-size:15px;color:#53627a;display:flex;align-items:center;gap:10px}
-  .smart .period::before,.smart .period::after{content:"";width:34px;height:1px;background:#9fb0c8}
+  /* smart money: title on the left with the period under it */
+  .smart .sech{flex-direction:column;align-items:flex-end;gap:6px;position:relative;z-index:3}
+  .smart .sech .r{margin:0}
   .smart-foot{display:none}
-  .stage{margin-top:-46px;--bh:200px;min-height:330px}
-  .blabel strong{font-size:30px}.blabel span{font-size:15px}
-  .blabel.buy::after{content:"";position:absolute;left:100%;bottom:16px;width:28px;height:1.5px;background:#1d2a44;margin-left:6px}
-  .blabel.sell::after{content:"";position:absolute;right:100%;top:100%;width:26px;height:1.5px;background:#1d2a44;margin-right:4px;transform:rotate(-40deg);transform-origin:right}
-  .plinth{left:9%;width:82%;height:54px;bottom:24px}
-  .bars{gap:40px;width:170px}.bar{width:64px}.bar.buy{width:76px}
-  /* markets: symbol, price, change chip, and a small signal mark */
-  .mrow{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;gap:4px 10px;padding:16px 4px}
-  .mrow .sy{grid-column:1/-1;font-size:15px}
-  .mrow .sy small{display:none}
-  .mrow .pr{grid-column:1;padding-left:12px;text-align:left;font-size:23px}
-  .mrow .chg{grid-column:1;justify-self:start;margin-left:12px;min-width:120px;font-size:14px;padding:6px 10px;border-radius:12px}
-  .mrow .sig{display:flex;grid-column:2;grid-row:3;align-self:center;align-items:flex-end;gap:2px;height:18px}
-  .sig i{display:block;width:3.5px;border-radius:1px;background:currentColor}.sig i:nth-child(1){height:30%}.sig i:nth-child(2){height:55%}.sig i:nth-child(3){height:78%}.sig i:nth-child(4){height:100%}
-  .sig.pos{color:#1f9a55}.sig.neg{color:#c8364d}.sig.mute{color:#8a96a8}
-  .mrow::before{top:14px;height:20px;width:4px}
-  /* alerts: glass icon tiles, large counts, slanted reports row */
-  .cats{padding:6px 0 14px}
-  .cat{gap:8px}.cat strong{font-size:30px}.cat span:last-child{font-size:15px;color:#0b1222}
-  .cats .av{width:56px;height:56px;border-radius:15px}.cats .av svg{width:28px;height:28px}
-  .repline{position:relative;background:none;box-shadow:none;border:0;isolation:isolate;padding:14px 26px;font-size:16px;color:#0b1222}
-  .repline::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;transform:skewX(-14deg);background:linear-gradient(150deg,#f3f7fdd8,#dce6f5d8);border:1px solid #fff;box-shadow:inset 0 0 0 1px #c1cfe38c}
-  .repline strong{font-size:18px}.repline svg{width:24px;height:24px}
-  section[aria-label="התראות"] .note{display:none}
-  section[aria-label="מרכז התראות"] .pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:4px 6px 14px}
-  section[aria-label="מרכז התראות"] .pills .pill{justify-content:center;font-size:15px}
+  .stage{margin-top:-40px}
+  /* markets: symbol, then price, then the change under it */
+  .mrow{grid-template-columns:minmax(0,1fr);gap:4px}
+  .mrow .sy,.mrow .pr,.mrow .chg{grid-column:1}
+  .mrow .chg{justify-self:start;margin-left:10px}
+  /* alert center filters across the full width */
+  section[aria-label="מרכז התראות"] .pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  section[aria-label="מרכז התראות"] .pills .pill{justify-content:center}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -692,7 +646,7 @@ function overview(){
     </div>
     <section class="sec" aria-label="התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.bell}</svg>התראות<span class="r"><span class="badge-blue"><span class="num">${hi7.length}</span> חשובות</span></span></div>
       <div class="cats">${cat("insiders","בעלי עניין")}${cat("inst","מוסדיים")}${cat("options","אופציות")}${cat("fund","דוחות")}</div>
-      <div class="repline"><svg viewBox="0 0 24 24">${IC.cal}</svg><strong class="num">${ern.length}</strong><span class="rl">דוחות ב-14 יום</span></div>
+      <div class="repline"><span style="display:flex;gap:7px;align-items:center"><svg viewBox="0 0 24 24">${IC.cal}</svg>דוחות ב-14 יום</span><strong class="num">${ern.length}</strong></div>
       <div class="note">ספירת ההתראות החשובות היא ל-7 הימים האחרונים.</div></section>
     <section class="sec" aria-label="מרכז התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.track}</svg>מרכז התראות</div>${pills([["imp","חשובות"],["high","גבוהות"],["all","הכול"]],"sev",sev)}
       <div class="list">${feed||'<div class="empty">אין התראות בסינון הזה</div>'}</div>${A.length>(more.feed||25)?`<button class="more" data-more="feed">עוד התראות ▾</button>`:""}</section>
