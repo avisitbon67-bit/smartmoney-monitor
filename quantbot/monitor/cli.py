@@ -148,7 +148,7 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
     from .server import STATIC
 
     out = Path(out)
-    for stale in ("px",):
+    for stale in ("px", "wide"):
         if (out / stale).exists():
             shutil.rmtree(out / stale)
     for f in out.glob("*.json") if out.exists() else []:
@@ -156,6 +156,7 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
     (out / "static").mkdir(parents=True, exist_ok=True)
     if members is None:
         (out / "px").mkdir(parents=True, exist_ok=True)
+        (out / "wide").mkdir(parents=True, exist_ok=True)
         parts = parts if parts is not None else build_parts(store, cfg)
         for name, obj in parts.items():
             if name == "core":

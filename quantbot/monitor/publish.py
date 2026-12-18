@@ -61,8 +61,10 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
         "pro/inst.json": parts["inst"],
         "pro/reports.json": parts["reports"],
     }
+    if "search" in parts:                                # every listed symbol, for the search box
+        files["free/search.json"] = parts["search"]
     for name, obj in parts.items():
-        if name.startswith("px/"):
+        if name.startswith("px/") or name.startswith("wide/"):
             files[f"pro/{name}.json"] = obj
     return files
 

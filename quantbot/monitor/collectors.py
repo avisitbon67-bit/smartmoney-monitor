@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import time
 import logging
 import re
 import xml.etree.ElementTree as ET
@@ -58,6 +60,26 @@ def sync_companies(client: EdgarClient, store: MonitorStore, cfg: MonitorConfig)
     return len(rows) - len(missing)
 
 
+# Per-company jobs share each run's time: with ~500 companies a job works through them in turns and
+# resumes where the previous run stopped, so a run stays short and every company is reached in order.
+JOB_BUDGET_S = float(os.environ.get("MONITOR_JOB_BUDGET", "240"))
+
+
+def _rotation(store: MonitorStore, name: str, items: list, budget_s: float | None = None):
+    if not items:
+        return
+    budget_s = JOB_BUDGET_S if budget_s is None else budget_s
+    start = int(store.kv_get(f"rot_{name}", 0) or 0) % len(items)
+    t0, done = time.monotonic(), 0
+    for item in items[start:] + items[:start]:
+        if done and time.monotonic() - t0 > budget_s:
+            log.info("%s: time budget reached after %d of %d, resumes next run", name, done, len(items))
+            break
+        yield item
+        done += 1
+        store.kv_set(f"rot_{name}", (start + done) % len(items))
+
+
 def _companies(store: MonitorStore) -> list[dict]:
     return [c for c in store.companies() if c["cik"]]
 
@@ -66,7 +88,7 @@ def _companies(store: MonitorStore) -> list[dict]:
 def job_insiders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
     since = date.today() - timedelta(days=max(cfg.insider_days, cfg.insider_collect_days))
     n = 0
-    for c in _companies(store):
+    for c in _rotation(store, "insiders", _companies(store)):
         try:
             n += collect_form4(client, store, c["symbol"], since)
         except EdgarError as exc:
@@ -77,7 +99,7 @@ def job_insiders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
 def job_holders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
     since = (date.today() - timedelta(days=cfg.holders_days)).isoformat()
     n = 0
-    for c in _companies(store):
+    for c in _rotation(store, "holders", _companies(store)):
         try:
             sub = client.submissions(c["cik"])
         except EdgarError as exc:
@@ -106,7 +128,7 @@ def job_reports(client, store: MonitorStore, cfg: MonitorConfig) -> int:
     since = (date.today() - timedelta(days=cfg.reports_days)).isoformat()
     n = 0
     refreshed = set(store.kv_get(f"fund_v{FUND_VERSION}", []))
-    for c in _companies(store):
+    for c in _rotation(store, "reports", _companies(store)):
         try:
             sub = client.submissions(c["cik"])
         except EdgarError as exc:
@@ -212,7 +234,7 @@ def job_options(store: MonitorStore, cfg: MonitorConfig, provider=None, asof: da
         return 0
     asof = asof or datetime.now(NY).date()
     n = 0
-    for c in store.companies():
+    for c in _rotation(store, "options", list(store.companies())):
         sym = c["symbol"]
         try:
             chain = provider.chain(sym, asof)

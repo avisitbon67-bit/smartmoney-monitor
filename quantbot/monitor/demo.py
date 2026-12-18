@@ -199,3 +199,29 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
     store.upsert("opt_iv", ["asof", "symbol", "atm_iv", "implied_move", "move_expiry"], ivs)
     store.upsert("opt_confirm", ["asof", "symbol", "checked_on", "n", "n_confirmed", "premium", "premium_confirmed"], confs)
     store.upsert("earnings_cal", ["symbol", "next_date", "updated"], cal)
+
+    # light scan of the rest of the market: a handful of made-up listed companies outside the universe
+    from .wide import ensure_schema
+    ensure_schema(store)
+    extra = [("DMOA", "Demo Alpha Corp (demo)", "Nasdaq"), ("DMOB", "Demo Beta Holdings (demo)", "NYSE"),
+             ("DMOC", "Demo Gamma Therapeutics (demo)", "Nasdaq"), ("DMOD", "Demo Delta Energy (demo)", "NYSE")]
+    idx = [{"ticker": s, "cik": 9000000 + i, "name": f"{s} (demo)", "exchange": "Nasdaq" if i % 2 else "NYSE"}
+           for i, s in enumerate(secs)] + [{"ticker": t, "cik": 9900000 + i, "name": n, "exchange": x} for i, (t, n, x) in enumerate(extra)]
+    store.upsert("wide_index", ["ticker", "cik", "name", "exchange"], idx)
+    wpx, wins, whold, wrep = [], [], [], []
+    for i, (t, _n, _x) in enumerate(extra):
+        c = rnd.uniform(5, 80)
+        wpx.append({"ticker": t, "close": c, "prev": c / (1 + rnd.uniform(-0.05, 0.05)), "date": today.isoformat()})
+        for k in range(rnd.randint(1, 4)):
+            code = "P" if rnd.random() < 0.5 else "S"
+            sh = rnd.randint(2_000, 90_000)
+            d = (today - timedelta(days=rnd.randint(1, 60))).isoformat()
+            wins.append({"accession": f"demo-w{i}-{k}", "idx": 0, "ticker": t, "owner": rnd.choice(NAMES), "role": rnd.choice(["CEO", "CFO", "דירקטור"]),
+                         "code": code, "txn_date": d, "filing_date": d, "shares": sh, "price": c, "value": sh * c, "plan": 0, "url": ""})
+        whold.append({"accession": f"demo-h{i}", "ticker": t, "form": "13G", "filing_date": (today - timedelta(days=rnd.randint(5, 90))).isoformat(),
+                      "holder": "Demo Capital LP", "pct": round(rnd.uniform(5, 12), 1), "shares": 1e6, "url": ""})
+        wrep.append({"accession": f"demo-r{i}", "ticker": t, "form": "10-Q", "filing_date": (today - timedelta(days=rnd.randint(5, 60))).isoformat(), "url": ""})
+    store.upsert("wide_px", ["ticker", "close", "prev", "date"], wpx)
+    store.upsert("wide_ins", ["accession", "idx", "ticker", "owner", "role", "code", "txn_date", "filing_date", "shares", "price", "value", "plan", "url"], wins)
+    store.upsert("wide_hold", ["accession", "ticker", "form", "filing_date", "holder", "pct", "shares", "url"], whold)
+    store.upsert("wide_rep", ["accession", "ticker", "form", "filing_date", "url"], wrep)

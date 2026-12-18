@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import collectors as C
+from . import wide as W
 from .config import MonitorConfig, is_local
 from .db import MonitorStore
 from .payload import build_parts
@@ -25,7 +26,7 @@ log = logging.getLogger(__name__)
 HTML = Path(__file__).with_name("dashboard.html")
 # The next design, published side by side as preview.html until it is approved (production stays index.html).
 HTML_NEXT = Path(__file__).with_name("dashboard_next.html")
-JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports")
+JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide")
 
 
 def ui_version() -> str:
@@ -87,16 +88,19 @@ class Scheduler:
             self.client = client
             synced = store.kv_get("companies_synced", "")
             stale = not synced or datetime.fromisoformat(synced) < datetime.now(timezone.utc) - timedelta(days=7)
-            changed = {c["symbol"] for c in store.companies()} != set(all_symbols(self.cfg.universe))
+            # resync when the universe list changes (a ticker without an SEC CIK is dropped, so compare the list itself)
+            changed = store.kv_get("companies_universe") != sorted(all_symbols(self.cfg.universe))
             if changed or stale:
                 C.sync_companies(client, store, self.cfg)      # ticker -> CIK, weekly
                 store.kv_set("companies_synced", datetime.now(timezone.utc).isoformat())
+                store.kv_set("companies_universe", sorted(all_symbols(self.cfg.universe)))
             n = {"quotes": lambda: C.job_quotes(store, self.cfg, self.price_provider, force=force),
                  "prices": lambda: C.job_prices(store, self.cfg, self.price_provider),
                  "insiders": lambda: C.job_insiders(client, store, self.cfg),
                  "holders": lambda: C.job_holders(client, store, self.cfg),
                  "funds_13f": lambda: C.job_funds(client, store, self.cfg),
                  "options": lambda: C.job_options(store, self.cfg, self.options_provider),
+                 "wide": lambda: W.job_wide(client, store, self.cfg, self.price_provider),
                  "reports": lambda: C.job_reports(client, store, self.cfg)}[job]()
             store.job_end(job, True, n, f"{n} new rows")
         except Exception as exc:  # noqa: BLE001 - a failing job must not kill the bot

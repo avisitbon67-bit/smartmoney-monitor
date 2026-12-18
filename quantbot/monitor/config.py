@@ -39,6 +39,7 @@ class Intervals:            # minutes between runs of each job
     funds_13f: int = 720
     options: int = 30       # only during US market hours (plus one end-of-day snapshot)
     reports: int = 60
+    wide: int = 30          # light scan of every NYSE/Nasdaq stock (insiders, 13D/G, reports; prices once a day)
 
 
 @dataclass
