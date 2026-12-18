@@ -734,14 +734,13 @@ class TestNasdaqHeat(unittest.TestCase):
 
 
 class TestDesignPreview(unittest.TestCase):
-    """The new design ships as preview.html next to the unchanged production page until it is approved."""
-    def test_export_writes_preview_and_keeps_index(self):
+    """The approved design is the app; preview.html now only forwards old links to it."""
+    def test_app_has_new_design_and_preview_redirects(self):
         import tempfile
         from quantbot.monitor import cli
         from quantbot.monitor.config import load_monitor_config
         from quantbot.monitor.db import MonitorStore
         from quantbot.monitor.demo import build_demo
-        from quantbot.monitor.server import HTML, HTML_NEXT
         cfg = load_monitor_config(None)
         st = MonitorStore(":memory:")
         build_demo(st, cfg, seed=3)
@@ -749,13 +748,11 @@ class TestDesignPreview(unittest.TestCase):
             out = cli.export_site(st, cfg, d)
             idx = (out / "index.html").read_text(encoding="utf-8")
             prev = (out / "preview.html").read_text(encoding="utf-8")
-        self.assertIn("Lord's Alerts", idx)
-        self.assertNotIn("smartPanel", idx)                    # production untouched
-        self.assertIn("smartPanel", prev)                      # the new overview
-        self.assertIn('const UI = ""', prev)                   # the preview never auto-reloads into production
-        for key in ("data-tab", "data-sec", "data-alert", "data-full", "focusSheet", "initAuth"):
-            self.assertIn(key, prev)                           # every existing behaviour is still there
-        self.assertTrue(HTML.exists() and HTML_NEXT.exists())
+        self.assertIn("smartPanel", idx)
+        self.assertNotIn('const UI = ""', idx)                 # the app keeps its auto-update
+        for key in ("data-tab", "data-sec", "data-alert", "data-full", "focusSheet", "initAuth", "async function watch()"):
+            self.assertIn(key, idx)
+        self.assertIn('location.replace("./")', prev)
 
 
 class TestWatchlist(unittest.TestCase):
@@ -763,7 +760,7 @@ class TestWatchlist(unittest.TestCase):
     def test_watchlist_wired_in_both_templates(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        for name in ("dashboard.html", "dashboard_next.html"):
+        for name in ("dashboard.html",):
             h = (root / "quantbot/monitor" / name).read_text()
             for key in ('["watch","התיק שלי"]', "async function watch()", "data-wstar", "lord_watchlist", 'from("watchlists")', "watch:2"):
                 self.assertIn(key, h, name)
