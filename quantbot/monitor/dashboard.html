@@ -28,6 +28,10 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Assista
 a{color:var(--info);text-decoration:none}
 .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
 .pos{color:var(--pos)}.neg{color:var(--neg)}.mute,.sub{color:var(--sub)}.warn{color:var(--acc)}
+.qres{position:absolute;z-index:30;top:58px;inset-inline:8px;max-width:560px;margin-inline-start:auto;border:1px solid var(--line);border-radius:14px;
+  background:#fff;box-shadow:0 18px 50px rgba(15,23,42,.18);padding:6px;max-height:min(70vh,520px);overflow:auto}
+.qres .row{padding:10px 8px;border-radius:10px;border-bottom:0}.qres .row.sel{background:#e8eefc}
+.qres .qh{font-size:11.5px;color:var(--sub);font-weight:700;padding:6px 10px 4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* rail (right side in RTL) */
@@ -265,6 +269,7 @@ body .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
   </div>
   <nav class="tabs" id="tabs"></nav>
   <div class="mkt" id="mkt"></div>
+  <div class="qres" id="qres" role="listbox" aria-label="תוצאות חיפוש" hidden></div>
 </header>
 <main id="view"></main>
 </div>
@@ -1031,8 +1036,36 @@ document.addEventListener("submit", async e => {
 });
 document.addEventListener("click", async e => { if (e.target.id === "logout" && sb) { await sb.auth.signOut(); tab = "account"; } });
 document.addEventListener("change", e=>{ const s=e.target.dataset.sortsel; if (s){ const st=sortState[s]||{asc:false}; sortState[s]={i:+e.target.value,asc:st.asc}; view(); } });
-$("#qbtn").onclick = () => { const i=$("#q"); i.classList.toggle("open"); if (i.classList.contains("open")) i.focus(); else { i.value=""; q=""; view(); } };
-$("#q").oninput = e => { q = e.target.value.trim(); view(); };
+$("#qbtn").onclick = () => { const i=$("#q"); i.classList.toggle("open"); if (i.classList.contains("open")) { i.focus(); qRender(); } else { i.value=""; q=""; $("#qres").hidden=true; view(); } };
+$("#q").setAttribute("placeholder", "שם או סימבול של מניה");
+$("#q").setAttribute("enterkeyhint", "go");
+/* search: any tracked company by symbol or name; a suggestion (or Enter) opens its full profile */
+let qSel = 0, qHits = [];
+function qMatches(text){
+  const t = text.trim().toUpperCase(); if (!t || !D) return [];
+  const rank = ([s,c]) => { const n=(c.title||"").toUpperCase();
+    return s===t ? 0 : s.startsWith(t) ? 1 : n.startsWith(t) ? 2 : s.includes(t) ? 3 : n.split(/[^A-Z0-9]+/).some(w=>w.startsWith(t)) ? 4 : n.includes(t) ? 5 : 9; };
+  return Object.entries(D.companies).map(e=>[e[0],rank(e)]).filter(x=>x[1]<9).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).slice(0,8).map(x=>x[0]);
+}
+function qRender(){
+  const box = $("#qres"), text = $("#q").value.trim();
+  if (!text || !$("#q").classList.contains("open")) { box.hidden = true; return; }
+  qHits = qMatches(text); qSel = Math.min(qSel, Math.max(0, qHits.length-1));
+  box.innerHTML = qHits.length ? `<div class="qh">לחיצה פותחת את הפרופיל המלא</div>` + qHits.map((s,i)=>{ const c=D.companies[s], t=(D.tech||{})[s]||{}, x=lq(s,t.close,t.ret_1d,t.date);
+      return `<div class="row ${i===qSel?"sel":""}" role="option" aria-selected="${i===qSel}" data-qopen="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(c.title||"")} · ${esc(secName(c.sector))}</div></div>
+        <div class="v"><div class="a num">${x.p!=null?px2(x.p):"–"}</div><div class="b num ${cls(x.c)}">${pct(x.c)}</div></div></div>`; }).join("")
+    : `<div class="empty">"${esc(text)}" לא נמצאה ברשימת ${Object.keys(D.companies).length} החברות במעקב. אפשר לחפש לפי סימבול (למשל TSLA) או שם באנגלית (למשל Tesla).</div>`;
+  box.hidden = false;
+}
+function qOpen(sym){ const i=$("#q"); i.value=""; q=""; i.classList.remove("open"); $("#qres").hidden=true; i.blur(); view(); fullProfile(sym); }
+$("#q").oninput = e => { q = e.target.value.trim(); qSel = 0; view(); qRender(); };
+$("#q").addEventListener("keydown", e => {
+  if (e.key==="Enter"){ e.preventDefault(); const t=$("#q").value.trim().toUpperCase(); const sym = D && D.companies[t] ? t : qHits[qSel]; if (sym) qOpen(sym); }
+  else if (e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); qSel = Math.max(0, Math.min(qHits.length-1, qSel + (e.key==="ArrowDown"?1:-1))); qRender(); }
+  else if (e.key==="Escape"){ $("#qres").hidden = true; }
+});
+$("#qres").addEventListener("click", e => { const r = e.target.closest("[data-qopen]"); if (r) qOpen(r.dataset.qopen); });
+document.addEventListener("click", e => { if (!e.target.closest("#qres,#q,#qbtn")) $("#qres").hidden = true; });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeDrawer(); });
 window.matchMedia("(max-width: 899px)").addEventListener("change", ()=>{ if (D) view(); });
 let deferred = null;
