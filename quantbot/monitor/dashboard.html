@@ -449,7 +449,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n === "news" ? "news/news.json" : n === "insiders" ? "insiders/insiders.json" : "pro/" + n + ".json";
+const MPATH = n => n === "news" ? "news/news.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
 async function sget(path){
   const {data, error} = await sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
   if (error || !data) return null;
@@ -458,12 +458,14 @@ async function sget(path){
 async function part(name){
   if (P[name]) return P[name];
   if (MEMBERS) { if (LEVEL < partLevel(name)) return null; const j = await sget(MPATH(name)); if (j) P[name] = j; return j; }
-  if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null; return EMBED; }
+  if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
+    if (name === "search") return EMBED.search || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url); if (!r.ok) return null; P[name] = await r.json(); return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "news" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "search" ? 0 : n === "news" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -613,7 +615,7 @@ function overview(){
       <section class="sec"><div class="sech">הכי חיוביים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(0,8).map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
       <section class="sec"><div class="sech">הכי שליליים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(-8).reverse().map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
     </div>
-    <section class="sec"><div class="sech">מפת חום<span class="r"><button class="lnk ${heatBy==="chg"?"on":""}" data-heat="chg">שינוי יומי</button> · <button class="lnk ${heatBy==="score"?"on":""}" data-heat="score">ציון משולב</button></span></div>${heat()}</section>
+    <section class="sec"><div class="sech">מפת חום<span class="r">${sector==="all"?"15 הגדולות בכל סקטור · ":""}<button class="lnk ${heatBy==="chg"?"on":""}" data-heat="chg">שינוי יומי</button> · <button class="lnk ${heatBy==="score"?"on":""}" data-heat="score">ציון משולב</button></span></div>${heat()}</section>
     <div class="foot">הציון המשולב (בעלי עניין 30%, טכני 25%, פונדמנטלי 25%, אופציות 10%, 13F 10%) הוא כלי מיון, לא המלצה. המשקלות עוד לא הוכחו – ראה "ביצועים".</div>`;
 }
 /* smart money: two 3D bars, height = value / max(values); values always shown as text */
@@ -663,7 +665,7 @@ function heat(){
   const since = new Date(Date.now()-14*864e5).toISOString().slice(0,10);
   const flagged = new Set((D.alerts||[]).filter(a=>a.date>=since&&a.severity==="high").map(a=>a.symbol));
   return `<div class="heat">${D.sectors.filter(s=>sector==="all"||s.key===sector).map(s=>`<div class="hrow"><div class="sn">${esc(s.name)}</div>${
-    s.symbols.map(sym=>{ const v=(D.scores[sym]||{}).total;
+    (sector==="all" ? s.symbols.slice(0,15) : s.symbols).map(sym=>{ const v=(D.scores[sym]||{}).total;
       const t=(D.tech||{})[sym]||{}, ch=lq(sym,t.close,t.ret_1d,t.date).c, val = heatBy==="chg" ? ch : v;
       return `<div class="tile" data-sym="${esc(sym)}" title="${esc(sym)}" style="background:${color(val, heatBy)};color:${["#9fd3b9","#efb0bb","#c9ced8","#e7eaf1"].includes(color(val, heatBy))?"#0f172a":"#fff"};${q&&!inScope(sym)?"opacity:.2":""}"><span>${esc(sym)}</span><small class="num">${heatBy==="chg"?pct(ch,1):(v==null?"–":Math.round(v*100))}</small>${flagged.has(sym)?'<span class="m"></span>':""}</div>`; }).join("")}</div>`).join("")}</div>`;
 }
@@ -948,7 +950,7 @@ new MutationObserver(()=>{ const dh = document.querySelector("#drawer .dh"); if 
   .observe(document.getElementById("drawer"), {childList:true});
 async function watch(){
   const syms = WL.filter(s=>D.companies[s]);
-  const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>התיק שלי<span class="r">${syms.length} מניות</span></div>`;
+  const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>התיק שלי<span class="r">${WL.length} מניות</span></div>`;
   if (!WL.length) return `<section class="sec">${head}<div class="empty">התיק עוד ריק.<br>חפשו מניה (🔍 למעלה) ופתחו אותה, ואז לחצו על הכוכב ☆ בראש הכרטיס כדי להוסיף אותה לתיק.<br>כאן יופיעו המחירים שלה וכל הפעילות עליה: בעלי עניין, מוסדיים, אופציות ודוחות.</div>
     <div style="text-align:center;margin-top:12px"><button class="wbtn" data-wsearch="1">חיפוש מניה להוספה</button></div></section>`;
   const [pi, pn, pr] = await need("insiders", "inst", "reports");
@@ -975,18 +977,60 @@ async function watch(){
     .concat(opt.map(o=>({d:o.asof, s:o.symbol, c:"options", t:`${o.n_flagged} חוזים חריגים, פרמיה ${usd(o.flagged_premium)}`, k:(o.score||0)>0?"pos":(o.score||0)<0?"neg":""})))
     .concat(rep.map(r=>({d:r.filing_date, s:r.symbol, c:"fund", t:({earnings:"הודעת תוצאות (8-K)",quarterly:"דוח רבעוני 10-Q",annual:"דוח שנתי 10-K"})[r.kind]||r.form, k:""})))
     .filter(e=>e.d).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+  const wl = WL.filter(s=>!D.companies[s]);
+  const wd = {}; if (wl.length && !(MEMBERS && LEVEL < 3)) { if (!SRCH) await loadSearch(); for (const s of wl) wd[s] = await wideData(s); }
+  for (const s of wl) { const w = wd[s]; if (!w) continue;
+    w.ins.forEach(r=>ev.push({d:r.filing_date, s, c:"insiders", t:`${r.owner}: ${r.code==="P"?"קנייה":"מכירה"} ${usd(r.value)}`, k:r.code==="P"?"pos":"neg", lite:1}));
+    w.hold.forEach(h=>ev.push({d:h.filing_date, s, c:"inst", t:`${h.form} · ${h.holder||"מחזיק"}${h.pct!=null?` ${h.pct.toFixed(1)}%`:""}`, k:"", lite:1}));
+    w.rep.forEach(r=>ev.push({d:r.filing_date, s, c:"fund", t:r.form, k:"", lite:1})); }
+  ev.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const CL = {insiders:"בעלי עניין", inst:"מוסדיים", options:"אופציות", fund:"דוחות"};
   const n = more.wfeed || 30;
-  const feed = ev.slice(0, n).map(e=>`<div class="row" data-sym="${esc(e.s)}" data-wctx="${e.c}"><div class="av">${esc(e.s)}</div><div class="nm"><div class="t"><span class="num">${esc(e.s)}</span> <span class="tag">${CL[e.c]}</span></div><div class="s wrapt">${esc(e.t)}</div></div>
+  const feed = ev.slice(0, n).map(e=>`<div class="row" ${e.lite?`data-wlite="${esc(e.s)}"`:`data-sym="${esc(e.s)}" data-wctx="${e.c}"`}><div class="av">${esc(e.s)}</div><div class="nm"><div class="t"><span class="num">${esc(e.s)}</span> <span class="tag">${CL[e.c]}</span></div><div class="s wrapt">${esc(e.t)}</div></div>
     <div class="v"><div class="b num ${e.k}">${dm(e.d)}</div></div></div>`).join("");
-  const miss = WL.filter(s=>!D.companies[s]);
-  return `<section class="sec">${head}<div class="list">${syms.map(card).join("")}</div>
-      ${miss.length?`<div class="note">לא במעקב כרגע: ${miss.map(esc).join(", ")}</div>`:""}
+  const liteCard = s => { const w = wd[s], nm = wideName(s), ch = w&&w.px ? w.px[1] : null;
+    const b = w ? w.ins.filter(r=>r.code==="P"&&r.filing_date>=since).length : 0, sl = w ? w.ins.filter(r=>r.code==="S"&&r.filing_date>=since).length : 0;
+    const h = w ? w.hold.filter(r=>r.filing_date>=since).length : 0, rp = w ? w.rep.filter(r=>r.filing_date>=since).length : 0;
+    const chips = [b?`<span class="wchip pos">${b} קניות בעלי עניין</span>`:"", sl?`<span class="wchip neg">${sl} מכירות בעלי עניין</span>`:"", h?`<span class="wchip">${h} 13D/G</span>`:"", rp?`<span class="wchip">${rp} דוחות</span>`:""].join("");
+    return `<div class="row" data-wlite="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="tag">סריקה קלה</span></div><div class="s">${esc(nm.n)}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}</div>
+      <div class="v"><div class="a num">${w&&w.px?px2(w.px[0]):"–"}</div><div class="b num ${cls(ch)}">${pct(ch)}</div><div class="b">${starBtn(s)}</div></div></div>`; };
+  return `<section class="sec">${head}<div class="list">${syms.map(card).join("")}${wl.map(liteCard).join("")}</div>
       <div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div></section>
     <section class="sec"><div class="sech">עדכונים על התיק<span class="r">מהחדש לישן</span></div>
       <div class="list">${feed || '<div class="empty">אין עדכונים על המניות בתיק בתקופה.</div>'}</div>${ev.length>n?`<button class="more" data-more="wfeed">עוד עדכונים ▾</button>`:""}
       ${MEMBERS && LEVEL < 3 ? `<div class="note">מחירים, מוסדיים ואופציות נכללים במסלול פרו.</div>` : ""}</section>
     <div class="foot">התיק נשמר במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. זה כלי מעקב בלבד, לא המלצה.</div>`;
+}
+/* light profile: any NYSE/Nasdaq stock outside full tracking (daily price, insiders, 13D/G, reports) */
+async function wideData(sym){ const sh = await part(shardOf(sym)); return {sh, px:(sh&&sh.px||{})[sym], ins:(sh&&sh.ins||{})[sym]||[], hold:(sh&&sh.hold||{})[sym]||[], rep:(sh&&sh.rep||{})[sym]||[]}; }
+function wideName(sym){ const r = (SRCH||[]).find(x=>x[0]===sym); return r ? {n:r[1], x:r[2]==="N"?"Nasdaq":"NYSE"} : {n:"", x:""}; }
+async function liteProfile(sym){
+  DRSYM = sym;
+  const dr = $("#drawer"), nm = wideName(sym);
+  const head = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div><h2>${esc(sym)}</h2><div class="sub" style="font-size:13px">${esc(nm.n)}${nm.x?" · "+nm.x:""}</div></div></div>`;
+  dr.innerHTML = head + '<div class="empty">טוען…</div>';
+  if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:sym}, ""); }
+  dr.scrollTop = 0;
+  if (MEMBERS && LEVEL < 3) { dr.innerHTML = head + paywall(3); return; }
+  if (!SRCH) { await loadSearch(); }
+  const w = await wideData(sym), nm2 = wideName(sym);
+  const ch = w.px ? w.px[1] : null;
+  const ins = w.ins.map(r=>`<a class="row" href="${esc(r.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t" style="font-size:15px">${esc(r.owner)}</div>
+      <div class="s">${esc(r.role)} | ${dm(r.filing_date)}${r.plan?' <span class="tag">10b5-1</span>':""}</div><div class="s">${n0(r.shares)} מניות × ${r.price?px2(r.price):"–"}${r.url?' · <span style="color:var(--info)">Form 4 ↗</span>':""}</div></div>
+      <div class="v"><div class="a num">${usd(r.value)}</div><div class="b ${r.code==="P"?"pos":"neg"}">${r.code==="P"?"קנייה":"מכירה"}</div></div></a>`).join("");
+  const hold = w.hold.map(h=>`<a class="row" href="${esc(h.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t" style="font-size:15px">${esc(h.holder||"מחזיק")}</div><div class="s">${esc(h.form)} | ${dm(h.filing_date)} · <span style="color:var(--info)">EDGAR ↗</span></div></div>
+      <div class="v"><div class="a num">${h.pct!=null?h.pct.toFixed(1)+"%":"–"}</div><div class="b ${h.form==="13D"?"warn":"mute"}">${h.form==="13D"?"אקטיביסט":"פסיבי"}</div></div></a>`).join("");
+  const reps = w.rep.map(r=>`<a class="row" href="${esc(r.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t" style="font-size:15px">${esc(r.form)}</div><div class="s">הוגש ${dm(r.filing_date)}</div></div><div class="v"><div class="b" style="color:var(--info)">לדוח ↗</div></div></a>`).join("");
+  const edgarT = `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(sym)}&type=&dateb=&owner=include&count=40`;
+  dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div><h2>${esc(sym)}</h2><div class="sub" style="font-size:13px">${esc(nm2.n)}${nm2.x?" · "+nm2.x:""}</div></div></div>
+    <div class="quote"><span class="p num">${w.px?px2(w.px[0]):"–"}</span><span class="num ${cls(ch)}" style="font-size:18px">${pct(ch)}</span><span class="sub">${w.px?"סגירה "+dm(w.px[2]):"אין מחיר עדיין"}</span></div>
+    <div class="sech">עסקאות בעלי עניין<span class="r">קניות ומכירות בשוק</span></div><div class="list">${ins||'<div class="note">אין עסקאות בשוק הפתוח ב-120 הימים האחרונים</div>'}</div>
+    <div class="sech">חציית 5% (13D / 13G)</div><div class="list">${hold||'<div class="note">אין דיווחים בתקופה</div>'}</div>
+    <div class="sech">דוחות</div><div class="list">${reps||'<div class="note">אין דוחות בתקופה</div>'}</div>
+    <div class="pills">${ext(edgarT,"כל הדיווחים ב-SEC")}${ext("https://finance.yahoo.com/quote/"+encodeURIComponent(sym),"Yahoo Finance")}${ext("https://www.tradingview.com/symbols/"+encodeURIComponent(sym.replace("-","."))+"/","גרף ב-TradingView")}</div>
+    <div class="note">המניה הזו בסריקה קלה: מחיר יומי, בעלי עניין, 13D/G ודוחות. ניתוח מלא (גרף, טכני, פונדמנטלי, אופציות וציון) זמין ל-${Object.keys(D.companies).length} החברות במעקב מלא (S&P 500 ונאסד"ק 100).</div><div style="height:40px"></div>`;
 }
 /* ---------- stock sheets: each section opens ITS information about the stock; the full profile is one tap away ---------- */
 let ALERTS_VIEW = [], TRACK_VIEW = [];
@@ -1149,7 +1193,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-wstar],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-wstar],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -1165,6 +1209,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.wsearch){ const i=$("#q"); i.classList.add("open"); i.focus(); window.scrollTo(0,0); }
   else if (t.dataset.wctx && t.dataset.sym){ focusSheet(t.dataset.sym, t.dataset.wctx, null); }
   else if (t.dataset.wfull && t.dataset.sym){ fullProfile(t.dataset.sym); }
+  else if (t.dataset.wlite){ liteProfile(t.dataset.wlite); }
   else if (t.dataset.full){ fullProfile(t.dataset.full); }
   else if (t.dataset.sym){ drawer(t.dataset.sym, tab); }
   else if (t.dataset.sec){ sector=t.dataset.sec; tabs(); view(); if (t.classList.contains("row")) window.scrollTo(0,0); }
@@ -1199,31 +1244,39 @@ document.addEventListener("submit", async e => {
 });
 document.addEventListener("click", async e => { if (e.target.id === "logout" && sb) { await sb.auth.signOut(); tab = "account"; } });
 document.addEventListener("change", e=>{ const s=e.target.dataset.sortsel; if (s){ const st=sortState[s]||{asc:false}; sortState[s]={i:+e.target.value,asc:st.asc}; view(); } });
-$("#qbtn").onclick = () => { const i=$("#q"); i.classList.toggle("open"); if (i.classList.contains("open")) { i.focus(); qRender(); } else { i.value=""; q=""; $("#qres").hidden=true; view(); } };
+$("#qbtn").onclick = () => { const i=$("#q"); i.classList.toggle("open"); if (i.classList.contains("open")) { i.focus(); qRender(); loadSearch(); } else { i.value=""; q=""; $("#qres").hidden=true; view(); } };
 $("#q").setAttribute("placeholder", "שם או סימבול של מניה");
 $("#q").setAttribute("enterkeyhint", "go");
 /* search: any tracked company by symbol or name; a suggestion (or Enter) opens its full profile */
-let qSel = 0, qHits = [];
+let qSel = 0, qHits = [], SRCH = null;
+async function loadSearch(){ if (SRCH) return SRCH; const j = await part("search"); SRCH = j && j.rows ? j.rows : []; return SRCH; }
+const shardOf = t => "wide/" + (/^[A-Z]/.test(t) ? t[0] : "0");
 function qMatches(text){
-  const t = text.trim().toUpperCase(); if (!t || !D) return [];
-  const rank = ([s,c]) => { const n=(c.title||"").toUpperCase();
+  const t = text.trim().toUpperCase().replace(/\./g, "-"); if (!t || !D) return [];
+  const rank = (s, nm) => { const n=(nm||"").toUpperCase();
     return s===t ? 0 : s.startsWith(t) ? 1 : n.startsWith(t) ? 2 : s.includes(t) ? 3 : n.split(/[^A-Z0-9]+/).some(w=>w.startsWith(t)) ? 4 : n.includes(t) ? 5 : 9; };
-  return Object.entries(D.companies).map(e=>[e[0],rank(e)]).filter(x=>x[1]<9).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).slice(0,8).map(x=>x[0]);
+  const hits = [];
+  for (const [s,c] of Object.entries(D.companies)) { const r = rank(s, c.title); if (r < 9) hits.push({s, r, full:true, n:c.title}); }
+  if (SRCH) for (const [s,n,x] of SRCH) { if (D.companies[s]) continue; const r = rank(s, n); if (r < 9) hits.push({s, r: r + 0.5, full:false, n, x}); }
+  return hits.sort((a,b)=>a.r-b.r||a.s.length-b.s.length||a.s.localeCompare(b.s)).slice(0,10);
 }
 function qRender(){
   const box = $("#qres"), text = $("#q").value.trim();
   if (!text || !$("#q").classList.contains("open")) { box.hidden = true; return; }
   qHits = qMatches(text); qSel = Math.min(qSel, Math.max(0, qHits.length-1));
-  box.innerHTML = qHits.length ? `<div class="qh">לחיצה פותחת את הפרופיל המלא</div>` + qHits.map((s,i)=>{ const c=D.companies[s], t=(D.tech||{})[s]||{}, x=lq(s,t.close,t.ret_1d,t.date);
-      return `<div class="row ${i===qSel?"sel":""}" role="option" aria-selected="${i===qSel}" data-qopen="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(c.title||"")} · ${esc(secName(c.sector))}</div></div>
-        <div class="v"><div class="a num">${x.p!=null?px2(x.p):"–"}</div><div class="b num ${cls(x.c)}">${pct(x.c)}</div></div></div>`; }).join("")
-    : `<div class="empty">"${esc(text)}" לא נמצאה ברשימת ${Object.keys(D.companies).length} החברות במעקב. אפשר לחפש לפי סימבול (למשל TSLA) או שם באנגלית (למשל Tesla).</div>`;
+  box.innerHTML = qHits.length ? `<div class="qh">לחיצה פותחת את סיקור המניה</div>` + qHits.map((h,i)=>{ const s=h.s;
+      if (h.full) { const c=D.companies[s], t=(D.tech||{})[s]||{}, x=lq(s,t.close,t.ret_1d,t.date);
+        return `<div class="row ${i===qSel?"sel":""}" role="option" aria-selected="${i===qSel}" data-qopen="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(c.title||"")} · ${esc(secName(c.sector))}</div></div>
+          <div class="v"><div class="a num">${x.p!=null?px2(x.p):"–"}</div><div class="b num ${cls(x.c)}">${pct(x.c)}</div></div></div>`; }
+      return `<div class="row ${i===qSel?"sel":""}" role="option" aria-selected="${i===qSel}" data-qopen="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="tag">סריקה קלה</span></div><div class="s">${esc(h.n||"")} · ${h.x==="N"?"Nasdaq":"NYSE"}</div></div></div>`; }).join("")
+    : `<div class="empty">${SRCH ? `"${esc(text)}" לא נמצאה בין המניות הנסחרות בנאסד"ק ובניו יורק.` : "טוען את רשימת המניות…"} אפשר לחפש לפי סימבול (למשל TSLA) או שם באנגלית (למשל Tesla).</div>`;
   box.hidden = false;
 }
-function qOpen(sym){ const i=$("#q"); i.value=""; q=""; i.classList.remove("open"); $("#qres").hidden=true; i.blur(); view(); fullProfile(sym); }
-$("#q").oninput = e => { q = e.target.value.trim(); qSel = 0; view(); qRender(); };
+function qOpen(sym){ const i=$("#q"); i.value=""; q=""; i.classList.remove("open"); $("#qres").hidden=true; i.blur(); view();
+  if (D.companies[sym]) fullProfile(sym); else liteProfile(sym); }
+$("#q").oninput = e => { q = e.target.value.trim(); qSel = 0; view(); qRender(); if (!SRCH) loadSearch().then(qRender); };
 $("#q").addEventListener("keydown", e => {
-  if (e.key==="Enter"){ e.preventDefault(); const t=$("#q").value.trim().toUpperCase(); const sym = D && D.companies[t] ? t : qHits[qSel]; if (sym) qOpen(sym); }
+  if (e.key==="Enter"){ e.preventDefault(); const t=$("#q").value.trim().toUpperCase().replace(/\./g,"-"); const h = qHits.find(x=>x.s===t) || qHits[qSel]; if (h) qOpen(h.s); }
   else if (e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); qSel = Math.max(0, Math.min(qHits.length-1, qSel + (e.key==="ArrowDown"?1:-1))); qRender(); }
   else if (e.key==="Escape"){ $("#qres").hidden = true; }
 });

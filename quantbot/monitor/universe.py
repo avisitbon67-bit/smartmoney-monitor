@@ -1,6 +1,7 @@
-"""Default monitoring universe: the 11 GICS sectors x 15 large US-listed companies.
+"""Default monitoring universe: every S&P 500 and Nasdaq-100 company (US domestic filers), by GICS sector.
 
-The lists are a snapshot of the largest companies by market cap (approximate, mid-2026). Market caps
+Each sector starts with its 15 largest companies (approximate, mid-2026), which the overview's per-sector
+views lead with; the rest of the index members follow. Constituents as of December 2026. Market caps
 move, so run ``python3 -m quantbot.monitor refresh-universe`` (needs yfinance) to re-rank each sector
 from a wider candidate pool, or edit ``[universe]`` in monitor.toml. Only US domestic filers are
 listed: foreign private issuers do not file Form 4 or 10-Q.
@@ -22,28 +23,74 @@ SECTOR_NAMES_HE = {
 }
 
 DEFAULT_UNIVERSE: dict[str, list[str]] = {
-    "technology": ["NVDA", "MSFT", "AAPL", "AVGO", "ORCL", "PLTR", "AMD", "MU", "CSCO", "IBM",
-                   "CRM", "AMAT", "LRCX", "INTU", "QCOM"],
-    "communication": ["GOOGL", "META", "NFLX", "TMUS", "DIS", "T", "VZ", "CMCSA", "CHTR", "TKO",
-                      "TTWO", "FOXA", "RBLX", "LYV", "OMC"],
-    "consumer_discretionary": ["AMZN", "TSLA", "HD", "MCD", "BKNG", "TJX", "LOW", "SBUX", "NKE", "ABNB",
-                               "ORLY", "DASH", "MAR", "GM", "HLT"],
-    "consumer_staples": ["WMT", "COST", "PG", "KO", "PEP", "PM", "MO", "MDLZ", "CL", "MNST",
-                         "TGT", "KMB", "KDP", "KR", "GIS"],
-    "energy": ["XOM", "CVX", "COP", "WMB", "EOG", "KMI", "OKE", "SLB", "MPC", "PSX",
-               "LNG", "VLO", "BKR", "OXY", "FANG"],
-    "financials": ["BRK-B", "JPM", "V", "MA", "BAC", "WFC", "GS", "MS", "AXP", "C",
-                   "SCHW", "BLK", "SPGI", "PGR", "COF"],
-    "health_care": ["LLY", "JNJ", "ABBV", "UNH", "MRK", "ABT", "TMO", "ISRG", "AMGN", "BSX",
-                    "PFE", "GILD", "DHR", "SYK", "VRTX"],
-    "industrials": ["GE", "CAT", "RTX", "UBER", "HON", "BA", "UNP", "ETN", "DE", "LMT",
-                    "GEV", "ADP", "PH", "TT", "WM"],
-    "materials": ["LIN", "SHW", "NEM", "ECL", "APD", "FCX", "CTVA", "MLM", "VMC", "NUE",
-                  "DD", "PPG", "IP", "DOW", "IFF"],
-    "real_estate": ["PLD", "AMT", "WELL", "EQIX", "SPG", "O", "PSA", "DLR", "CCI", "CBRE",
-                    "VICI", "EXR", "SBAC", "IRM", "VTR"],
-    "utilities": ["NEE", "SO", "DUK", "CEG", "VST", "AEP", "SRE", "D", "EXC", "XEL",
-                  "PEG", "ETR", "ED", "PCG", "WEC"],
+    "technology": [
+        "NVDA", "MSFT", "AAPL", "AVGO", "ORCL", "PLTR", "AMD", "MU", "CSCO", "IBM", "CRM", "AMAT",
+        "LRCX", "INTU", "QCOM", "ACN", "ADBE", "AKAM", "APH", "ADI", "APP", "ANET", "ADSK", "CDNS",
+        "CDW", "CIEN", "CTSH", "COHR", "GLW", "CRWD", "DDOG", "DELL", "FFIV", "FICO", "FSLR", "FLEX",
+        "FTNT", "IT", "GEN", "GDDY", "HPE", "HPQ", "INTC", "JBL", "KEYS", "KLAC", "LITE", "MRVL",
+        "MCHP", "MPWR", "MSI", "NTAP", "NXPI", "ON", "PANW", "PTC", "Q", "ROP", "SNDK", "STX",
+        "NOW", "SWKS", "SMCI", "SNPS", "TEL", "TDY", "TER", "TXN", "TRMB", "TYL", "VRSN", "WDC",
+        "WDAY", "ZBRA", "ALAB", "CRWV", "MSTR", "NBIS",
+    ],
+    "communication": [
+        "GOOGL", "META", "NFLX", "TMUS", "DIS", "T", "VZ", "CMCSA", "CHTR", "TKO", "TTWO", "FOXA",
+        "RBLX", "LYV", "OMC", "ECHO", "EA", "NWSA", "PSKY", "TTD", "WBD",
+    ],
+    "consumer_discretionary": [
+        "AMZN", "TSLA", "HD", "MCD", "BKNG", "TJX", "LOW", "SBUX", "NKE", "ABNB", "ORLY", "DASH",
+        "MAR", "GM", "HLT", "APTV", "AZO", "BBY", "CCL", "CVNA", "CMG", "DRI", "DECK", "DPZ",
+        "DHI", "EBAY", "EXPE", "F", "GRMN", "GPC", "HAS", "LVS", "LEN", "LULU", "MGM", "NCLH",
+        "NVR", "PHM", "RL", "ROST", "RCL", "TPR", "TSCO", "ULTA", "WSM", "WYNN", "YUM", "MELI",
+    ],
+    "consumer_staples": [
+        "WMT", "COST", "PG", "KO", "PEP", "PM", "MO", "MDLZ", "CL", "MNST", "TGT", "KMB",
+        "KDP", "KR", "GIS", "ADM", "BF-B", "BG", "CASY", "CHD", "CLX", "STZ", "DG", "DLTR",
+        "EL", "HSY", "HRL", "KVUE", "KHC", "MKC", "TAP", "SJM", "SYY", "TSN",
+    ],
+    "energy": [
+        "XOM", "CVX", "COP", "WMB", "EOG", "KMI", "OKE", "SLB", "MPC", "PSX", "LNG", "VLO",
+        "BKR", "OXY", "FANG", "APA", "DVN", "EQT", "EXE", "HAL", "TRGP", "TPL",
+    ],
+    "financials": [
+        "BRK-B", "JPM", "V", "MA", "BAC", "WFC", "GS", "MS", "AXP", "C", "SCHW", "BLK",
+        "SPGI", "PGR", "COF", "AFL", "ALL", "AIG", "AMP", "AON", "APO", "ACGL", "ARES", "AJG",
+        "AIZ", "BX", "XYZ", "BNY", "BRO", "CBOE", "CB", "CINF", "CFG", "CME", "COIN", "CPAY",
+        "ERIE", "EG", "FDS", "FIS", "FITB", "FISV", "BEN", "GPN", "GL", "HIG", "HBAN", "IBKR",
+        "ICE", "IVZ", "JKHY", "KEY", "KKR", "L", "MTB", "MRSH", "MET", "MCO", "MSCI", "NDAQ",
+        "NTRS", "PYPL", "PNC", "PFG", "PRU", "RJF", "RF", "HOOD", "STT", "SYF", "TROW", "TRV",
+        "TFC", "USB", "WRB", "WTW",
+    ],
+    "health_care": [
+        "LLY", "JNJ", "ABBV", "UNH", "MRK", "ABT", "TMO", "ISRG", "AMGN", "BSX", "PFE", "GILD",
+        "DHR", "SYK", "VRTX", "A", "ALGN", "BAX", "BDX", "TECH", "BIIB", "BMY", "CAH", "COR",
+        "CNC", "CRL", "CI", "COO", "CVS", "DVA", "DXCM", "EW", "ELV", "GEHC", "HCA", "HSIC",
+        "HUM", "IDXX", "INCY", "PODD", "IQV", "LH", "MCK", "MDT", "MTD", "MRNA", "DGX", "REGN",
+        "RMD", "RVTY", "SOLV", "STE", "UHS", "VEEV", "VTRS", "WAT", "WST", "ZBH", "ZTS", "ALNY",
+    ],
+    "industrials": [
+        "GE", "CAT", "RTX", "UBER", "HON", "BA", "UNP", "ETN", "DE", "LMT", "GEV", "ADP",
+        "PH", "TT", "WM", "MMM", "AOS", "ALLE", "AME", "AXON", "BR", "BLDR", "CHRW", "CARR",
+        "CTAS", "FIX", "CPRT", "CSX", "CMI", "DAL", "DOV", "EME", "EMR", "EFX", "EXPD", "FAST",
+        "FDX", "FDXF", "FTV", "GNRC", "GD", "HONA", "HWM", "HUBB", "HII", "IEX", "ITW", "IR",
+        "JBHT", "J", "JCI", "LHX", "LDOS", "LII", "MAS", "NDSN", "NSC", "NOC", "ODFL", "OTIS",
+        "PCAR", "PAYX", "PNR", "PWR", "RSG", "ROK", "ROL", "SNA", "LUV", "SWK", "TXT", "TDG",
+        "UAL", "UPS", "URI", "VLTO", "VRSK", "VRT", "GWW", "WAB", "XYL", "RKLB",
+    ],
+    "materials": [
+        "LIN", "SHW", "NEM", "ECL", "APD", "FCX", "CTVA", "MLM", "VMC", "NUE", "DD", "PPG",
+        "IP", "DOW", "IFF", "ALB", "AMCR", "AVY", "BALL", "CF", "CRH", "LYB", "MOS", "PKG",
+        "SW", "STLD",
+    ],
+    "real_estate": [
+        "PLD", "AMT", "WELL", "EQIX", "SPG", "O", "PSA", "DLR", "CCI", "CBRE", "VICI", "EXR",
+        "SBAC", "IRM", "VTR", "ARE", "AVB", "BXP", "CPT", "CSGP", "EQR", "ESS", "FRT", "DOC",
+        "HST", "INVH", "KIM", "MAA", "REG", "UDR", "WY",
+    ],
+    "utilities": [
+        "NEE", "SO", "DUK", "CEG", "VST", "AEP", "SRE", "D", "EXC", "XEL", "PEG", "ETR",
+        "ED", "PCG", "WEC", "AES", "LNT", "AEE", "AWK", "ATO", "CNP", "CMS", "DTE", "EIX",
+        "EVRG", "ES", "FE", "NI", "NRG", "PNW", "PPL",
+    ],
 }
 
 # Wider pools for refresh-universe (re-ranked by market cap, top N kept).

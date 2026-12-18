@@ -134,11 +134,24 @@ def make_cfg(tmp: Path) -> MonitorConfig:
 
 
 class TestParsing(unittest.TestCase):
-    def test_default_universe_is_11_sectors_by_15_unique(self):
+    def test_default_universe_is_sp500_and_nasdaq100_by_sector(self):
         self.assertEqual(len(DEFAULT_UNIVERSE), 11)
-        for sec, syms in DEFAULT_UNIVERSE.items():
-            self.assertEqual(len(syms), 15, sec)
-        self.assertEqual(len(all_symbols(DEFAULT_UNIVERSE)), 165)
+        syms = all_symbols(DEFAULT_UNIVERSE)
+        self.assertEqual(len(syms), len(set(syms)))                       # each company once
+        self.assertGreaterEqual(len(syms), 500)
+        for s in ("NVDA", "TSLA", "JPM", "XOM", "MELI", "RKLB", "BRK-B"):
+            self.assertIn(s, syms)
+        for s in ("ASML", "ARM", "PDD", "GOOG"):                          # foreign filers, second share classes
+            self.assertNotIn(s, syms)
+
+    def test_rotation_resumes_where_the_last_run_stopped(self):
+        from quantbot.monitor.collectors import _rotation
+        st = MonitorStore(":memory:")
+        items = list(range(10))
+        first = list(_rotation(st, "t", items, budget_s=-1))               # budget spent: one item per run
+        second = list(_rotation(st, "t", items, budget_s=-1))
+        self.assertEqual((first, second), ([0], [1]))
+        self.assertEqual(list(_rotation(st, "t", items, budget_s=60)), [2, 3, 4, 5, 6, 7, 8, 9, 0, 1])
 
     def test_refresh_universe_ranks_by_cap_and_keeps_list_on_failure(self):
         caps = {"AAA": 1, "BBB": 5, "CCC": 3}
@@ -393,13 +406,13 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports"])
+                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide"])
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), [])
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
-        self.assertEqual(ran, ["quotes", "insiders", "options"])           # 15/30-minute jobs only
+        self.assertEqual(ran, ["quotes", "insiders", "options", "wide"])   # 15/30-minute jobs only
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports"])
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports"})
+        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
@@ -436,7 +449,7 @@ class TestPanel(unittest.TestCase):
         build_demo(store, cfg)
         p = build_payload(store, cfg, demo=True)
         self.assertTrue(p["demo"])
-        self.assertEqual(len(p["companies"]), 165)
+        self.assertEqual(len(p["companies"]), len(all_symbols(DEFAULT_UNIVERSE)))
         self.assertTrue(p["alerts"])
         p["insiders"][0]["owner"] = "</script><script>alert(1)</script>"
         html = render_html(p)
@@ -586,7 +599,7 @@ class TestSignals(unittest.TestCase):
         build_demo(st, cfg)
         parts = build_parts(st, cfg, demo=True)
         self.assertEqual({"core", "insiders", "inst", "reports"} <= set(parts), True)
-        self.assertEqual(sum(1 for k in parts if k.startswith("px/")), 165)
+        self.assertEqual(sum(1 for k in parts if k.startswith("px/")), len(all_symbols(DEFAULT_UNIVERSE)))
         core = parts["core"]
         for k in ("market", "scores", "tech", "fundamentals", "options", "alerts", "track", "sector_medians"):
             self.assertIn(k, core)
@@ -622,7 +635,7 @@ class TestMembers(unittest.TestCase):
         self.assertTrue(ins["insiders"])
         self.assertTrue(all(a["type"].startswith("insider_") for a in ins["alerts"]))
         self.assertNotIn("holders", ins)                     # institutions are pro only
-        self.assertEqual(sum(1 for p in files if p.startswith("pro/px/")), 165)
+        self.assertEqual(sum(1 for p in files if p.startswith("pro/px/")), len(all_symbols(DEFAULT_UNIVERSE)))
         self.assertEqual(files["pro/core.json"]["next_run"], {"prices": "x"})
 
     def test_upload_uses_service_key_and_upsert(self):
@@ -767,3 +780,73 @@ class TestWatchlist(unittest.TestCase):
         sql = (root / "supabase/migrations/20261218000000_watchlists.sql").read_text()
         self.assertIn("enable row level security", sql)
         self.assertIn("auth.uid() = user_id", sql)
+
+
+class TestWideScan(unittest.TestCase):
+    """Light scan of every listed stock: SEC lists in, small files by letter out."""
+    IDX = ("Form Type   Company Name                                                  CIK         Date Filed  File Name\n"
+           "---------------------------------------------------------------------------------------------------------\n"
+           "4           Acme Widgets Inc                                              1111111     20261217    edgar/data/1111111/0001111111-26-000001.txt\n"
+           "4           Smith John                                                    2222222     20261217    edgar/data/1111111/0001111111-26-000001.txt\n"
+           "10-Q        Acme Widgets Inc                                              1111111     20261217    edgar/data/1111111/0001111111-26-000002.txt\n"
+           "SCHEDULE 13G  Acme Widgets Inc                                            1111111     20261217    edgar/data/1111111/0009999999-26-000003.txt\n"
+           "4           Tracked Corp                                                  3333333     20261217    edgar/data/3333333/0003333333-26-000004.txt\n")
+    FORM4 = """<?xml version="1.0"?><ownershipDocument><issuer><issuerCik>1111111</issuerCik><issuerTradingSymbol>ACME</issuerTradingSymbol></issuer>
+      <reportingOwner><reportingOwnerId><rptOwnerCik>2222222</rptOwnerCik><rptOwnerName>Smith John</rptOwnerName></reportingOwnerId>
+      <reportingOwnerRelationship><isOfficer>1</isOfficer><officerTitle>CEO</officerTitle></reportingOwnerRelationship></reportingOwner>
+      <nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-16</value></transactionDate>
+      <transactionCoding><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>1000</value></transactionShares>
+      <transactionPricePerShare><value>12.5</value></transactionPricePerShare><transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode></transactionAmounts>
+      </nonDerivativeTransaction><nonDerivativeTransaction><transactionDate><value>2026-12-16</value></transactionDate>
+      <transactionCoding><transactionCode>M</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>50</value></transactionShares>
+      <transactionPricePerShare><value>1</value></transactionPricePerShare></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>"""
+
+    def setUp(self):
+        from quantbot.monitor import wide
+        self.w = wide
+        self.st = MonitorStore(":memory:")
+        wide.ensure_schema(self.st)
+        self.st.set_companies([{"symbol": "TRK", "sector": "technology", "cik": 3333333, "title": "Tracked"}])
+        self.st.upsert("wide_index", ["ticker", "cik", "name", "exchange"],
+                       [{"ticker": "ACME", "cik": 1111111, "name": "Acme Widgets Inc", "exchange": "Nasdaq"},
+                        {"ticker": "TRK", "cik": 3333333, "name": "Tracked Corp", "exchange": "NYSE"}])
+
+    def test_daily_index_keeps_issuer_rows_of_listed_untracked_companies(self):
+        cmap = self.w._cik_map(self.st, {"TRK"})
+        self.assertEqual(cmap, {1111111: "ACME"})
+        rows = self.w.parse_daily_index(self.IDX, cmap)
+        self.assertEqual([(r["kind"], r["form"]) for r in rows], [("ins", "4"), ("rep", "10-Q"), ("hold", "SCHEDULE 13G")])
+        self.assertEqual(rows[0]["date"], "2026-12-17")
+
+    def test_current_feed_skips_reporting_owner_entries(self):
+        feed = """<feed><entry><title>4 - Acme Widgets Inc (0001111111) (Issuer)</title>
+          <link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/1111111/000111111126000009/0001111111-26-000009-index.htm"/>
+          <updated>2026-12-18T10:01:02-05:00</updated></entry>
+          <entry><title>4 - Smith John (0002222222) (Reporting)</title>
+          <link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/2222222/000111111126000009/0001111111-26-000009-index.htm"/></entry></feed>"""
+        rows = self.w.parse_current_feed(feed, {1111111: "ACME"})
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["accession"], rows[0]["ticker"], rows[0]["date"]), ("0001111111-26-000009", "ACME", "2026-12-18"))
+
+    def test_queue_opens_form4_and_keeps_open_market_trades_only(self):
+        cmap = self.w._cik_map(self.st, {"TRK"})
+        self.w._queue(self.st, self.w.parse_daily_index(self.IDX, cmap))
+        self.assertEqual(len(self.st.rows("SELECT * FROM wide_rep")), 1)          # reports need no download
+
+        class Client:
+            def _get(_, url):
+                if url.endswith("0001111111-26-000001.txt"):
+                    return "<SEC-DOCUMENT><XML>\n" + self.FORM4 + "\n</XML></SEC-DOCUMENT>"
+                return "<SEC-DOCUMENT>SCHEDULE 13G no xml</SEC-DOCUMENT>"
+        self.w.process_queue(Client(), self.st, budget_s=60)
+        ins = self.st.rows("SELECT * FROM wide_ins WHERE idx >= 0")
+        self.assertEqual([(r["ticker"], r["code"], r["value"]) for r in ins], [("ACME", "P", 12500.0)])
+        self.assertEqual(self.st.rows("SELECT form FROM wide_hold")[0]["form"], "13G")
+        self.assertFalse(self.st.rows("SELECT * FROM wide_queue"))
+
+    def test_parts_search_and_letter_files(self):
+        self.st.upsert("wide_px", ["ticker", "close", "prev", "date"], [{"ticker": "ACME", "close": 11.0, "prev": 10.0, "date": "2026-12-17"}])
+        parts = self.w.build_wide_parts(self.st)
+        self.assertEqual([r[0] for r in parts["search"]["rows"]], ["ACME", "TRK"])
+        self.assertEqual(parts["wide/A"]["px"]["ACME"][:2], [11.0, 0.1])
+        self.assertNotIn("TRK", parts.get("wide/T", {}).get("px", {}))          # tracked stocks keep their full data

@@ -226,6 +226,8 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
         parts[f"px/{s}"] = {"d": [str(i.date()) for i in tail.index], "c": [round(float(x), 2) for x in tail["close"]],
                             "s50": [None if pd.isna(x) else round(float(x), 2) for x in s50],
                             "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200]}
+    from .wide import build_wide_parts
+    parts.update(build_wide_parts(store))       # search index of every listed stock + light data by letter
     return {k: _clean(v) for k, v in parts.items()}
 
 
@@ -251,6 +253,8 @@ def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
     for name in PARTS:
         out.update(parts[name])
     out["px"] = {k[3:]: v for k, v in parts.items() if k.startswith("px/")}
+    out["search"] = parts.get("search")
+    out["wide"] = {k[5:]: v for k, v in parts.items() if k.startswith("wide/")}
     return out
 
 
