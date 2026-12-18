@@ -1,7 +1,8 @@
 """Default monitoring universe: every S&P 500 and Nasdaq-100 company (US domestic filers), by GICS sector.
 
 Each sector starts with its 15 largest companies (approximate, mid-2026), which the overview's per-sector
-views lead with; the rest of the index members follow. Constituents as of December 2026. Market caps
+views lead with; the rest of the index members follow. Constituents as of December 2026; tickers SEC and Yahoo no longer list (acquired or
+renamed) are left out. Market caps
 move, so run ``python3 -m quantbot.monitor refresh-universe`` (needs yfinance) to re-rank each sector
 from a wider candidate pool, or edit ``[universe]`` in monitor.toml. Only US domestic filers are
 listed: foreign private issuers do not file Form 4 or 10-Q.
@@ -34,7 +35,7 @@ DEFAULT_UNIVERSE: dict[str, list[str]] = {
     ],
     "communication": [
         "GOOGL", "META", "NFLX", "TMUS", "DIS", "T", "VZ", "CMCSA", "CHTR", "TKO", "TTWO", "FOXA",
-        "RBLX", "LYV", "OMC", "ECHO", "EA", "NWSA", "PSKY", "TTD", "WBD",
+        "RBLX", "LYV", "OMC", "ECHO", "NWSA", "TTD", 
     ],
     "consumer_discretionary": [
         "AMZN", "TSLA", "HD", "MCD", "BKNG", "TJX", "LOW", "SBUX", "NKE", "ABNB", "ORLY", "DASH",
@@ -45,7 +46,7 @@ DEFAULT_UNIVERSE: dict[str, list[str]] = {
     "consumer_staples": [
         "WMT", "COST", "PG", "KO", "PEP", "PM", "MO", "MDLZ", "CL", "MNST", "TGT", "KMB",
         "KDP", "KR", "GIS", "ADM", "BF-B", "BG", "CASY", "CHD", "CLX", "STZ", "DG", "DLTR",
-        "EL", "HSY", "HRL", "KVUE", "KHC", "MKC", "TAP", "SJM", "SYY", "TSN",
+        "EL", "HSY", "HRL", "KHC", "MKC", "TAP", "SJM", "SYY", "TSN",
     ],
     "energy": [
         "XOM", "CVX", "COP", "WMB", "EOG", "KMI", "OKE", "SLB", "MPC", "PSX", "LNG", "VLO",
@@ -62,7 +63,7 @@ DEFAULT_UNIVERSE: dict[str, list[str]] = {
     ],
     "health_care": [
         "LLY", "JNJ", "ABBV", "UNH", "MRK", "ABT", "TMO", "ISRG", "AMGN", "BSX", "PFE", "GILD",
-        "DHR", "SYK", "VRTX", "A", "ALGN", "BAX", "BDX", "TECH", "BIIB", "BMY", "CAH", "COR",
+        "DHR", "SYK", "VRTX", "A", "ALGN", "BAX", "BDX", "BIIB", "BMY", "CAH", "COR",
         "CNC", "CRL", "CI", "COO", "CVS", "DVA", "DXCM", "EW", "ELV", "GEHC", "HCA", "HSIC",
         "HUM", "IDXX", "INCY", "PODD", "IQV", "LH", "MCK", "MDT", "MTD", "MRNA", "DGX", "REGN",
         "RMD", "RVTY", "SOLV", "STE", "UHS", "VEEV", "VTRS", "WAT", "WST", "ZBH", "ZTS", "ALNY",
@@ -83,12 +84,12 @@ DEFAULT_UNIVERSE: dict[str, list[str]] = {
     ],
     "real_estate": [
         "PLD", "AMT", "WELL", "EQIX", "SPG", "O", "PSA", "DLR", "CCI", "CBRE", "VICI", "EXR",
-        "SBAC", "IRM", "VTR", "ARE", "AVB", "BXP", "CPT", "CSGP", "EQR", "ESS", "FRT", "DOC",
+        "SBAC", "IRM", "VTR", "ARE", "BXP", "CPT", "CSGP", "ESS", "FRT", "DOC",
         "HST", "INVH", "KIM", "MAA", "REG", "UDR", "WY",
     ],
     "utilities": [
         "NEE", "SO", "DUK", "CEG", "VST", "AEP", "SRE", "D", "EXC", "XEL", "PEG", "ETR",
-        "ED", "PCG", "WEC", "AES", "LNT", "AEE", "AWK", "ATO", "CNP", "CMS", "DTE", "EIX",
+        "ED", "PCG", "WEC", "LNT", "AEE", "AWK", "ATO", "CNP", "CMS", "DTE", "EIX",
         "EVRG", "ES", "FE", "NI", "NRG", "PNW", "PPL",
     ],
 }
