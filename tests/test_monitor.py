@@ -765,7 +765,12 @@ class TestDesignPreview(unittest.TestCase):
         self.assertNotIn('const UI = ""', idx)                 # the app keeps its auto-update
         for key in ("data-tab", "data-sec", "data-alert", "data-full", "focusSheet", "initAuth", "async function watch()"):
             self.assertIn(key, idx)
-        self.assertIn('location.replace("./")', prev)
+        from quantbot.monitor.server import HTML_NEXT
+        if HTML_NEXT.exists():                                      # a new design waiting for approval
+            self.assertIn('const UI = ""', prev)                    # the preview never reloads into the app
+            self.assertIn("data-tab", prev)
+        else:
+            self.assertIn('location.replace("./")', prev)
 
 
 class TestWatchlist(unittest.TestCase):
