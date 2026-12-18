@@ -695,7 +695,7 @@ class TestLiveQuotes(unittest.TestCase):
         self.assertEqual(C.job_quotes(st, cfg, FakePrices(), now=closed), 0)          # market closed: nothing
         open_ = datetime(2026, 12, 8, 11, 0, tzinfo=C.NY)
         n = C.job_quotes(st, cfg, FakePrices(), now=open_)
-        self.assertEqual(n, 1 + 11 + 2)                                               # company + sector ETFs + SPY, VIX
+        self.assertEqual(n, 1 + 11 + 3)                                               # company + sector ETFs + SPY, VIX, Nasdaq
         import pandas as pd
         idx = pd.to_datetime(["2026-12-04", "2026-12-07"])
         closes = {"EXMP": pd.DataFrame({"close": [90.0, 100.0]}, index=idx)}
@@ -714,3 +714,20 @@ class TestFocusSheets(unittest.TestCase):
         for key in ("focusSheet", "focusBody", "data-alert", "data-arec", "data-full", "drawer(t.dataset.sym, tab)",
                     "כל דיווחי Form 4 ב-SEC", "לידיעה המלאה במקור", "fullProfile"):
             self.assertIn(key, h)
+
+
+class TestNasdaqHeat(unittest.TestCase):
+    def test_nasdaq_in_regime_and_panel(self):
+        import pandas as pd
+        from pathlib import Path
+        from quantbot.monitor.prices import MARKET, market_regime
+        self.assertIn("^IXIC", MARKET)
+        idx = pd.bdate_range("2025-01-01", periods=260)
+        spy = pd.Series(range(400, 660), index=idx, dtype=float)
+        ndx = pd.Series(range(18000, 18260), index=idx, dtype=float)
+        m = market_regime({"SPY": spy, "^IXIC": ndx}, {}, {})
+        self.assertAlmostEqual(m["nasdaq"], 18259.0)
+        self.assertGreater(m["nasdaq_ret_1d"], 0)
+        h = (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text()
+        self.assertIn('data-heat="chg"', h)
+        self.assertIn("^IXIC", h)

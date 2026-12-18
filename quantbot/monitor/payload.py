@@ -73,7 +73,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
                                  mkt["close"] if mkt is not None else None)
     sector_tech = {k: technicals(closes[e], None, mkt["close"] if mkt is not None else None)
                    for k, e in SECTOR_ETF.items() if e in closes}
-    market = market_regime({k: v["close"] for k, v in closes.items() if k in ("SPY", "^VIX")}, tech, sector_tech) if closes else {}
+    market = market_regime({k: v["close"] for k, v in closes.items() if k in ("SPY", "^VIX", "^IXIC")}, tech, sector_tech) if closes else {}
     for row in market.get("sectors", []):
         row["name"] = SECTOR_NAMES_HE.get(row["sector"], row["sector"])
     quotes = live_quotes(store, closes)

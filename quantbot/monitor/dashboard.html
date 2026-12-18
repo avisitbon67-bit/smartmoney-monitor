@@ -117,7 +117,9 @@ td.sym{font-weight:700;cursor:pointer}
 .heat{padding:6px 18px 10px}
 .hrow{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:3px;margin-bottom:8px}
 .hrow .sn{grid-column:1/-1;font-size:13.5px;color:var(--sub);margin:4px 0 2px}
-.tile{height:32px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;cursor:pointer;color:#fff;background:#2c343b;position:relative;letter-spacing:-.2px}
+.tile{height:40px;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;cursor:pointer;color:#fff;background:#2c343b;position:relative;letter-spacing:-.2px;line-height:1.15}
+.tile small{font-size:10px;font-weight:500;opacity:.92;direction:ltr}
+.lnk{all:unset;cursor:pointer;color:var(--sub)}.lnk.on{color:var(--acc);font-weight:600}
 .tile .m{position:absolute;top:2px;inset-inline-end:2px;width:5px;height:5px;border-radius:50%;background:var(--acc)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px}
 
@@ -171,7 +173,7 @@ td.sym{font-weight:700;cursor:pointer}
 @media (max-width:899px){
   .cols{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}
   .kpi:nth-child(2n){border-inline-end:0}.kpi:nth-child(-n+2){border-bottom:1px solid var(--sep)}
-  .hrow{grid-template-columns:repeat(8,minmax(0,1fr))}.tile{font-size:10.5px;height:30px}
+  .hrow{grid-template-columns:repeat(8,minmax(0,1fr))}.tile{font-size:11px;height:38px}
 }
 @media (max-width:600px){
   :root{--railw:0px}
@@ -229,7 +231,7 @@ let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : 3, authView 
 const NEED = {overview:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
-  {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
+  {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, נאסד\"ק, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
   {k:"insiders", n:"בעלי עניין", m:199, y:1990, f:[["כל מה שבמסלול חדשות",1],["רכישות ומכירות של בעלי עניין (Form 4)",1],["סיכום לפי חברה וציון בעלי עניין",1],["התראות: קנייה של מנכ\"ל, קנייה מקובצת, מכירה חריגה",1],["כל שאר המדורים",0]]},
   {k:"pro", n:"פרו – הכול", m:399, y:3990, best:true, f:[["כל מה שבמסלולי חדשות ובעלי עניין",1],["סקירה: דירוג חברות, מפת חום ופיד התראות מלא",1],["מוסדיים: שינויי החזקות 13F ודיווחי 13D/13G",1],["אופציות חריגות: אימות למחרת, IV ותנועה צפויה",1],["ניתוח טכני: מגמה, חוזק יחסי, RSI",1],["פונדמנטלי ושווי: מרווחים, תזרים, מכפילים",1],["ביצועי התראות: מה באמת עבד",1],["דף חברה עם גרף ואירועים",1]]}];
 const NEED_PLAN = {1:"חדשות",2:"בעלי עניין",3:"פרו"};
@@ -391,6 +393,7 @@ function mkt(){
   const RL = {risk_on:"שוק חיובי",risk_off:"שוק שלילי",neutral:"שוק מעורב"};
   $("#mkt").innerHTML = m.label ? `<span class="rg ${m.label}">${RL[m.label]}</span>
     <span>S&amp;P 500 <b class="num ${cls(lq("SPY",m.spy,m.spy_ret_1d,m.spy_date).c)}">${pct(lq("SPY",m.spy,m.spy_ret_1d,m.spy_date).c)}</b></span>
+    ${m.nasdaq!=null?`<span>נאסד"ק <b class="num ${cls(lq("^IXIC",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date).c)}">${pct(lq("^IXIC",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date).c)}</b></span>`:""}
     <span>VIX <b class="num">${x1(lq("^VIX",m.vix,null,m.spy_date).p)}</b></span>
     <span>מעל ממוצע 200 <b class="num">${pc0(m.breadth_200)}</b></span>
     <span>חודש <b class="num ${cls(m.spy_ret_1m)}">${pct(m.spy_ret_1m)}</b></span>` : "";
@@ -460,14 +463,16 @@ function overview(){
     </div><div>
       <div class="sec"><div class="sech">הכי חיוביים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(0,8).map(rrow).join("")}</div></div>
       <div class="sec"><div class="sech">הכי שליליים</div><div class="list">${ranked.slice(-8).reverse().map(rrow).join("")}</div></div>
-      <div class="sec"><div class="sech">מפת חום<span class="r">ציון משולב</span></div>${heat()}</div>
+      <div class="sec"><div class="sech">מפת חום<span class="r"><button class="lnk ${heatBy==="chg"?"on":""}" data-heat="chg">שינוי יומי</button> · <button class="lnk ${heatBy==="score"?"on":""}" data-heat="score">ציון משולב</button></span></div>${heat()}</div>
     </div></div>
     <div class="note">הציון המשולב (בעלי עניין 30%, טכני 25%, פונדמנטלי 25%, אופציות 10%, 13F 10%) הוא כלי מיון, לא המלצה. המשקלות עוד לא הוכחו – ראה "ביצועים".</div>`;
 }
 function liveNote(){ return Object.values(D.quotes||{}).some(q => Date.now() - new Date(q.ts) < 30*60*1000) ? "מחיר חי (בהשהיה של כ-15 דק')" : "סגירה אחרונה"; }
 function marketRows(m, sec){
   if (!m.label) return "";
-  const items = [{n:"S&P 500",c:"SPY",q:lq("SPY",m.spy,m.spy_ret_1d,m.spy_date)},{n:"מדד הפחד VIX",c:"^VIX",show:"VIX",q:lq("^VIX",m.vix,null,m.spy_date),abs:true}]
+  const items = [{n:"S&P 500",c:"SPY",q:lq("SPY",m.spy,m.spy_ret_1d,m.spy_date)}]
+    .concat(m.nasdaq!=null ? [{n:"נאסד\"ק מורכב",c:"^IXIC",show:"Nasdaq",q:lq("^IXIC",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date)}] : [])
+    .concat([{n:"מדד הפחד VIX",c:"^VIX",show:"VIX",q:lq("^VIX",m.vix,null,m.spy_date),abs:true}])
     .concat((m.sectors||[]).filter(s=>sec==="all"||s.sector===sec).map(s=>({n:s.name,c:s.etf,sec:s.sector,q:lq(s.etf,s.close,s.ret_1d,s.date)})));
   return items.map(x=>{ const ch = x.abs ? ((D.quotes||{})["^VIX"] ? x.q.p*x.q.c/(1+x.q.c) : m.vix_chg_1d) : x.q.c;
     return `<div class="row" ${x.sec?`data-sec="${x.sec}"`:""}><div class="nm"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.show||x.c)} | ${stamp(x.q)}</div></div>
@@ -478,13 +483,19 @@ function overviewLite(){
   return `<div class="cols"><div><div class="sec"><div class="sech">שוק וסקטורים<span class="r">${liveNote()}</span></div><div class="list">${marketRows(m, "all")}</div></div></div>
     <div>${paywall(3)}</div></div>`;
 }
-function color(v){ if (v==null) return "#2c343b"; const a=Math.min(1,Math.abs(v)*1.8); return v>=0?`rgba(110,194,86,${0.15+a*0.7})`:`rgba(227,86,86,${0.15+a*0.7})`; }
+let heatBy = "chg";
+const HEAT_UP = ["#2f5f3a","#2f8f46","#30cc5a"], HEAT_DN = ["#7a3438","#bf4045","#f63538"];
+function color(v, by){ if (v==null) return "#3a4148";
+  const x = Math.abs(v), st = by==="chg" ? [0.005,0.02] : [0.15,0.4];
+  if (x < (by==="chg" ? 0.0005 : 0.03)) return "#414554";
+  const k = x < st[0] ? 0 : x < st[1] ? 1 : 2; return v > 0 ? HEAT_UP[k] : HEAT_DN[k]; }
 function heat(){
   const since = new Date(Date.now()-14*864e5).toISOString().slice(0,10);
   const flagged = new Set((D.alerts||[]).filter(a=>a.date>=since&&a.severity==="high").map(a=>a.symbol));
   return `<div class="heat">${D.sectors.filter(s=>sector==="all"||s.key===sector).map(s=>`<div class="hrow"><div class="sn">${esc(s.name)}</div>${
     s.symbols.map(sym=>{ const v=(D.scores[sym]||{}).total;
-      return `<div class="tile" data-sym="${esc(sym)}" title="${esc(sym)}" style="background:${color(v)};${q&&!inScope(sym)?"opacity:.2":""}">${esc(sym)}${flagged.has(sym)?'<span class="m"></span>':""}</div>`; }).join("")}</div>`).join("")}</div>`;
+      const t=(D.tech||{})[sym]||{}, ch=lq(sym,t.close,t.ret_1d,t.date).c, val = heatBy==="chg" ? ch : v;
+      return `<div class="tile" data-sym="${esc(sym)}" title="${esc(sym)}" style="background:${color(val, heatBy)};${q&&!inScope(sym)?"opacity:.2":""}"><span>${esc(sym)}</span><small class="num">${heatBy==="chg"?pct(ch,1):(v==null?"–":Math.round(v*100))}</small>${flagged.has(sym)?'<span class="m"></span>':""}</div>`; }).join("")}</div>`).join("")}</div>`;
 }
 
 /* ---------- 2. insiders ---------- */
@@ -904,7 +915,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-tab],[data-sec],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -914,6 +925,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.more){ more[t.dataset.more] = (more[t.dataset.more]||60) + 100; view(); }
   else if (t.dataset.alert != null && ALERTS_VIEW[+t.dataset.alert]){ const a = ALERTS_VIEW[+t.dataset.alert]; focusSheet(a.symbol, TYPE_CTX(a.type), a); }
   else if (t.dataset.arec != null && TRACK_VIEW[+t.dataset.arec]){ const r = TRACK_VIEW[+t.dataset.arec]; focusSheet(r.symbol, TYPE_CTX(r.type), {...r, sector:(D.companies[r.symbol]||{}).sector}); }
+  else if (t.dataset.heat){ heatBy = t.dataset.heat; view(); }
   else if (t.dataset.full){ fullProfile(t.dataset.full); }
   else if (t.dataset.sym){ drawer(t.dataset.sym, tab); }
   else if (t.dataset.sec){ sector=t.dataset.sec; tabs(); view(); if (t.classList.contains("row")) window.scrollTo(0,0); }
