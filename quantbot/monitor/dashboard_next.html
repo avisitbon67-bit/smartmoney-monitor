@@ -111,7 +111,7 @@ main{display:grid;gap:var(--gap);min-width:0}
 .panel::before,.sec::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;border:1px solid #9ab5d131;background:linear-gradient(145deg,#ffffff26,transparent 25%,transparent 80%,#ffffff34)}
 .panel::after,.sec::after{content:"";position:absolute;left:15px;top:0;width:52px;height:1px;background:linear-gradient(90deg,transparent,#23a6ff,transparent);box-shadow:0 0 7px #30bfffc4;pointer-events:none}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.sech{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:20px;font-weight:700;letter-spacing:-.4px;line-height:1.2}
+.sech{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.2}
 .sech svg{width:22px;height:22px;stroke:var(--blue);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sech .r{margin-inline-start:auto;font-size:12px;font-weight:600;color:var(--sub);letter-spacing:0;display:flex;align-items:center;gap:6px}
 .period{border:1px solid #fff;box-shadow:inset 0 0 0 1px #bfcce3;border-radius:9px;background:#f8fbffb3;padding:5px 9px;font-size:12px;color:var(--sub);font-weight:600}
@@ -158,6 +158,7 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .sbar b{position:absolute;top:0;bottom:0;border-radius:3px}
 
 /* ---------- overview: smart money (3D bars from real values) ---------- */
+.smart .sech{font-size:27px;letter-spacing:-.6px}
 .smart{background:radial-gradient(ellipse at 42% 67%,#fff9,transparent 58%),linear-gradient(147deg,#f7fbff,#e1ebf8 75%);padding-bottom:12px}
 .stage{--bh:160px;--bb:46px;min-height:250px;position:relative;direction:ltr;isolation:isolate;overflow:hidden;margin:0 -4px;perspective:750px}
 .floor{position:absolute;z-index:-1;bottom:2px;left:-20%;right:-20%;height:145px;background:linear-gradient(#b8ceeb58 1px,transparent 1px),linear-gradient(90deg,#b8ceeb58 1px,transparent 1px);background-size:27px 25px;transform:perspective(240px) rotateX(55deg);transform-origin:bottom;-webkit-mask-image:linear-gradient(0deg,#000,transparent);mask-image:linear-gradient(0deg,#000,transparent);pointer-events:none}
@@ -175,7 +176,9 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .blabel span{font-size:12px;font-weight:700;direction:rtl}
 .blabel.buy{left:3%;align-items:flex-start;color:#064acb;bottom:min(calc(var(--bb) + var(--bh) * var(--vb) / 100 - 6px),calc(100% - 58px))}
 .blabel.sell{right:2%;align-items:flex-end;color:#17243f;bottom:min(calc(var(--bb) + var(--bh) * var(--vs) / 100 - 6px),calc(100% - 58px))}
-.ratio{position:absolute;left:50%;transform:translateX(-50%);top:10px;background:linear-gradient(#fff,#e1ebfa);border:1px solid #fff;border-radius:8px;box-shadow:0 3px 7px #6686b037;padding:4px 7px;font-weight:800;font-size:12px;z-index:2;font-variant-numeric:tabular-nums}
+.measure{position:absolute;left:calc(50% - 1px);width:0;border-left:1.5px dashed #6b86ad;z-index:2}
+.measure::before,.measure::after{content:"";position:absolute;left:-5px;width:9px;border-top:1.5px solid #6b86ad}.measure::before{top:0}.measure::after{bottom:0}
+.ratio{position:absolute;left:50%;transform:translate(-50%,-50%);top:50%;background:linear-gradient(#fff,#e1ebfa);border:1px solid #fff;border-radius:8px;box-shadow:0 3px 7px #6686b037;padding:4px 7px;font-weight:800;font-size:12px;z-index:2;font-variant-numeric:tabular-nums}
 .smart-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--sub);border-top:1px solid #b4c9e067;padding-top:10px}
 
 /* markets panel */
@@ -601,10 +604,10 @@ function smartPanel(buy, sell){
   return `<section class="sec smart" aria-label="כסף חכם"><div class="sech">כסף חכם<span class="r"><span class="period"><span class="num">${days}</span> יום</span></span></div>
     ${mx > 0 ? `<div class="stage" role="img" aria-label="${esc(aria)}" style="--vb:${vb.toFixed(2)};--vs:${vs.toFixed(2)}">
       <div class="floor"></div><div class="plinth"></div>
-      <div class="bars"><div class="bar buy" style="--v:${vb.toFixed(3)}"></div><div class="bar sell" style="--v:${vs.toFixed(3)}"></div></div>
+      <div class="bars"><div class="bar buy" style="--v:${vb.toFixed(3)}"></div><div class="bar sell" style="--v:${vs.toFixed(3)}"></div>
+        ${ratio != null ? `<div class="measure" style="bottom:${Math.min(vb,vs).toFixed(2)}%;height:${Math.abs(vb-vs).toFixed(2)}%"><div class="ratio num" title="${esc(rtxt)}">×${ratio.toFixed(2)}</div></div>` : ""}</div>
       <div class="blabel buy"><span>קניות</span><strong>${usd(buy)}</strong></div>
       <div class="blabel sell"><span>מכירות</span><strong>${usd(sell)}</strong></div>
-      ${ratio != null ? `<div class="ratio" title="${esc(rtxt)}">×${ratio.toFixed(2)}</div>` : ""}
     </div>` : `<div class="empty">אין עסקאות קנייה או מכירה של בעלי עניין בתקופה ובסינון הזה.</div>`}
     <div class="smart-foot"><span>Form 4 · שוק פתוח</span><span>${esc(rtxt || "קניות מול מכירות")}</span></div></section>`;
 }
