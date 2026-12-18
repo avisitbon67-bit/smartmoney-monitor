@@ -274,6 +274,11 @@ def job_prices(store: MonitorStore, cfg: MonitorConfig, provider=None, now=None)
     have = store.db.execute("SELECT COUNT(DISTINCT symbol) FROM px_daily").fetchone()[0]
     period = "5y" if have < len(syms) * 0.8 else "1mo"
     rows = frames_to_rows(provider.fetch(syms, period), last)
+    if period != "5y":   # a symbol added later (e.g. the Nasdaq index) gets its full history once
+        known = {r[0] for r in store.db.execute("SELECT DISTINCT symbol FROM px_daily")}
+        new = [s for s in syms if s not in known]
+        if new:
+            rows += frames_to_rows(provider.fetch(new, "5y"), last)
     n = store.upsert("px_daily", ["symbol", "date", "open", "high", "low", "close", "volume"], rows)
     today = now.date().isoformat()
     if store.kv_get("calendar_day") != today and hasattr(provider, "calendar"):
