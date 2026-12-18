@@ -327,6 +327,9 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .wchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.wchip{font-size:11px;font-weight:700;border-radius:7px;padding:1px 7px;background:#eef3fb;color:var(--sub);border:1px solid #d3deee}
 .wchip.pos{color:var(--pos);background:#e3f4ec}.wchip.neg{color:var(--neg);background:#fbe7ea}
 .wbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;color:#fff;border-radius:12px;padding:10px 14px;min-height:24px;background:var(--blue,#1f4fd8)}
+.logo{display:block;height:clamp(34px,10vw,48px);width:auto;max-width:100%;filter:drop-shadow(0 1px 1px #6b4e0f40)}
+@media (min-width:620px){.logo{height:50px}}@media (min-width:920px){.logo{height:56px}}
+@media (max-width:365px){.logo{height:30px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -337,9 +340,8 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 <header>
   <div class="top">
     <div class="mstat" id="mstat" hidden></div>
-    <div class="brand" aria-label="Lord's Alerts – Private Market Desk">
-      <svg class="crown" viewBox="0 0 64 48" aria-hidden="true"><defs><linearGradient id="metal" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f8ead0"/><stop offset=".4" stop-color="#957551"/><stop offset=".62" stop-color="#e6d2b6"/><stop offset="1" stop-color="#574630"/></linearGradient></defs><path d="M5 14 18 24 32 4l14 20L59 14 52 42H12Z" fill="url(#metal)" stroke="#fff4dc" stroke-width="1.4"/><path d="m10 19 9 9 13-18 13 18 9-9-4 18H14Z" fill="#f0f5fc" stroke="#9f805d" stroke-width="1.2"/><path d="M14 43h36" stroke="#70573a" stroke-width="2"/></svg>
-      <div class="wordmark">Lord’s Alerts<small><span class="state" id="state" title="עדכון נתונים"></span>PRIVATE MARKET DESK</small></div>
+    <div class="brand" aria-label="Lord Investing – Lord's Alerts">
+      <div class="wordmark"><img class="logo" src="static/logo.png" alt="Lord Investing · Crypto &amp; Stocks" width="750" height="183"><small><span class="state" id="state" title="עדכון נתונים"></span>LORD'S ALERTS</small></div>
     </div>
     <div class="tools">
       <span class="demo" id="demo" hidden>נתוני דוגמה</span>
