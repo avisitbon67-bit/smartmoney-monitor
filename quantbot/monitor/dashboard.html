@@ -211,7 +211,8 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .cat strong{font-variant-numeric:tabular-nums;font-size:22px;line-height:1}
 .cat span:last-child{font-size:12.5px;white-space:nowrap;color:#0b1222;font-weight:600}
 .repline{display:flex;gap:7px;align-items:center;justify-content:space-between;border:1px solid #fff;border-radius:12px;background:linear-gradient(150deg,#eef3fbd0,#dce6f5d0);box-shadow:inset 0 0 0 1px #c1cfe38c;padding:10px 12px;font-size:12.5px;color:var(--sub);font-weight:600}
-.repline svg{width:18px;height:18px;stroke:var(--blue);fill:none;stroke-width:1.7}
+.repline svg{width:18px;height:18px;stroke:var(--blue);fill:none;stroke-width:1.7;flex:none}
+.repline .rl{margin-inline-end:auto}
 .repline strong{color:var(--ink);font-size:15px}
 
 /* heat map */
@@ -342,6 +343,28 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .splash-line{width:min(56vw,240px);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#18c7f4,#3f8cff,transparent);box-shadow:0 0 14px #2fb8ffcc}
 .splash-sub{font:700 13px/1 Georgia,serif;color:#53627a;letter-spacing:.04em;direction:ltr}
 @keyframes splashIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+/* ===== unfolded screen (620px and up): placement as in the approved open-fold reference (look unchanged) ===== */
+.sig{display:none}
+@media (min-width:620px){
+  /* header and sector chips run the full width, over the side menu's column */
+  header{margin-inline-start:calc(-1 * (var(--railw) + 12px))}
+  /* side panels: smart money wide on the left, markets on the right, same height */
+  .ovtop{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);align-items:stretch}
+  .ovtop .smart{display:flex;flex-direction:column}.ovtop .smart .stage{flex:1}
+  .ovtop .msub,.ovtop .msub~*{display:none}
+  /* smart money: title on the left with the period under it */
+  .smart .sech{flex-direction:column;align-items:flex-end;gap:6px;position:relative;z-index:3}
+  .smart .sech .r{margin:0}
+  .smart-foot{display:none}
+  .stage{margin-top:-40px}
+  /* markets: symbol, then price, then the change under it */
+  .mrow{grid-template-columns:minmax(0,1fr);gap:4px}
+  .mrow .sy,.mrow .pr,.mrow .chg{grid-column:1}
+  .mrow .chg{justify-self:start;margin-left:10px}
+  /* alert center filters across the full width */
+  section[aria-label="מרכז התראות"] .pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  section[aria-label="מרכז התראות"] .pills .pill{justify-content:center}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -661,7 +684,7 @@ function marketPanel(m, sec){
   const row = x => { const ch = x.vix ? ((D.quotes||{})["^VIX"] ? x.q.p*x.q.c/(1+x.q.c) : m.vix_chg_1d) : x.q.c;
     const txt = ch==null ? "–" : x.vix ? (ch>0?"+":"")+ch.toFixed(2) : pct(ch);
     const arrow = ch==null||ch===0 ? "" : ch>0 ? " ▲" : " ▼";
-    return `<button class="mrow" ${x.sec?`data-sec="${x.sec}" aria-label="סינון לפי ${esc(x.n)}"`:'tabindex="-1"'}><span class="sy" dir="auto">${esc(x.n)}<small>${esc(x.c)} · ${x.when||x.q.when}</small></span><span class="pr">${px2(x.q.p)}</span><span class="chg ${cls(ch)}">${txt}${arrow}</span></button>`; };
+    return `<button class="mrow" ${x.sec?`data-sec="${x.sec}" aria-label="סינון לפי ${esc(x.n)}"`:'tabindex="-1"'}><span class="sy" dir="auto">${esc(x.n)}<small>${esc(x.c)} · ${x.when||x.q.when}</small></span><span class="pr">${px2(x.q.p)}</span><span class="chg ${cls(ch)}">${txt}${arrow}</span><span class="sig ${cls(ch)}" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`; };
   const open = sec !== "all" || more.mkt;
   return idx.map(row).join("") + (secs.length ? `<div class="msub">סקטורים (ETF)</div>` + (open ? secs.map(row).join("") : "")
     + (sec === "all" ? `<button class="more" data-more="mkt" aria-expanded="${!!open}">${open ? "הסתר סקטורים ▴" : `הצג ${secs.length} סקטורים ▾`}</button>` : "") : "");
@@ -944,6 +967,9 @@ function chart(px, events){
     <path d="${area}" fill="url(#ga)"/>${line(px.s200,"#8fb0ff",1.3)}${line(px.s50,"#e08a1e",1.3)}${line(px.c,col,2)}${marks}</svg>
     <div class="legend"><span><i style="background:#e08a1e"></i>ממוצע 50</span><span><i style="background:#8fb0ff"></i>ממוצע 200</span><span><i style="background:#0a8f4e"></i>קנייה ▲</span><span><i style="background:#d23b3b"></i>מכירה ▼</span><span><i style="background:#e08a1e;border-radius:50%"></i>דוח</span></div>`;
 }
+(function(){ const place = () => { const r = document.querySelector(".rail"), m = document.getElementById("view");
+    if (!r || !m) return; r.style.top = window.innerWidth >= 620 ? Math.max(12, Math.round(m.getBoundingClientRect().top)) + "px" : ""; };
+  addEventListener("scroll", place, {passive:true}); addEventListener("resize", place); new MutationObserver(place).observe(document.body, {childList:true, subtree:true}); place(); })();
 (function(){ const sp = document.getElementById("splash"); if (!sp) return; const t0 = Date.now();
   const done = () => { sp.classList.add("hide"); setTimeout(()=>sp.remove(), 400); };
   const tick = () => { const v = document.getElementById("view"); if ((v && v.children.length && !v.querySelector(".empty:only-child")) || Date.now()-t0 > 3000) done(); else requestAnimationFrame(tick); };
