@@ -409,7 +409,7 @@ class TestCloud(unittest.TestCase):
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
                          ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos"])
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), [])
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos"])  # every run
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
         self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos"])   # 15/30-minute jobs only
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports"])
