@@ -704,3 +704,13 @@ class TestLiveQuotes(unittest.TestCase):
         self.assertAlmostEqual(q["EXMP"]["c"], 0.10)                                  # vs 12-07 close, not 12-04
         self.assertEqual(q["EXMP"]["session"], "2026-12-08")
         st.close()
+
+
+class TestFocusSheets(unittest.TestCase):
+    """Tapping a stock in a section opens that section's information, not the whole profile."""
+    def test_dashboard_has_section_sheets(self):
+        from pathlib import Path
+        h = (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text()
+        for key in ("focusSheet", "focusBody", "data-alert", "data-arec", "data-full", "drawer(t.dataset.sym, tab)",
+                    "כל דיווחי Form 4 ב-SEC", "לידיעה המלאה במקור", "fullProfile"):
+            self.assertIn(key, h)
