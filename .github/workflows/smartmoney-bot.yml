@@ -71,10 +71,25 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # videos: the owner's Instagram (optional). A refreshed token is written here and saved below.
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          MONITOR_SECRETS_OUT: ${{ runner.temp }}/secrets_out/new
         run: |
           CFG=monitor.toml; [ -f "$CFG" ] || CFG=monitor.example.toml
           python -m quantbot.monitor cloud-run --config "$CFG" --out site --force "${{ github.event.inputs.force }}"
           rm -rf state/edgar_cache
+
+      - name: Save a refreshed Instagram token as the repository secret
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.SECRETS_PAT }}          # fine-grained token: this repository, Secrets read/write
+        run: |
+          f="${{ runner.temp }}/secrets_out/IG_ACCESS_TOKEN"
+          if [ -s "$f" ]; then
+            if [ -n "$GH_TOKEN" ]; then gh secret set IG_ACCESS_TOKEN --repo "${{ github.repository }}" < "$f" && echo "Instagram token renewed";
+            else echo "::warning::Add the secret SECRETS_PAT so the bot can keep the Instagram token renewed (see docs/VIDEOS.he.md)"; fi
+            rm -f "$f"
+          fi
 
       - name: Save the bot's database
         if: always()

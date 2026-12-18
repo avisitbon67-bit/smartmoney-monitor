@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import collectors as C
 from . import wide as W
+from . import videos as V
 from .config import MonitorConfig, is_local
 from .db import MonitorStore
 from .payload import build_parts
@@ -26,7 +27,7 @@ log = logging.getLogger(__name__)
 HTML = Path(__file__).with_name("dashboard.html")
 # The next design, published side by side as preview.html until it is approved (production stays index.html).
 HTML_NEXT = Path(__file__).with_name("dashboard_next.html")
-JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide")
+JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos")
 
 
 def ui_version() -> str:
@@ -101,6 +102,7 @@ class Scheduler:
                  "funds_13f": lambda: C.job_funds(client, store, self.cfg),
                  "options": lambda: C.job_options(store, self.cfg, self.options_provider),
                  "wide": lambda: W.job_wide(client, store, self.cfg, self.price_provider),
+                 "videos": lambda: V.job_videos(store, self.cfg),
                  "reports": lambda: C.job_reports(client, store, self.cfg)}[job]()
             store.job_end(job, True, n, f"{n} new rows")
         except Exception as exc:  # noqa: BLE001 - a failing job must not kill the bot
