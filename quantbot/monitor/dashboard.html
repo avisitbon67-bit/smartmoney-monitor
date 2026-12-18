@@ -40,7 +40,7 @@ a{color:var(--info);text-decoration:none}
 .rail .menu{display:none}
 .sheet[hidden]{display:none}
 .sheet{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
-.sheet-in{width:100%;background:var(--rail);border-radius:14px 14px 0 0;padding:8px 0 calc(78px + env(safe-area-inset-bottom))}
+.sheet-in{width:100%;background:var(--rail);border-radius:22px 22px 0 0;border-top:1px solid var(--goldl);padding:10px 0 calc(100px + env(safe-area-inset-bottom))}
 .sheet-h{color:var(--sub);font-size:13px;padding:8px 20px 4px}
 .sheet button{all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;padding:12px 20px;font-size:16px;color:var(--text)}
 .sheet button.on{background:var(--pill)}
@@ -90,12 +90,12 @@ select.pill{appearance:none;background:var(--bg);color:var(--tab);font:inherit;f
 .row:active{background:var(--row2)}
 a.row{color:inherit;text-decoration:none}
 .row .nm{flex:1}
-.row .t{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .s{font-size:14px;color:var(--sub);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .row .s .clk{width:14px;height:14px;stroke:var(--neg);fill:none;stroke-width:2}
 .row .s .clk.live{stroke:var(--pos)}
 .row .v{text-align:left;flex:none;max-width:52%}
-.row .v .a{font-size:18px;font-weight:600}
+.row .v .a{font-size:17px;font-weight:700}
 .row .v .b{font-size:15px;margin-top:3px;white-space:nowrap}
 .row .wrapt{white-space:normal;line-height:1.35}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
@@ -175,6 +175,47 @@ td.sym{font-weight:700;cursor:pointer}
 .wall .ic{font-size:40px}.wall h2{margin:8px 0}.wall p{color:var(--sub);line-height:1.6}
 .acct{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--sep)}
 .acct div{padding:12px 18px;border-bottom:1px solid var(--sep)}.acct div span{display:block;color:var(--sub);font-size:13px}
+/* ===== Lord Gold layout: cards, chips, floating navigation ===== */
+.av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:800;letter-spacing:-.3px;
+  color:var(--gold);background:radial-gradient(circle at 30% 25%,#1d2b52,#0d1630);box-shadow:inset 0 0 0 1.5px var(--goldl);direction:ltr}
+.av.c-ins{color:#7fd6a8;box-shadow:inset 0 0 0 1.5px rgba(95,191,143,.45)}.av.c-inst{color:#9db8ff;box-shadow:inset 0 0 0 1.5px rgba(143,176,255,.45)}
+.av.c-opt{color:#e9a0ff;box-shadow:inset 0 0 0 1.5px rgba(214,140,255,.45)}.av.c-fund{color:var(--gold)}
+.av svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eyebrow{font-size:11.5px;letter-spacing:2.2px;color:var(--gold);font-weight:700;text-transform:uppercase}
+.hero{margin:14px 16px 4px;padding:20px;border-radius:20px;border:1px solid var(--gold);
+  background:linear-gradient(160deg,#16254a 0%,#0d1733 60%,#0a1226 100%);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset-inline-start:-40px;top:-40px;width:160px;height:160px;border-radius:50%;border:1px solid rgba(201,162,74,.18)}
+.hero .big{font-family:var(--serif);font-size:44px;font-weight:700;line-height:1.05;margin:8px 0 4px}
+.hero .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{font-size:12.5px;padding:5px 11px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--tab);white-space:nowrap}
+.chip b{color:var(--text)}
+.mcards{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:12px 16px 4px;scroll-snap-type:x mandatory}
+.mcard{all:unset;cursor:pointer;flex:none;width:128px;scroll-snap-align:start;padding:12px 14px;border-radius:16px;background:var(--row2);border:1px solid var(--goldl);box-sizing:border-box}
+.mcard .n{font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .p{font-family:var(--serif);font-size:21px;font-weight:700;margin:3px 0 6px;direction:ltr;text-align:right}
+.mcard .c{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:10px;direction:ltr}
+.mcard .c.pos{background:rgba(95,191,143,.14)}.mcard .c.neg{background:rgba(224,112,122,.14)}.mcard .c.mute{background:rgba(255,255,255,.06)}
+.qgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 16px 4px}
+.qtile{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 4px 12px;border-radius:16px;background:var(--row2);border:1px solid var(--line);font-size:12.5px;color:var(--tab);text-align:center}
+.qtile .av{width:40px;height:40px}.qtile b{font-family:var(--serif);font-size:18px;color:var(--text);line-height:1}
+.qtile:active{border-color:var(--gold)}
+.list{border-top:0;display:flex;flex-direction:column;gap:8px;padding:4px 16px}
+.list>.row,.list>a.row{border:1px solid var(--line);border-radius:16px;background:var(--row2);padding:12px 14px}
+.list>.row:active{border-color:var(--gold)}
+.list>.note,.list>.empty{padding:14px 4px}
+.drawer .list{padding:4px 12px}
+.sech{padding:22px 16px 10px}
+.tabs{gap:8px;padding:10px 14px;border-bottom:0;background:var(--hdr)}
+.tabs button{padding:7px 15px;border:1px solid var(--line);border-radius:18px;font-size:14.5px;border-bottom:1px solid var(--line)}
+.tabs button.on{background:var(--gold);color:#0a1226;border-color:var(--gold)}
+.kv{gap:8px;padding:8px 12px;border-top:0}
+.kv div{border:1px solid var(--line);border-radius:12px;background:var(--row2);padding:10px 12px;flex-direction:column;gap:2px;justify-content:flex-start}
+.kv div span:first-child{font-size:12.5px}.kv div span:last-child{font-size:16px;font-weight:700}
+.drawer{background:var(--bg)}
+.dh{border-radius:0 0 22px 22px;padding-bottom:14px}
+.pills{padding:8px 16px 4px}
+.mkt[hidden]{display:none}
+body .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:899px){.plans{grid-template-columns:1fr}}
 
 @media (max-width:899px){
@@ -183,14 +224,15 @@ td.sym{font-weight:700;cursor:pointer}
 }
 @media (max-width:600px){
   :root{--railw:0px}
-  .rail{top:auto;bottom:0;left:0;right:0;width:auto;height:auto;flex-direction:row;justify-content:space-around;align-items:stretch;
-    padding:6px 4px calc(6px + env(safe-area-inset-bottom));overflow:visible;border-top:1px solid var(--sep);z-index:46}
+  .rail{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:10px;right:10px;width:auto;height:auto;flex-direction:row;justify-content:space-around;align-items:stretch;
+    padding:7px 4px;overflow:visible;border:1px solid var(--goldl);border-radius:24px;background:rgba(7,13,28,.96);box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:46}
   .rail button{flex:1;padding:4px 0 2px;font-size:12px;gap:3px;min-width:0}
   .rail button .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .rail button .ic{width:56px;height:32px;border-radius:16px}.rail button svg{width:23px;height:23px}
   .rail .sec{display:none}.rail .menu{display:flex}
   .rail .lock{margin-inline-start:22px;margin-top:-4px}
-  main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  .qgrid{gap:8px;padding-inline:12px}.list{padding-inline:12px}.hero{margin-inline:12px}.mcards{padding-inline:12px}
   .drawer{inset-inline-start:0;z-index:47}
 }
 @media (max-width:380px){.rail button{font-size:10.5px}.rail button .ic{width:48px}}
@@ -404,7 +446,7 @@ function mkt(){
     <span>VIX <b class="num">${x1(lq("^VIX",m.vix,null,m.spy_date).p)}</b></span>
     <span>מעל ממוצע 200 <b class="num">${pc0(m.breadth_200)}</b></span>
     <span>חודש <b class="num ${cls(m.spy_ret_1m)}">${pct(m.spy_ret_1m)}</b></span>` : "";
-  $("#mkt").hidden = !m.label;
+  $("#mkt").hidden = !m.label || tab === "overview";
 }
 function render(){
   $("#demo").hidden = !D.demo;
@@ -432,7 +474,7 @@ function grid(id, cols, rows, m, def, limit=60){
     const sortable = cols.map((c,i)=>[c,i]).filter(([c])=>c.s && c.h);
     const sel = sortable.length ? `<div class="pills"><select class="pill" data-sortsel="${id}" aria-label="מיון">${sortable.map(([c,i])=>`<option value="${i}" ${i===st.i?"selected":""}>מיון: ${c.h}</option>`).join("")}</select>
       <button class="pill" data-sortdir="${id}">${st.asc?"עולה ▴":"יורד ▾"}</button></div>` : "";
-    return sel + `<div class="list">${rows.slice(0,n).map(r=>`<div class="row" data-sym="${esc(m.sym?m.sym(r):"")}" ${m.attr?m.attr(r):""}><div class="nm"><div class="t">${m.t(r)}</div><div class="s">${m.s(r)}</div></div>
+    return sel + `<div class="list">${rows.slice(0,n).map(r=>`<div class="row" data-sym="${esc(m.sym?m.sym(r):"")}" ${m.attr?m.attr(r):""}>${m.sym&&m.sym(r)?`<div class="av">${esc(m.sym(r))}</div>`:""}<div class="nm"><div class="t">${m.t(r)}</div><div class="s">${m.s(r)}</div></div>
       <div class="v"><div class="a">${m.a(r)}</div><div class="b">${m.b(r)}</div></div></div>`).join("")}</div>${rows.length>n?`<button class="more" data-more="${id}">עוד ${rows.length-n} ▾</button>`:""}`;
   }
   return `<div class="tw"><table data-tid="${id}"><thead><tr>${cols.map((c,i)=>`<th data-col="${i}" class="${i===st.i?"sorted"+(st.asc?" asc":""):""}" title="${esc(c.t||"")}">${c.h}</th>`).join("")}</tr></thead>
@@ -453,18 +495,28 @@ function overview(){
   const quotes = m.label ? [1] : [];
   const qrows = marketRows(m, sector);
   ALERTS_VIEW = A;
-  const feed = A.slice(0, more.feed||25).map((a,i)=>`<div class="row" data-sym="${esc(a.symbol)}" data-alert="${i}"><div class="nm"><div class="t">${esc(a.symbol)} <span class="tag">${esc(secName(a.sector))}</span></div>
-    <div class="s wrapt">${esc(a.text)}</div></div><div class="v"><div class="b"><span class="dot ${a.severity}"></span></div><div class="b mute num">${dm(a.date)}</div></div></div>`).join("");
+  const CAT = {insiders:["c-ins","insiders","בעלי עניין"], inst:["c-inst","inst","מוסדיים"], options:["c-opt","options","אופציות"], fund:["c-fund","fund","דוחות"]};
+  const feed = A.slice(0, more.feed||25).map((a,i)=>{ const k = CAT[TYPE_CTX(a.type)] || CAT.fund;
+    return `<div class="row" data-sym="${esc(a.symbol)}" data-alert="${i}"><div class="av ${k[0]}"><svg viewBox="0 0 24 24">${IC[k[1]]}</svg></div><div class="nm"><div class="t">${esc(a.symbol)} <span class="tag">${k[2]}</span></div>
+    <div class="s wrapt">${esc(a.text)}</div></div><div class="v"><div class="b"><span class="dot ${a.severity}"></span></div><div class="b mute num">${dm(a.date)}</div></div></div>`; }).join("");
   const ranked = syms.map(s=>[s,(D.scores[s]||{}).total]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
-  const rrow = ([s,v]) => { const t=(D.tech||{})[s]||{}; return `<div class="row" data-sym="${esc(s)}"><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(secName(D.companies[s].sector))}${t.trend?` | <span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>`:""}</div></div>
+  const rrow = ([s,v]) => { const t=(D.tech||{})[s]||{}; return `<div class="row" data-sym="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(secName(D.companies[s].sector))}${t.trend?` | <span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>`:""}</div></div>
     <div class="v"><div class="a num">${t.close?px2(lq(s,t.close,t.ret_1d,t.date).p):"–"}</div><div class="b ${cls(v)}">ציון <span class="num">${v>0?"+":""}${v.toFixed(2)}</span></div></div></div>`; };
-  return `<div class="kpis">
-      <div class="kpi"><div class="l">התראות חשובות (7 ימים)</div><div class="v num">${(D.alerts||[]).filter(a=>inScope(a.symbol)&&a.date>=since7&&a.severity==="high").length}</div></div>
-      <div class="kpi"><div class="l">קניות בעלי עניין (${D.settings.insider_days} יום)</div><div class="v num pos">${usd(buy)}</div></div>
-      <div class="kpi"><div class="l">מכירות בעלי עניין</div><div class="v num neg">${usd(sell)}</div></div>
-      <div class="kpi"><div class="l">דוחות ב-14 יום</div><div class="v num">${ern.length}</div></div></div>
+  const RL = {risk_on:"שוק חיובי",risk_off:"שוק שלילי",neutral:"שוק מעורב"};
+  const hi7 = (D.alerts||[]).filter(a=>inScope(a.symbol)&&a.date>=since7&&a.severity==="high");
+  const cnt = c => hi7.filter(a=>TYPE_CTX(a.type)===c).length;
+  return `<div class="hero"><div class="eyebrow">כסף חכם · ${D.settings.insider_days} יום</div>
+      <div class="big num pos">${usd(buy)}</div><div class="sub">קניות של בעלי עניין בחברות במעקב</div>
+      <div class="chips"><span class="chip">מכירות <b class="num neg">${usd(sell)}</b></span><span class="chip">התראות חשובות <b class="num">${hi7.length}</b></span>
+        <span class="chip">דוחות ב-14 יום <b class="num">${ern.length}</b></span>${m.label?`<span class="chip rg ${m.label}">${RL[m.label]}</span>`:""}</div></div>
+    ${quotes.length?`<div class="sech">שוק<span class="r">${liveNote()}</span></div><div class="mcards">${mcards(m, sector)}</div>`:""}
+    <div class="qgrid">
+      <button class="qtile" data-tab="insiders"><span class="av c-ins"><svg viewBox="0 0 24 24">${IC.insiders}</svg></span><b class="num">${cnt("insiders")}</b>בעלי עניין</button>
+      <button class="qtile" data-tab="inst"><span class="av c-inst"><svg viewBox="0 0 24 24">${IC.inst}</svg></span><b class="num">${cnt("inst")}</b>מוסדיים</button>
+      <button class="qtile" data-tab="options"><span class="av c-opt"><svg viewBox="0 0 24 24">${IC.options}</svg></span><b class="num">${cnt("options")}</b>אופציות</button>
+      <button class="qtile" data-tab="fund"><span class="av c-fund"><svg viewBox="0 0 24 24">${IC.fund}</svg></span><b class="num">${cnt("fund")}</b>דוחות</button>
+    </div>
     <div class="cols"><div>
-      ${quotes.length?`<div class="sec"><div class="sech">שוק וסקטורים<span class="r">${liveNote()}</span></div><div class="list">${qrows}</div></div>`:""}
       <div class="sec"><div class="sech">התראות</div>${pills([["imp","חשובות"],["high","גבוהות"],["all","הכול"]],"sev",sev)}
         <div class="list">${feed||'<div class="empty">אין התראות</div>'}</div>${A.length>(more.feed||25)?`<button class="more" data-more="feed">עוד התראות ▾</button>`:""}</div>
     </div><div>
@@ -484,6 +536,16 @@ function marketRows(m, sec){
   return items.map(x=>{ const ch = x.abs ? ((D.quotes||{})["^VIX"] ? x.q.p*x.q.c/(1+x.q.c) : m.vix_chg_1d) : x.q.c;
     return `<div class="row" ${x.sec?`data-sec="${x.sec}"`:""}><div class="nm"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.show||x.c)} | ${stamp(x.q)}</div></div>
     <div class="v"><div class="a num">${px2(x.q.p)}</div><div class="b num ${cls(ch)}">${ch==null?"–":x.abs?(ch>0?"+":"")+ch.toFixed(2):pct(ch)}</div></div></div>`; }).join("");
+}
+function mcards(m, sec){
+  if (!m.label) return "";
+  const items = [{n:"S&P 500",c:"SPY",q:lq("SPY",m.spy,m.spy_ret_1d,m.spy_date)}]
+    .concat(m.nasdaq!=null ? [{n:"נאסד\"ק 100",c:"QQQ",q:lq("QQQ",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date)}] : [])
+    .concat([{n:"VIX",c:"^VIX",q:lq("^VIX",m.vix,null,m.spy_date),vix:true}])
+    .concat((m.sectors||[]).filter(s=>sec==="all"||s.sector===sec).map(s=>({n:s.name,c:s.etf,sec:s.sector,q:lq(s.etf,s.close,s.ret_1d,s.date)})));
+  return items.map(x=>{ const ch = x.vix ? ((D.quotes||{})["^VIX"] ? x.q.p*x.q.c/(1+x.q.c) : m.vix_chg_1d) : x.q.c;
+    return `<button class="mcard" ${x.sec?`data-sec="${x.sec}"`:""}><div class="n">${esc(x.n)}</div><div class="p num">${px2(x.q.p)}</div>
+      <span class="c num ${cls(ch)}">${ch==null?"–":x.vix?(ch>0?"+":"")+ch.toFixed(2):pct(ch)}</span></button>`; }).join("");
 }
 function overviewLite(){
   const m = D.market || {};
@@ -923,7 +985,7 @@ document.addEventListener("click", e=>{
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
   const t = e.target.closest("[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
-  if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
+  if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
   else if (t.dataset.period){ period=t.dataset.period; view(); }
