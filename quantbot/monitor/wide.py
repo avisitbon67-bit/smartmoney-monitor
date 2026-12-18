@@ -29,6 +29,8 @@ from .parsing import parse_schedule13
 log = logging.getLogger(__name__)
 
 EXCHANGES = ("Nasdaq", "NYSE")
+# units, warrants, rights and preferred series are not stocks people search for (BRK-B or BF-B stay)
+_NOT_COMMON = re.compile(r"-(U|UN|UT|W|WS|WT|WI|R|RT|RI|P[A-Z]?|PR[A-Z]?)$")
 INS_FORMS = ("4", "4/A")
 HOLD_FORMS = ("SC 13D", "SC 13D/A", "SC 13G", "SC 13G/A", "SCHEDULE 13D", "SCHEDULE 13D/A", "SCHEDULE 13G", "SCHEDULE 13G/A")
 REP_FORMS = ("10-K", "10-Q", "8-K", "10-K/A", "10-Q/A")
@@ -61,20 +63,21 @@ def refresh_index(client, store: MonitorStore, today: date | None = None) -> int
     import json
 
     today = (today or date.today()).isoformat()
-    if store.kv_get("wide_index_day") == today and store.db.execute("SELECT 1 FROM wide_index LIMIT 1").fetchone():
+    if store.kv_get("wide_index_day2") == today and store.db.execute("SELECT 1 FROM wide_index LIMIT 1").fetchone():
         return 0
     js = json.loads(client._get("https://www.sec.gov/files/company_tickers_exchange.json"))
     fields = js["fields"]
     rows = []
     for rec in js["data"]:
         d = dict(zip(fields, rec))
-        if d.get("exchange") in EXCHANGES and d.get("ticker"):
+        tic = str(d.get("ticker") or "").upper().replace(".", "-")
+        if d.get("exchange") in EXCHANGES and tic and not _NOT_COMMON.search(tic):
             rows.append({"ticker": str(d["ticker"]).upper().replace(".", "-"), "cik": int(d["cik"]),
                          "name": d.get("name") or "", "exchange": d["exchange"]})
     if rows:
         store.db.execute("DELETE FROM wide_index")
         store.upsert("wide_index", ["ticker", "cik", "name", "exchange"], rows)
-        store.kv_set("wide_index_day", today)
+        store.kv_set("wide_index_day2", today)
     return len(rows)
 
 

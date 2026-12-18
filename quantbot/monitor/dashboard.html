@@ -1025,7 +1025,7 @@ async function liteProfile(sym){
   const edgarT = `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(sym)}&type=&dateb=&owner=include&count=40`;
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2>${esc(sym)}</h2><div class="sub" style="font-size:13px">${esc(nm2.n)}${nm2.x?" · "+nm2.x:""}</div></div></div>
-    <div class="quote"><span class="p num">${w.px?px2(w.px[0]):"–"}</span><span class="num ${cls(ch)}" style="font-size:18px">${pct(ch)}</span><span class="sub">${w.px?"סגירה "+dm(w.px[2]):"אין מחיר עדיין"}</span></div>
+    <div class="quote"><span class="p num">${w.px?px2(w.px[0]):"–"}</span><span class="num ${cls(ch)}" style="font-size:18px">${pct(ch)}</span><span class="sub">${w.px?"מחיר אחרון · "+dm(w.px[2]):"אין מחיר עדיין"}</span></div>
     <div class="sech">עסקאות בעלי עניין<span class="r">קניות ומכירות בשוק</span></div><div class="list">${ins||'<div class="note">אין עסקאות בשוק הפתוח ב-120 הימים האחרונים</div>'}</div>
     <div class="sech">חציית 5% (13D / 13G)</div><div class="list">${hold||'<div class="note">אין דיווחים בתקופה</div>'}</div>
     <div class="sech">דוחות</div><div class="list">${reps||'<div class="note">אין דוחות בתקופה</div>'}</div>
