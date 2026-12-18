@@ -756,3 +756,17 @@ class TestDesignPreview(unittest.TestCase):
         for key in ("data-tab", "data-sec", "data-alert", "data-full", "focusSheet", "initAuth"):
             self.assertIn(key, prev)                           # every existing behaviour is still there
         self.assertTrue(HTML.exists() and HTML_NEXT.exists())
+
+
+class TestWatchlist(unittest.TestCase):
+    """Personal portfolio: a section in both designs, stored per device and per member (own row only)."""
+    def test_watchlist_wired_in_both_templates(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        for name in ("dashboard.html", "dashboard_next.html"):
+            h = (root / "quantbot/monitor" / name).read_text()
+            for key in ('["watch","התיק שלי"]', "async function watch()", "data-wstar", "lord_watchlist", 'from("watchlists")', "watch:2"):
+                self.assertIn(key, h, name)
+        sql = (root / "supabase/migrations/20261218000000_watchlists.sql").read_text()
+        self.assertIn("enable row level security", sql)
+        self.assertIn("auth.uid() = user_id", sql)
