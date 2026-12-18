@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#eaf0fa">
+<meta name="theme-color" content="#e6eef9">
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light only">
 <meta name="darkreader-lock">
@@ -52,14 +52,19 @@ button,input,select{font:inherit;color:inherit}
 /* ---------- shell ---------- */
 .wrap{max-width:1500px;margin:0 auto;padding:10px var(--pad) calc(var(--navh) + 34px + env(safe-area-inset-bottom))}
 header{position:relative;z-index:5}
-.top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:62px;padding:4px 0 12px}
+.top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:66px;padding:8px 10px;margin:2px 0 12px;
+  border:1.5px solid #ffffffe6;border-radius:22px;background:linear-gradient(140deg,rgba(248,251,255,.94),rgba(226,234,247,.86) 60%,rgba(216,228,245,.92));
+  box-shadow:0 10px 26px rgba(38,66,112,.16),inset 0 1px 0 #fff,0 0 0 1px #9fc3f033;isolation:isolate}
+.top::after{content:"";position:absolute;left:18px;right:18px;bottom:-1px;height:1.5px;border-radius:2px;background:linear-gradient(90deg,transparent,#18c7f4 30%,#3f8cff 60%,transparent);box-shadow:0 0 10px #2fb8ff99;pointer-events:none}
+.top .tools::before{content:"";width:1px;height:30px;background:linear-gradient(#0000,#9fb6d6,#0000);margin-inline:2px}
 .mstat{display:flex;gap:6px;align-items:center;white-space:nowrap;background:linear-gradient(150deg,#f3f7fd,#dbe5f4);border:1px solid #fff;border-radius:99px;padding:8px 11px;font-size:11.5px;font-weight:600;box-shadow:inset 0 0 0 1px #d6e1f4;flex:none}
 .mstat .d{width:8px;height:8px;border-radius:50%;background:#c2a26a;box-shadow:0 0 8px #c2a26a66}
 .mstat.risk_on .d{background:#0a9a67;box-shadow:0 0 8px #39cb9866}.mstat.risk_off .d{background:#c63048;box-shadow:0 0 8px #e0516866}
-.brand{display:flex;align-items:center;gap:8px;direction:ltr;white-space:nowrap;min-width:0}
+.brand{display:flex;align-items:center;gap:9px;direction:ltr;white-space:nowrap;min-width:0;margin-inline:auto}
+.mark{height:clamp(34px,10vw,46px);width:auto;flex:none;filter:drop-shadow(0 2px 2px #6b4e0f55) drop-shadow(0 0 6px #ffd77a33)}
 .crown{width:40px;height:34px;flex:none;filter:drop-shadow(0 2px 2px #72532c38)}
-.wordmark{font:700 clamp(20px,5.4vw,34px)/1.04 Georgia,"Times New Roman",serif;letter-spacing:-.6px;color:var(--ink)}
-.wordmark small{display:flex;align-items:center;justify-content:center;gap:5px;font:600 8.5px/1.5 Arial,sans-serif;letter-spacing:2px;color:var(--sub);margin-top:2px}
+.wordmark{font:700 clamp(20px,5.6vw,32px)/1.02 Georgia,"Times New Roman",serif;letter-spacing:-.6px;color:#0b1430}
+.wordmark small{display:flex;align-items:center;justify-content:flex-start;gap:5px;font:700 clamp(7.5px,2.1vw,9.5px)/1.5 Arial,sans-serif;letter-spacing:2.2px;color:#3d4f6e;margin-top:3px}
 .state{width:6px;height:6px;border-radius:50%;background:var(--pos);display:inline-block}.state.off{background:var(--neg)}
 .tools{display:flex;align-items:center;gap:6px;flex:none}
 .iconbtn{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);border:1px solid #fff;border-radius:13px;background:var(--glass);box-shadow:var(--shadow);box-sizing:border-box;transition:transform var(--t-ctl)}
@@ -113,7 +118,8 @@ select.pill{appearance:none;-webkit-appearance:none;padding-inline-end:14px}
 main{display:grid;gap:var(--gap);min-width:0}
 .panel,.sec{position:relative;isolation:isolate;min-width:0;border:1.5px solid #ffffffe6;border-radius:var(--r-panel);background:var(--glass);box-shadow:var(--shadow);padding:15px;overflow:hidden;animation:fade var(--t-move) ease both}
 .panel::before,.sec::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;border:1px solid #9ab5d131;background:linear-gradient(145deg,#ffffff26,transparent 25%,transparent 80%,#ffffff34)}
-.panel::after,.sec::after{content:"";position:absolute;left:0;top:0;width:110px;height:2px;border-radius:2px;background:linear-gradient(90deg,#18c7f4,#4fb2ff 45%,transparent);box-shadow:0 0 9px #30bfffd0;pointer-events:none}
+.panel::after,.sec::after{content:"";position:absolute;left:0;top:0;width:120px;height:2px;border-radius:2px;background:linear-gradient(90deg,#18c7f4,#3f8cff 45%,transparent);box-shadow:0 0 10px #30bfffd8;pointer-events:none}
+.sec{box-shadow:var(--shadow),0 0 0 1px #8fc2ff26,0 14px 34px -18px #1f6fff40}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .sech{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.2}
 .sech svg{width:22px;height:22px;stroke:var(--blue);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -275,7 +281,7 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   .rail button svg{width:26px;height:26px}
   .rail button.x2{display:flex}.rail .menu{display:none}
   .drawer{inset-inline-start:calc(var(--railw) + 24px)}
-  .crown{width:46px;height:40px}.wordmark{font-size:31px}.wordmark small{font-size:9px}
+  .mark{height:48px}.wordmark{font-size:31px}.wordmark small{font-size:9.5px}.top{padding:9px 14px}
   .mstat{font-size:12.5px;padding:9px 13px}
   .ovtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.48fr);gap:var(--gap);align-items:start}
   .ovtop .smart{order:2}
@@ -295,7 +301,7 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   .wrap{padding-top:20px}
   .sec,.panel{padding:20px}
   .rail button{min-height:80px;font-size:14px}
-  .wordmark{font-size:35px}
+  .wordmark{font-size:34px}.mark{height:52px}
   .stage{--bh:222px;--bb:52px;min-height:318px;max-width:640px;margin-inline:auto}.bars{width:180px;gap:44px}.bar{width:62px}.plinth{bottom:31px;height:48px}
   .mrow{padding:16px 0}.mrow .pr{font-size:23px}.chg{font-size:12.5px}
   .cols.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -309,11 +315,11 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   .drawer{padding-inline:12px}.dh{margin-inline:-12px}
 }
 @media (max-width:719px){
-  .top:has(#q.open) .brand,.top:has(#q.open) .mstat{display:none}
+  .top:has(#q.open) .brand,.top:has(#q.open) .mstat,.top:has(#q.open) .tools::before{display:none}
   .top:has(#q.open) .tools{flex:1}.top:has(#q.open) #q{flex:1;width:auto}
 }
 @media (max-width:365px){
-  .wordmark{font-size:18px}.crown{width:30px;height:26px}.mstat{font-size:10.5px;padding:7px 8px}.iconbtn{width:42px;height:42px}
+  .wordmark{font-size:18px}.mark{height:30px}.top{padding:6px 7px;gap:5px}.mstat .d{display:none}.mstat{font-size:10.5px;padding:7px 8px}.iconbtn{width:42px;height:42px}
   .cat span:last-child{font-size:10.5px}.blabel strong{font-size:18px}.rail button{font-size:9.5px}
   .mrow{grid-template-columns:minmax(70px,1fr) minmax(62px,.8fr) minmax(64px,.8fr)}.chg{min-width:64px}
   .hrow{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -327,21 +333,31 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .wchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.wchip{font-size:11px;font-weight:700;border-radius:7px;padding:1px 7px;background:#eef3fb;color:var(--sub);border:1px solid #d3deee}
 .wchip.pos{color:var(--pos);background:#e3f4ec}.wchip.neg{color:var(--neg);background:#fbe7ea}
 .wbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;color:#fff;border-radius:12px;padding:10px 14px;min-height:24px;background:var(--blue,#1f4fd8)}
-.logo{display:block;height:clamp(34px,10vw,48px);width:auto;max-width:100%;filter:drop-shadow(0 1px 1px #6b4e0f40)}
-@media (min-width:620px){.logo{height:50px}}@media (min-width:920px){.logo{height:56px}}
-@media (max-width:365px){.logo{height:30px}}
+.splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;transition:opacity .3s ease,visibility .3s;
+  background:linear-gradient(118deg,transparent 0 30%,#ffffff8c 32%,transparent 36% 62%,#ffffff6b 64%,transparent 68%),radial-gradient(ellipse at 50% 42%,#ffffff 0,transparent 55%),linear-gradient(160deg,#eef3fb,#d6e2f2 60%,#e4ecf8)}
+.splash.hide{opacity:0;visibility:hidden;pointer-events:none}
+.splash-in{display:flex;flex-direction:column;align-items:center;gap:14px;animation:splashIn .55s cubic-bezier(.2,.85,.2,1) both}
+.splash-mark{width:min(34vw,150px);height:auto;filter:drop-shadow(0 6px 10px #6b4e0f55) drop-shadow(0 0 22px #ffd77a40)}
+.splash-name{font:700 clamp(20px,6.4vw,30px)/1 Arial,"Noto Sans Hebrew",sans-serif;letter-spacing:.14em;color:#0b1a4a;direction:ltr}
+.splash-line{width:min(56vw,240px);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#18c7f4,#3f8cff,transparent);box-shadow:0 0 14px #2fb8ffcc}
+.splash-sub{font:700 13px/1 Georgia,serif;color:#53627a;letter-spacing:.04em;direction:ltr}
+@keyframes splashIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <nav class="rail" id="rail" aria-label="מדורים"></nav>
 <div class="sheet" id="sheet" hidden></div>
+<div class="splash" id="splash" aria-hidden="true"><div class="splash-in">
+  <img class="splash-mark" src="static/mark.png" alt="" width="153" height="183"><div class="splash-name">LORD INVESTING</div><div class="splash-line"></div>
+  <div class="splash-sub">Lord’s Alerts</div></div></div>
 <div class="wrap">
 <header>
   <div class="top">
     <div class="mstat" id="mstat" hidden></div>
-    <div class="brand" aria-label="Lord Investing – Lord's Alerts">
-      <div class="wordmark"><img class="logo" src="static/logo.png" alt="Lord Investing · Crypto &amp; Stocks" width="750" height="183"><small><span class="state" id="state" title="עדכון נתונים"></span>LORD'S ALERTS</small></div>
+    <div class="brand" aria-label="Lord’s Alerts by Lord Investing">
+      <img class="mark" src="static/mark.png" alt="" width="153" height="183">
+      <div class="wordmark">Lord’s Alerts<small><span class="state" id="state" title="עדכון נתונים"></span>BY LORD INVESTING</small></div>
     </div>
     <div class="tools">
       <span class="demo" id="demo" hidden>נתוני דוגמה</span>
@@ -928,6 +944,10 @@ function chart(px, events){
     <path d="${area}" fill="url(#ga)"/>${line(px.s200,"#8fb0ff",1.3)}${line(px.s50,"#e08a1e",1.3)}${line(px.c,col,2)}${marks}</svg>
     <div class="legend"><span><i style="background:#e08a1e"></i>ממוצע 50</span><span><i style="background:#8fb0ff"></i>ממוצע 200</span><span><i style="background:#0a8f4e"></i>קנייה ▲</span><span><i style="background:#d23b3b"></i>מכירה ▼</span><span><i style="background:#e08a1e;border-radius:50%"></i>דוח</span></div>`;
 }
+(function(){ const sp = document.getElementById("splash"); if (!sp) return; const t0 = Date.now();
+  const done = () => { sp.classList.add("hide"); setTimeout(()=>sp.remove(), 400); };
+  const tick = () => { const v = document.getElementById("view"); if ((v && v.children.length && !v.querySelector(".empty:only-child")) || Date.now()-t0 > 3000) done(); else requestAnimationFrame(tick); };
+  requestAnimationFrame(tick); })();
 /* ---------- personal portfolio ("התיק שלי"): symbols kept on this device, and in the member's account when signed in ---------- */
 let WL = wlLoad(), DRSYM = null;
 function wlLoad(){ try { const a = JSON.parse(localStorage.getItem("lord_watchlist") || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x==="string").slice(0,100) : []; } catch(e) { return []; } }
