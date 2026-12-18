@@ -167,8 +167,11 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
             target.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         html = render_html(None, mode="static")
         from .server import HTML_NEXT
-        if HTML_NEXT.exists():
+        if HTML_NEXT.exists():                 # a design waiting for approval is published next to the app
             (out / "preview.html").write_text(render_html(None, mode="static", template=HTML_NEXT), encoding="utf-8")
+        else:                                  # nothing pending: old preview links lead to the app
+            (out / "preview.html").write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./">'
+                                              '<script>location.replace("./")</script><a href="./">Lord\'s Alerts</a>', encoding="utf-8")
     else:
         html = render_html(None, mode="members", auth=members.public())
     (out / "index.html").write_text(html, encoding="utf-8")
