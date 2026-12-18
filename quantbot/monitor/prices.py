@@ -47,10 +47,19 @@ class YFinancePrices:
 
     def last_two(self, symbols: list[str]) -> dict[str, tuple[float, float | None, str]]:
         """Last close, the close before it and the date, per symbol (for the light scan of every stock)."""
+        import yfinance as yf  # lazy
+
         out: dict[str, tuple[float, float | None, str]] = {}
-        for s, d in self.fetch(symbols, "5d").items():
-            c = d["close"]
-            out[s] = (float(c.iloc[-1]), float(c.iloc[-2]) if len(c) > 1 else None, str(pd.Timestamp(c.index[-1]).date()))
+        # one request for the whole batch (Yahoo's batch download runs the symbols in parallel threads)
+        df = yf.download(symbols, period="5d", interval="1d", auto_adjust=True, group_by="ticker", threads=16, progress=False)
+        for s in symbols:
+            try:
+                d = df[s] if isinstance(df.columns, pd.MultiIndex) else df
+            except KeyError:
+                continue
+            c = d.rename(columns=str.lower)["close"].dropna()
+            if len(c):
+                out[s] = (float(c.iloc[-1]), float(c.iloc[-2]) if len(c) > 1 else None, str(pd.Timestamp(c.index[-1]).date()))
         return out
 
     def quotes(self, symbols: list[str]) -> dict[str, tuple[float, str]]:
