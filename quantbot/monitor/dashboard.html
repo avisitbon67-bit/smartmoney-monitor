@@ -982,7 +982,7 @@ document.addEventListener("click", e=>{
   if (e.target.closest("[data-close]")) { closeDrawer(); return; }
   if (e.target.closest("[data-sheet]")) { $("#sheet").hidden = !$("#sheet").hidden; return; }
   if (e.target.id === "sheet") { $("#sheet").hidden = true; return; }
-  if (e.target.closest("#sheet [data-tab]")) $("#sheet").hidden = true;
+  if (e.target.closest("[data-tab]")) $("#sheet").hidden = true;    // any section button (bottom bar too) closes the "more" menu
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
