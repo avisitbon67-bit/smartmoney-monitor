@@ -850,3 +850,20 @@ class TestWideScan(unittest.TestCase):
         self.assertEqual([r[0] for r in parts["search"]["rows"]], ["ACME", "TRK"])
         self.assertEqual(parts["wide/A"]["px"]["ACME"][:2], [11.0, 0.1])
         self.assertNotIn("TRK", parts.get("wide/T", {}).get("px", {}))          # tracked stocks keep their full data
+
+
+class TestWidePrices(unittest.TestCase):
+    def test_daily_prices_once_per_session(self):
+        from quantbot.monitor import wide
+        st = MonitorStore(":memory:")
+        wide.ensure_schema(st)
+        st.upsert("wide_index", ["ticker", "cik", "name", "exchange"], [{"ticker": "ACME", "cik": 1, "name": "Acme", "exchange": "NYSE"}])
+
+        class P:
+            calls = 0
+            def last_two(self, syms):
+                P.calls += 1
+                return {s: (11.0, 10.0, "2026-12-17") for s in syms}
+        self.assertEqual(wide.refresh_prices(st, P(), set()), 1)          # no explicit time: uses now in New York
+        self.assertEqual(wide.refresh_prices(st, P(), set()), 0)          # same session: not again
+        self.assertEqual(P.calls, 1)

@@ -284,9 +284,11 @@ def _store_13(store: MonitorStore, it: dict, text: str) -> int:
 
 # ------------------------------------------------------------------ prices, once a day
 def refresh_prices(store: MonitorStore, provider, skip: set[str], now: datetime | None = None) -> int:
+    from zoneinfo import ZoneInfo
+
     from .prices import last_complete_session
 
-    session = last_complete_session(now)
+    session = last_complete_session(now or datetime.now(ZoneInfo("America/New_York")))
     key = session.isoformat() if hasattr(session, "isoformat") else str(session)
     if store.kv_get("wide_px_day") == key or provider is None or not hasattr(provider, "last_two"):
         return 0
