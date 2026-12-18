@@ -4,7 +4,8 @@ The owner posts the same videos to Instagram and TikTok, so one source is enough
 (Instagram API with Instagram Login, for professional accounts) lists the account's media with a
 permanent link and a thumbnail; the app plays each video through Instagram's embed player.
 
-Access: a long-lived Instagram user token in the secret ``IG_ACCESS_TOKEN`` (valid 60 days). The bot
+Access, either way: a Facebook page token ("EAA...", Instagram API with Facebook Login; it does not
+expire and needs no refresh), or a long-lived Instagram user token in the secret ``IG_ACCESS_TOKEN`` (valid 60 days). The bot
 refreshes it about once a week; when Instagram returns a different token, it is written to the file
 named by ``MONITOR_SECRETS_OUT`` and the workflow stores it back in the repository secret. The token is
 never logged, published or kept in the database.
@@ -25,6 +26,7 @@ from .db import MonitorStore
 log = logging.getLogger(__name__)
 
 API = "https://graph.instagram.com"
+FB_API = "https://graph.facebook.com/v21.0"   # Instagram API with Facebook Login (page token, "EAA...")
 FIELDS = "id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp"
 KEEP = 300                       # newest videos kept and published
 REFRESH_EVERY = timedelta(days=7)
@@ -90,13 +92,37 @@ def refresh_token(store: MonitorStore, token: str, now: datetime | None = None, 
     return new
 
 
+def _fb_ig_user(store: MonitorStore, token: str, fetch=_get_json) -> str | None:
+    """The Instagram professional account linked to the Facebook page (page token or user token)."""
+    try:
+        js = fetch(f"{FB_API}/me?" + urllib.parse.urlencode({"fields": "instagram_business_account", "access_token": token}))
+        ig = (js.get("instagram_business_account") or {}).get("id")
+        if not ig:   # a user token: look through the user's pages
+            js = fetch(f"{FB_API}/me/accounts?" + urllib.parse.urlencode({"fields": "instagram_business_account", "access_token": token}))
+            ig = next((p["instagram_business_account"]["id"] for p in js.get("data", []) if p.get("instagram_business_account")), None)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("instagram account lookup: %s", type(exc).__name__)
+        return store.kv_get("ig_user_id")
+    if ig:
+        store.kv_set("ig_user_id", ig)
+    return ig
+
+
 def job_videos(store: MonitorStore, cfg=None, fetch=_get_json, pages: int = 3) -> int:
     ensure_schema(store)
     token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
     if not token:
         return 0                                     # not connected yet
-    token = refresh_token(store, token, fetch=fetch)
-    url = f"{API}/me/media?" + urllib.parse.urlencode({"fields": FIELDS, "limit": 50, "access_token": token})
+    params = {"fields": FIELDS, "limit": 50, "access_token": token}
+    if token.startswith("EAA"):                      # Facebook Login: a page token, never expires, no refresh
+        ig = _fb_ig_user(store, token, fetch=fetch)
+        if not ig:
+            log.warning("instagram: no Instagram account is linked to the Facebook page")
+            return 0
+        url = f"{FB_API}/{ig}/media?" + urllib.parse.urlencode(params)
+    else:                                            # Instagram Login: refreshed weekly
+        params["access_token"] = token = refresh_token(store, token, fetch=fetch)
+        url = f"{API}/me/media?" + urllib.parse.urlencode(params)
     rows: list[dict] = []
     for _ in range(pages):                           # newest first; three pages = 150 posts
         try:
