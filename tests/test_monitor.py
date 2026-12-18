@@ -731,3 +731,28 @@ class TestNasdaqHeat(unittest.TestCase):
         h = (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text()
         self.assertIn('data-heat="chg"', h)
         self.assertIn("QQQ", h)
+
+
+class TestDesignPreview(unittest.TestCase):
+    """The new design ships as preview.html next to the unchanged production page until it is approved."""
+    def test_export_writes_preview_and_keeps_index(self):
+        import tempfile
+        from quantbot.monitor import cli
+        from quantbot.monitor.config import load_monitor_config
+        from quantbot.monitor.db import MonitorStore
+        from quantbot.monitor.demo import build_demo
+        from quantbot.monitor.server import HTML, HTML_NEXT
+        cfg = load_monitor_config(None)
+        st = MonitorStore(":memory:")
+        build_demo(st, cfg, seed=3)
+        with tempfile.TemporaryDirectory() as d:
+            out = cli.export_site(st, cfg, d)
+            idx = (out / "index.html").read_text(encoding="utf-8")
+            prev = (out / "preview.html").read_text(encoding="utf-8")
+        self.assertIn("Lord's Alerts", idx)
+        self.assertNotIn("smartPanel", idx)                    # production untouched
+        self.assertIn("smartPanel", prev)                      # the new overview
+        self.assertIn('const UI = ""', prev)                   # the preview never auto-reloads into production
+        for key in ("data-tab", "data-sec", "data-alert", "data-full", "focusSheet", "initAuth"):
+            self.assertIn(key, prev)                           # every existing behaviour is still there
+        self.assertTrue(HTML.exists() and HTML_NEXT.exists())
