@@ -408,13 +408,13 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course"])
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course"])  # every run
+                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news"])
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course", "news"])  # every run
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
-        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course"])   # 15/30-minute jobs only
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos", "course"])
+        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course", "news"])   # 15/30-minute jobs only
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos", "course", "news"])
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course"})
+        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
@@ -989,3 +989,46 @@ class TestCourse(unittest.TestCase):
         with mock.patch.dict(os.environ, {"VIMEO_TOKEN": ""}):
             self.assertEqual(self.c.job_course(self.st), 0)
         self.assertEqual(self.c.build_course_part(self.st)["lessons"], [])
+
+
+class TestTelegramNews(unittest.TestCase):
+    """Channel posts become news cards: headline, tickers, figures, link back; AI summary once per post."""
+    PAGE = ('<div class="tgme_widget_message js-widget_message" data-post="interactiveil/101" x>'
+            '<div class="tgme_widget_message_text js-message_text" dir="auto"><b>אנבידיה (NVDA) זינקה אחרי הדוחות</b><br/>'
+            'המניה עלתה 6.4% במסחר המוקדם. <a href="https://www.interactive.co.il/x">לכתבה</a></div>'
+            '<a class="tgme_widget_message_date" href="https://t.me/interactiveil/101"><time datetime="2026-12-18T15:40:00+00:00">15:40</time></a></div>'
+            '<div class="tgme_widget_message" data-post="interactiveil/102" x><div class="tgme_widget_message_video"></div></div>')
+
+    def setUp(self):
+        from quantbot.monitor import tgnews
+        self.n = tgnews
+        self.st = MonitorStore(":memory:")
+
+    def test_parse_and_extract(self):
+        posts = self.n.parse_channel(self.PAGE)
+        self.assertEqual([p["id"] for p in posts], [101])                       # video-only post skipped
+        self.assertEqual(posts[0]["headline"], "אנבידיה (NVDA) זינקה אחרי הדוחות")
+        self.assertEqual(posts[0]["link"], "https://www.interactive.co.il/x")
+        self.assertEqual(self.n.tickers(posts[0]["text"]), ["NVDA"])
+        self.assertEqual(self.n.figures(posts[0]["text"]), [{"v": "+6.4%", "l": "", "d": "pos"}])
+
+    def test_ai_summary_once_per_post_and_key_never_published(self):
+        calls = []
+        def summ(post, key):
+            calls.append(post["id"])
+            return {"headline": "שבבים: זינוק אחרי דוחות", "summary": "סיכום במילים שלנו.", "tickers": ["NVDA", "bad ticker"],
+                    "figures": [{"v": "+6.4%", "l": "במסחר המוקדם", "d": "pos"}]}
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-secret"}):
+            self.assertEqual(self.n.job_tgnews(self.st, fetch=lambda u: self.PAGE, summ=summ), 1)
+            self.assertEqual(self.n.job_tgnews(self.st, fetch=lambda u: self.PAGE, summ=summ), 0)
+        self.assertEqual(calls, [101])
+        part = self.n.build_news_part(self.st)
+        self.assertEqual(part["news"][0]["h"], "שבבים: זינוק אחרי דוחות")
+        self.assertEqual(part["news"][0]["tk"], ["NVDA"])
+        self.assertNotIn("sk-secret", json.dumps(part))
+
+    def test_without_key_uses_extracted_fields(self):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
+            self.n.job_tgnews(self.st, fetch=lambda u: self.PAGE, summ=lambda p, k: self.fail("no AI without a key"))
+        x = self.n.build_news_part(self.st)["news"][0]
+        self.assertFalse(x["ai"]); self.assertEqual(x["f"][0]["v"], "+6.4%"); self.assertEqual(x["url"], "https://t.me/interactiveil/101")
