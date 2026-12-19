@@ -226,6 +226,7 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
     store.upsert("wide_hold", ["accession", "ticker", "form", "filing_date", "holder", "pct", "shares", "url"], whold)
     store.upsert("wide_rep", ["accession", "ticker", "form", "filing_date", "url"], wrep)
 
+    store.kv_set("ig_username", "lordinvesting.demo")   # demo profile link
     # news cards (made up; demo only)
     from .tgnews import ensure_schema as _ns
     _ns(store)

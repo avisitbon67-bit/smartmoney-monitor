@@ -212,6 +212,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     full = {**core, "insiders": insiders, "holders": holders, "funds": funds, "reports": reports}
     core["alerts"] = build_alerts(full, cfg, today)
     core["track"] = evaluate(store, closes) if with_track else None
+    core["social"] = core_social(store)          # the owner's Instagram / TikTok profiles
     parts = {"core": core, "insiders": {"insiders": insiders[:3000]},
              "inst": {"holders": holders, "funds": funds[:4000]},
              "reports": {"reports": reports, "quarters": quarters}}
@@ -252,6 +253,15 @@ def live_quotes(store: MonitorStore, closes: dict) -> dict[str, dict]:
         p0 = float(prev.iloc[-1])
         out[r["symbol"]] = {"p": r["price"], "c": r["price"] / p0 - 1.0, "ts": r["ts"], "session": r["session"]}
     return out
+
+
+TIKTOK = ""          # the owner's TikTok username (without @); empty hides the TikTok link
+
+
+def core_social(store: MonitorStore) -> dict:
+    """The owner's social profiles, shown above the videos."""
+    ig = store.kv_get("ig_username") or ""
+    return {"instagram": ig, "tiktok": TIKTOK}
 
 
 def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = None, demo: bool = False) -> dict:
