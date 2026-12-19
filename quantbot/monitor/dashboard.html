@@ -1387,9 +1387,9 @@ function account(){
   const active = LEVEL > 0, end = subRow ? new Date(subRow.current_period_end) : null;
   return `${msgBox()?`<div style="padding:12px 18px 0">${msgBox()}</div>`:""}<div class="sec"><div class="sech">החשבון שלי</div><div class="acct">
       <div><span>שם</span>${esc(m.full_name||"")}</div><div><span>אימייל</span>${esc(u.email||"")}</div>
-      <div><span>מסלול</span>${active ? `<b class="pos">${esc(plan.n)}</b> · ${subRow.period==="yearly"?"שנתי":"חודשי"}` : '<span class="mute">אין מנוי פעיל</span>'}</div>
-      <div><span>${subRow && subRow.period==="monthly" ? "חיוב הבא / בתוקף עד" : "בתוקף עד"}</span>${end ? end.toLocaleDateString("he-IL") : "–"}</div></div>
-    <div class="pills"><button class="pill" data-goto="plans">${active ? "שינוי מסלול" : "בחירת מסלול"}</button><button class="pill" id="logout">התנתקות</button></div>
+      <div><span>מסלול</span>${OWNER ? '<b class="pos">בעלים – גישה מלאה</b>' : active && plan ? `<b class="pos">${esc(plan.n)}</b> · ${subRow.period==="yearly"?"שנתי":"חודשי"}` : '<span class="mute">אין מנוי פעיל</span>'}</div>
+      <div><span>${subRow && subRow.period==="monthly" ? "חיוב הבא / בתוקף עד" : "בתוקף עד"}</span>${OWNER ? "ללא הגבלה" : end ? end.toLocaleDateString("he-IL") : "–"}</div></div>
+    <div class="pills">${OWNER ? "" : `<button class="pill" data-goto="plans">${active ? "שינוי מסלול" : "בחירת מסלול"}</button>`}<button class="pill" id="logout">התנתקות</button></div>
     <div class="note">ביטול הוראת קבע חודשית: דרך הקבלה מ-Grow שנשלחה למייל, או בפנייה אלינו. הגישה נשארת עד סוף התקופה ששולמה.</div></div>
     ${pushPanel()}${active ? "" : plansView()}`;
 }
