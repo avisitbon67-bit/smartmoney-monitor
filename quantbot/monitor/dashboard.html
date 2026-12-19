@@ -852,10 +852,9 @@ function overview(){
   const cnt = c => hi7.filter(a=>TYPE_CTX(a.type)===c).length;
   const cat = (k, lbl) => `<button class="cat" data-tab="${k}" aria-label="${lbl}: ${cnt(k)} התראות חשובות"><span class="av ${CAT[k][0]}"><svg viewBox="0 0 24 24">${IC[k]}</svg></span><strong>${cnt(k)}</strong><span>${lbl}</span></button>`;
   return `<div class="ovtop ovlite">
-      ${smartPanel(buy, sell)}
+      ${bullBearPanel()}
       ${indicesPanel() || (m.label ? `<section class="sec" aria-label="שווקים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, sector)}</section>` : "")}
     </div>
-    ${bullBearPanel()}
     <section class="sec" aria-label="התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.bell}</svg>התראות<span class="r"><span class="badge-blue"><span class="num">${hi7.length}</span> חשובות</span></span></div>
       <div class="cats">${cat("insiders","בעלי עניין")}${cat("inst","מוסדיים")}${cat("options","אופציות")}${cat("fund","דוחות")}</div>
       <div class="repline"><span style="display:flex;gap:7px;align-items:center"><svg viewBox="0 0 24 24">${IC.cal}</svg>דוחות ב-14 יום</span><strong class="num">${ern.length}</strong></div>
@@ -948,8 +947,7 @@ function smartTotals(){
 }
 function overviewLite(){
   const m = D.market || {}, sm = smartTotals();
-  return `<div class="ovtop ovlite">${smartPanel(sm.buy, sm.sell)}${indicesPanel() || `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, "all")}</section>`}</div>
-    ${bullBearPanel()}
+  return `<div class="ovtop ovlite">${bullBearPanel()}${indicesPanel() || `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, "all")}</section>`}</div>
     ${paywall(3)}`;
 }
 let heatBy = "chg";
