@@ -286,6 +286,22 @@ def job_quotes(store: MonitorStore, cfg: MonitorConfig, provider=None, now=None,
 
 
 # ----------------------------------------------------------------------------------
+# Major US indices and their futures (Yahoo, ~15 min delayed), shown free on the overview, like a quotes app.
+INDICES = [("^DJI", "דאו ג'ונס 30", "US30"), ("^GSPC", "S&P 500", "US500"), ("^IXIC", 'נאסד"ק', "IXIC"),
+           ("^NDX", 'נאסד"ק 100', "NDX"), ("^RUT", "ראסל 2000", "US2000"), ("^VIX", "S&P 500 VIX", "VIX")]
+FUTURES = [("YM=F", "דאו ג'ונס 30", "US30"), ("ES=F", "S&P 500", "US500"), ("NQ=F", 'נאסד"ק 100', "USTECH"),
+           ("RTY=F", "ראסל 2000", "US2000"), ("VX=F", "S&P 500 VIX", "VX"), ("EMD=F", "S&P MidCap 400", "DM")]
+
+
+def job_indices(store: MonitorStore, cfg: MonitorConfig, provider=None) -> int:
+    """Last value, previous close and date of every index and future (futures trade almost around the clock)."""
+    provider = provider or YFinancePrices()
+    got = provider.last_two([s for s, _, _ in INDICES + FUTURES])
+    store.kv_set("indices", {s: list(v) for s, v in got.items()})
+    return len(got)
+
+
+# ----------------------------------------------------------------------------------
 def job_prices(store: MonitorStore, cfg: MonitorConfig, provider=None, now=None) -> int:
     """Daily bars for the companies, the 11 sector ETFs, SPY and VIX (5 years first, then the last month),
     plus each company's next earnings date once a day."""

@@ -207,7 +207,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
             "quotes": quotes,
             "scores": scores, "fundamentals": fundamentals, "sector_medians": sec_med,
             "insider_summary": insider_summary, "options": options, "last_report": last_report,
-            "earnings_cal": cal, "fund_names": cfg.funds,
+            "earnings_cal": cal, "fund_names": cfg.funds, "indices": indices_block(store),
             "settings": {"insider_days": cfg.insider_days, "holders_days": cfg.holders_days,
                          "options_provider": cfg.options.provider}}
     full = {**core, "insiders": insiders, "holders": holders, "funds": funds, "reports": reports}
@@ -239,6 +239,24 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     parts["news"] = build_news_part(store)       # Telegram news as infographic cards
     parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
     return {k: _clean(v) for k, v in parts.items()}
+
+
+def indices_block(store: MonitorStore) -> dict:
+    """{"idx": [...], "fut": [...]}: name, code, value, change and date of each index and future we have."""
+    from .collectors import FUTURES, INDICES
+    got = store.kv_get("indices", {}) or {}
+
+    def rows(lst):
+        out = []
+        for sym, name, code in lst:
+            v = got.get(sym)
+            if not v or v[0] is None:
+                continue
+            close, prev, day = v
+            out.append({"s": sym, "n": name, "c": code, "v": close, "d": day,
+                        "ch": None if prev in (None, 0) else close - prev, "pc": None if prev in (None, 0) else close / prev - 1})
+        return out
+    return {"idx": rows(INDICES), "fut": rows(FUTURES)}
 
 
 def live_quotes(store: MonitorStore, closes: dict) -> dict[str, dict]:

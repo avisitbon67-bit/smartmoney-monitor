@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
 BUCKET = "data"
-BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run")
+BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run", "indices")
 INSIDER_ALERTS = ("insider_buy", "insider_sell", "insider_cluster")
 
 
@@ -48,6 +48,10 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
     base = {k: core.get(k) for k in BASE_KEYS}
     market_syms = {"SPY", "^VIX", "QQQ"} | {s.get("etf") for s in (core.get("market") or {}).get("sectors", [])}
     base["quotes"] = {k: v for k, v in (core.get("quotes") or {}).items() if k in market_syms}
+    # the overview's smart-money bars are free: insider buys and sells summed over all tracked companies
+    isum = core.get("insider_summary") or {}
+    base["smart"] = {"buy": sum((v or {}).get("buy") or 0 for v in isum.values()),
+                     "sell": sum((v or {}).get("sell") or 0 for v in isum.values())}
     # "התיק שלי" is free: last close and day change of every listed company (no scores, no indicators)
     base["px1"] = {s: {k: t.get(k) for k in ("close", "ret_1d", "date")} for s, t in (core.get("tech") or {}).items()}
     scores = core.get("scores") or {}
