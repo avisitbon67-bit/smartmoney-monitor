@@ -31,6 +31,10 @@ CHANNELS = (("interactiveil", "אינטראקטיב ישראל", False), ("Tradi
             ("Bizportal_il", "ביזפורטל", True))
 KEEP = 200
 RULES = 2          # bump when the news check changes: posts of the checked channels are judged again
+FEATURE_RULES = 1  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
+FEATURE_TEXT = ('ידיעה היא רק דיווח על משהו שקרה או פורסם עכשיו: נתון כלכלי, החלטת ריבית, דוח של חברה, עסקה, הנפקה, תנועה חדה במחיר, '
+                'הודעה רשמית או אירוע עם תאריך. אינם ידיעה: כתבות מגזין, כתבות עומק, טורי דעה, פרשנות, ניתוחי מגמות ארוכות טווח, '
+                'כתבות הסבר או לימוד, רשימות וטיפים, וכותרות בסגנון "מה X יודעים", "למה", "איך", "כל מה שצריך לדעת", "הגל ש..." או תחזיות כלליות. ')
 MODEL = "claude-haiku-5-5"
 
 SCHEMA = """
@@ -133,7 +137,9 @@ def summarise(post: dict, key: str, judge: bool = False) -> dict | None:
              'משכנתאות, חיסכון, פיקדונות, כרטיסי אשראי ועמלות. ידיעה היא רק מה שמזיז שווקים או מניות. '
              'אם הפוסט מערבב ידיעה ופרסומת, סכם רק את החלק החדשותי. הוסף לשורש ה-JSON את השדה "news": true או false. '
              'אם זו לא ידיעה, החזר {"news": false, "headline": "-"}. ') if judge else ""
-    prompt = (check + "סכם את הידיעה הפיננסית הבאה בעברית, במילים שלך (אל תעתיק משפטים מהמקור). "
+    feature = ('קבע גם אם זו ידיעה חדשותית או כתבה. ' + FEATURE_TEXT +
+               'אם זו כתבה ולא ידיעה, החזר {"news": false, "headline": "-"}. ') if not judge else FEATURE_TEXT
+    prompt = (check + feature + "סכם את הידיעה הפיננסית הבאה בעברית, במילים שלך (אל תעתיק משפטים מהמקור). "
               "החזר JSON בלבד, בלי טקסט נוסף, במבנה: "
               '{"headline": "כותרת קצרה עד 70 תווים", "summary": "שניים-שלושה משפטים קצרים", '
               '"tickers": ["סימבולים של מניות אמריקאיות אם מוזכרות"], '
@@ -165,10 +171,47 @@ def summarise(post: dict, key: str, judge: bool = False) -> dict | None:
         return None
 
 
+def classify_features(items: list[dict], key: str) -> set[str]:
+    """One call for up to 40 stored posts: the keys of those that are feature stories, not news. Empty on failure."""
+    lines = "\n".join(f'{i["key"]}\t{i["headline"]}\t{(i["summary"] or "")[:200]}' for i in items)
+    prompt = (FEATURE_TEXT + "לכל שורה (מזהה, כותרת, תקציר) קבע אם היא כתבה ולא ידיעה. "
+              'החזר JSON בלבד: {"features": ["מזהה", ...]} עם המזהים של הכתבות בלבד.\n\n' + lines)
+    body = json.dumps({"model": MODEL, "max_tokens": 1500, "messages": [{"role": "user", "content": prompt}]}).encode()
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
+        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310
+            js = json.loads(r.read())
+        txt = "".join(b.get("text", "") for b in js.get("content", []) if b.get("type") == "text")
+        m = re.search(r"\{.*\}", txt, re.S)
+        got = json.loads(m.group(0)).get("features") or [] if m else []
+        return {str(k) for k in got} & {i["key"] for i in items}
+    except Exception as exc:  # noqa: BLE001  (never echo the request: it carries the key)
+        print(f"news feature check failed: {type(exc).__name__}", flush=True)
+        return set()
+
+
+def recheck_features(store: MonitorStore, key: str, classify=classify_features) -> int:
+    """Once per FEATURE_RULES: hide stored feature stories (keep=0). Returns how many were hidden."""
+    if not key or store.kv_get("news_features") == FEATURE_RULES:
+        return 0
+    rows = store.rows("SELECT key, headline, summary FROM tg_posts WHERE keep=1 ORDER BY ts DESC LIMIT 400")
+    hidden = set()
+    for i in range(0, len(rows), 40):
+        hidden |= classify(rows[i:i + 40], key)
+    if hidden:
+        store.db.executemany("UPDATE tg_posts SET keep=0 WHERE key=?", [(k,) for k in hidden])
+        store.db.commit()
+    store.kv_set("news_features", FEATURE_RULES)
+    print(f"news: {len(hidden)} feature stories hidden", flush=True)
+    return len(hidden)
+
+
 def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai: int = 24,
-               channels=CHANNELS) -> int:
+               channels=CHANNELS, classify=classify_features) -> int:
     ensure_schema(store)
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    recheck_features(store, key, classify)
     if key and store.kv_get("news_rules") != RULES:   # the check changed: judge the mixed channels' posts again
         for ch, _n, judge in channels:
             if judge:
