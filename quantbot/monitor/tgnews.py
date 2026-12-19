@@ -1,5 +1,9 @@
-"""News: posts from the public Telegram channel of Interactive Israel (t.me/interactiveil), turned into
-infographic cards in the app.
+"""News: posts from public Telegram channels, turned into infographic cards in the app.
+
+Channels: Interactive Israel (t.me/interactiveil); TradingIL (t.me/TradingIL), which mixes news with
+promotions; and Bizportal (t.me/Bizportal_il), which mixes market news with stories about people, society
+and lifestyle. Posts of the mixed channels pass an AI check and only market news is kept (nothing without
+the key).
 
 Every run the bot reads the channel's public web preview (t.me/s/<channel>), keeps new posts, and pulls
 out the headline, tickers and the figures (percent moves, prices, sums). With ANTHROPIC_API_KEY set, each
@@ -22,17 +26,27 @@ log = logging.getLogger(__name__)
 
 CHANNEL = "interactiveil"
 SOURCE = "אינטראקטיב ישראל"
+# (channel, name shown on original-text cards, keep only posts the AI judges to be news)
+CHANNELS = (("interactiveil", "אינטראקטיב ישראל", False), ("TradingIL", "TradingIL", True),
+            ("Bizportal_il", "ביזפורטל", True))
 KEEP = 200
 MODEL = "claude-haiku-5-5"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tg_news (id INTEGER PRIMARY KEY, ts TEXT, headline TEXT, summary TEXT,
   tickers TEXT, figures TEXT, url TEXT, link TEXT, ai INTEGER);
+CREATE TABLE IF NOT EXISTS tg_posts (key TEXT PRIMARY KEY, ch TEXT, pid INTEGER, ts TEXT, headline TEXT,
+  summary TEXT, tickers TEXT, figures TEXT, url TEXT, link TEXT, ai INTEGER, keep INTEGER);
 """
 
 
 def ensure_schema(store: MonitorStore) -> None:
     store.db.executescript(SCHEMA)
+    if store.db.execute("SELECT 1 FROM tg_news LIMIT 1").fetchone():      # one-time move to the per-channel table
+        store.db.execute("""INSERT OR IGNORE INTO tg_posts SELECT 'interactiveil/' || id, 'interactiveil', id, ts, headline,
+                            summary, tickers, figures, url, link, ai, 1 FROM tg_news""")
+        store.db.execute("DELETE FROM tg_news")
+        store.db.commit()
 
 
 def _get(url: str, timeout: float = 20.0) -> str:
@@ -107,9 +121,16 @@ def figures(text: str) -> list[dict]:
     return out
 
 
-def summarise(post: dict, key: str) -> dict | None:
-    """One call per post: a fresh Hebrew headline and summary, tickers and labelled key figures."""
-    prompt = ("סכם את הידיעה הפיננסית הבאה בעברית, במילים שלך (אל תעתיק משפטים מהמקור). "
+def summarise(post: dict, key: str, judge: bool = False) -> dict | None:
+    """One call per post: a fresh Hebrew headline and summary, tickers and labelled key figures; with judge,
+    also whether the post is real market news (not a promotion, ad, tip, poll or chatter)."""
+    check = ('קודם קבע אם זו ידיעה שקשורה לשוק ההון ולבורסה: מניות, מדדים, חברות ציבוריות ותוצאותיהן, הנפקות, '
+             'ריבית, אינפלציה ונתוני מאקרו, סחורות, מטבעות או קריפטו. '
+             'אינם ידיעה: פרסומת, קידום של ברוקר, בנק או שירות, מבצע, הטבה, הצעה לפתיחת חשבון, טיפ אישי, סקר או שאלה לקוראים, '
+             'וגם כתבות על אנשים, עושר אישי, רכילות, נדל"ן למגורים, קריירה, חברה, פשיעה, מדע או תאונות שלא נוגעות לבורסה. '
+             'אם הפוסט מערבב ידיעה ופרסומת, סכם רק את החלק החדשותי. הוסף לשורש ה-JSON את השדה "news": true או false. '
+             'אם זו לא ידיעה, החזר {"news": false, "headline": "-"}. ') if judge else ""
+    prompt = (check + "סכם את הידיעה הפיננסית הבאה בעברית, במילים שלך (אל תעתיק משפטים מהמקור). "
               "החזר JSON בלבד, בלי טקסט נוסף, במבנה: "
               '{"headline": "כותרת קצרה עד 70 תווים", "summary": "שניים-שלושה משפטים קצרים", '
               '"tickers": ["סימבולים של מניות אמריקאיות אם מוזכרות"], '
@@ -141,42 +162,62 @@ def summarise(post: dict, key: str) -> dict | None:
         return None
 
 
-def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai: int = 15) -> int:
+def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai: int = 24,
+               channels=CHANNELS) -> int:
     ensure_schema(store)
-    try:
-        posts = parse_channel(fetch(f"https://t.me/s/{CHANNEL}"))
-    except Exception as exc:  # noqa: BLE001
-        log.warning("telegram news: %s", type(exc).__name__)
-        return 0
-    known = {r["id"]: r["ai"] for r in store.rows("SELECT id, ai FROM tg_news")}
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    rows, ai_used = [], 0
-    for p in sorted(posts, key=lambda p: -p["id"]):
-        if p["id"] in known and (known[p["id"]] or not key):
-            continue                                  # already stored (and summarised, if a key is set)
-        s = summ(p, key) if key and ai_used < max_ai else None
-        ai_used += bool(key)
-        if s:
-            row = {"headline": str(s.get("headline"))[:120], "summary": str(s.get("summary") or "")[:600],
-                   "tickers": json.dumps([t for t in s.get("tickers") or [] if re.fullmatch(r"[A-Z]{1,5}", str(t))][:6]),
-                   "figures": json.dumps([{"v": str(f.get("v"))[:16], "l": str(f.get("l") or "")[:60], "d": f.get("d") if f.get("d") in ("pos", "neg") else ""}
-                                          for f in (s.get("figures") or [])[:3] if isinstance(f, dict) and f.get("v")]), "ai": 1}
-        else:
-            row = {"headline": p["headline"], "summary": "", "tickers": json.dumps(tickers(p["text"])),
-                   "figures": json.dumps(figures(p["text"])), "ai": 0}
-        rows.append({"id": p["id"], "ts": p["ts"], "url": p["url"], "link": p["link"], **row})
-    print(f"news: {len(posts)} posts read, {len(rows)} stored, summaries {'on' if key else 'off'}, "
-          f"{sum(r['ai'] for r in rows)} summarised", flush=True)
+    known = {r["key"]: r["ai"] for r in store.rows("SELECT key, ai FROM tg_posts")}
+    rows, ai_used, n_read = [], 0, 0
+    for ch, _name, judge in channels:
+        if judge and not key:
+            continue                                  # a mixed channel is never shown unchecked
+        try:
+            posts = parse_channel(fetch(f"https://t.me/s/{ch}"), ch)
+        except Exception as exc:  # noqa: BLE001
+            print(f"telegram news {ch}: {type(exc).__name__}", flush=True)
+            continue
+        n_read += len(posts)
+        for p in sorted(posts, key=lambda p: -p["id"]):
+            k = f"{ch}/{p['id']}"
+            if k in known and (known[k] or not key):
+                continue                              # already stored (and summarised, if a key is set)
+            if key and ai_used >= max_ai:
+                continue                              # the rest next run
+            s = summ(p, key, judge) if key else None
+            ai_used += bool(key)
+            if judge and not s:
+                continue                              # no verdict: try again next run
+            if s and str(s.get("news")).lower() == "false":
+                rows.append({"key": k, "ch": ch, "pid": p["id"], "ts": p["ts"], "url": p["url"], "link": p["link"],
+                             "headline": "", "summary": "", "tickers": "[]", "figures": "[]", "ai": 1, "keep": 0})
+                continue                              # a promotion: remembered, never shown
+            rows.append({"key": k, "ch": ch, "pid": p["id"], "ts": p["ts"], "url": p["url"], "link": p["link"], "keep": 1,
+                         **_fields(s, p)})
+    print(f"news: {n_read} posts read, {len(rows)} stored, summaries {'on' if key else 'off'}, "
+          f"{sum(r['ai'] for r in rows)} checked by AI, {sum(1 for r in rows if not r['keep'])} promotions dropped", flush=True)
     if rows:
-        store.upsert("tg_news", ["id", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai"], rows)
-        store.db.execute("DELETE FROM tg_news WHERE id NOT IN (SELECT id FROM tg_news ORDER BY id DESC LIMIT ?)", (KEEP,))
+        store.upsert("tg_posts", ["key", "ch", "pid", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai", "keep"], rows)
+        store.db.execute("DELETE FROM tg_posts WHERE key NOT IN (SELECT key FROM tg_posts ORDER BY ts DESC LIMIT ?)", (KEEP * 2,))
         store.db.commit()
     return len(rows)
 
 
+def _fields(s: dict | None, p: dict) -> dict:
+    if s:
+        return {"headline": str(s.get("headline"))[:120], "summary": str(s.get("summary") or "")[:600],
+                "tickers": json.dumps([t for t in s.get("tickers") or [] if re.fullmatch(r"[A-Z]{1,5}", str(t))][:6]),
+                "figures": json.dumps([{"v": str(f.get("v"))[:16], "l": str(f.get("l") or "")[:60],
+                                        "d": f.get("d") if f.get("d") in ("pos", "neg") else ""}
+                                       for f in (s.get("figures") or [])[:3] if isinstance(f, dict) and f.get("v")]), "ai": 1}
+    return {"headline": p["headline"], "summary": "", "tickers": json.dumps(tickers(p["text"])),
+            "figures": json.dumps(figures(p["text"])), "ai": 0}
+
+
 def build_news_part(store: MonitorStore) -> dict:
     ensure_schema(store)
-    rows = store.rows("SELECT * FROM tg_news ORDER BY id DESC LIMIT 120")
-    return {"source": SOURCE, "news": [{"id": r["id"], "ts": r["ts"], "h": r["headline"], "s": r["summary"],
+    names = {c: n for c, n, _ in CHANNELS}
+    rows = store.rows("SELECT * FROM tg_posts WHERE keep=1 ORDER BY ts DESC LIMIT 150")
+    return {"source": SOURCE, "news": [{"id": r["key"], "ts": r["ts"], "h": r["headline"], "s": r["summary"],
                                         "tk": json.loads(r["tickers"] or "[]"), "f": json.loads(r["figures"] or "[]"),
-                                        "url": r["url"], "link": r["link"], "ai": bool(r["ai"])} for r in rows]}
+                                        "url": r["url"], "link": r["link"], "ai": bool(r["ai"]),
+                                        "src": names.get(r["ch"], r["ch"])} for r in rows]}
