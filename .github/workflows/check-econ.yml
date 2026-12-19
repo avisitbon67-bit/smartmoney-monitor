@@ -1,0 +1,22 @@
+# Prints this week's US events as the calendar source has them now (titles, Israel time, impact). Read-only.
+name: Check economic calendar
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          python - <<'PY'
+          from zoneinfo import ZoneInfo
+          from datetime import datetime
+          from quantbot.monitor import econ
+          ev = econ.parse_feed(econ._get(econ.FEED))
+          print(len(ev), "US events")
+          for e in ev:
+              t = datetime.fromisoformat(e["t"].replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Jerusalem"))
+              print(f"{t:%a %d.%m %H:%M}  {e['imp']:<7} {e['en']}  | {econ.translate(e['en']) or '-'}")
+          PY
