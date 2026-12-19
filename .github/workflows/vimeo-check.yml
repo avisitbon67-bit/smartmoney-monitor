@@ -1,0 +1,10 @@
+name: Vimeo check
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/vimeo_check.py
+        env: {VIMEO_TOKEN: "${{ secrets.VIMEO_TOKEN }}"}
