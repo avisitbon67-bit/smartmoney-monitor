@@ -17,8 +17,13 @@ jobs:
           from quantbot.monitor import push
           raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
           if not raw: sys.exit("FIREBASE_SERVICE_ACCOUNT secret is missing")
-          try: sa = json.loads(raw)
-          except ValueError: sys.exit("FIREBASE_SERVICE_ACCOUNT is not valid JSON: paste the whole file again")
+          try: sa = json.loads(raw, strict=False)
+          except ValueError as e:
+              print(f"length {len(raw)}, starts with {{: {raw[:1]=='{'}, ends with }}: {raw[-1:]=='}'}, has private_key: {'private_key' in raw}, has client_email: {'client_email' in raw}")
+              print(f"parse error at character {e.pos} of {len(raw)}")
+              sys.exit("FIREBASE_SERVICE_ACCOUNT is not valid JSON: paste the whole file again")
+          missing = [k for k in ("project_id", "private_key", "client_email") if k not in sa]
+          if missing: sys.exit(f"this is not the service-account key (missing {missing}); it may be another Firebase file")
           tok = push._fcm_token(sa)
           body = {"validate_only": True, **push.fcm_message("not-a-real-device", {"title": "t", "body": "b", "url": push.APP, "tag": "check"})}
           req = urllib.request.Request(f"https://fcm.googleapis.com/v1/projects/{sa['project_id']}/messages:send", data=json.dumps(body).encode(),
