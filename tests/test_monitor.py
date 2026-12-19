@@ -628,7 +628,7 @@ class TestMembers(unittest.TestCase):
         from quantbot.monitor.publish import tier_files
         files = tier_files(self.parts, {"prices": "x"})
         folders = {p.split("/")[0] for p in files}
-        self.assertEqual(folders, {"free", "news", "insiders", "pro"})
+        self.assertEqual(folders, {"free", "news", "insiders", "pro", "owner"})
         base = files["free/base.json"]
         for leak in ("scores", "alerts", "options", "fundamentals", "insiders", "tech"):
             self.assertNotIn(leak, base)                     # the free file carries no paid data

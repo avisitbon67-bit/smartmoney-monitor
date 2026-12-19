@@ -1,0 +1,16 @@
+name: Grant owner
+on:
+  workflow_dispatch:
+    inputs:
+      email: {description: "Owner account email", required: true, default: "avisitbon67@gmail.com"}
+permissions: {contents: read}
+jobs:
+  grant:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/grant_owner.py
+        env:
+          SUPABASE_URL: "${{ secrets.SUPABASE_URL }}"
+          SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}"
+          OWNER_EMAIL: "${{ inputs.email }}"

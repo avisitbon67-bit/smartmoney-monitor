@@ -529,7 +529,11 @@ const MEMBERS = MODE === "members" && !!AUTH;
 /* GATE: sections lock by plan. With members mode the server enforces it; before that the locks are shown in the
    app only (PREVIEW_LOCKS), and the owner's device (the analyses editor key) sees everything. */
 const PREVIEW_LOCKS = true;
-const OWNER = (()=>{ try { return !!localStorage.getItem("lord_owner_gh"); } catch(e) { return false; } })();
+/* OWNER: the owner's account (members mode: role "owner", set only by the owner workflow with the service key) or,
+   before members mode, the device that holds the editor key. Publishing still needs the owner's GitHub key. */
+const DEV_OWNER = (()=>{ try { return !!localStorage.getItem("lord_owner_gh"); } catch(e) { return false; } })();
+const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_metadata.role === "owner");
+let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
 const NEED = {overview:0, watch:2, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
@@ -616,7 +620,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "course" ? "free/course.json" : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
+const MPATH = n => n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
 async function sget(path){
   const {data, error} = await sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
   if (error || !data) return null;
@@ -655,8 +659,8 @@ function levelOf(row){
 async function loadMembers(){
   try {
     await initAuth();
-    subRow = null; LEVEL = 0;
-    if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = levelOf(subRow); await wlPull(); await pushLoad(); }
+    subRow = null; LEVEL = 0; OWNER = isOwnerAcct(session);
+    if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = OWNER ? 3 : levelOf(subRow); await wlPull(); await pushLoad(); }
     if (afterLogin && session) { afterLogin = false; tab = LEVEL ? "overview" : "plans"; }
     const base = await sget("free/base.json");
     if (!base) throw new Error("no data");
