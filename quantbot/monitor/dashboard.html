@@ -223,6 +223,12 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .tile small{font-size:10px;font-weight:600;opacity:.95;direction:ltr}
 .tile .m{position:absolute;top:3px;inset-inline-end:3px;width:5px;height:5px;border-radius:50%;background:#0755e9;box-shadow:0 0 0 1.5px #fff}
 
+/* indices (quotes-app rows) */
+.ilist{display:flex;flex-direction:column}
+.irow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #bacbe16e}
+.irow:last-child{border-bottom:0}
+.irow .in b{display:block;font-size:17px;font-weight:800}.irow .in small{display:block;color:var(--sub);font-size:12.5px;margin-top:3px;direction:ltr;text-align:right}
+.irow .iv{text-align:left;flex:none}.irow .iv small{white-space:nowrap}.irow .iv b{display:block;font-size:18px;font-weight:800}.irow .iv small{display:block;font-size:13px;font-weight:700;margin-top:3px}
 /* ---------- stock window ---------- */
 .drawer{position:fixed;inset:0;z-index:47;overflow:auto;transform:translateX(-102%);transition:transform var(--t-move) ease;padding:0 var(--pad) 40px;
   background:radial-gradient(ellipse at 18% 0,#f6f9fe 0,transparent 42%),linear-gradient(125deg,#dde7f5 0,#eaf0fa 30%,#d3deef 64%,#dbe6f5 100%)}
@@ -803,6 +809,7 @@ function overview(){
       ${smartPanel(buy, sell)}
       ${m.label ? `<section class="sec" aria-label="שווקים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, sector)}</section>` : ""}
     </div>
+    ${indicesPanel()}
     <section class="sec" aria-label="התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.bell}</svg>התראות<span class="r"><span class="badge-blue"><span class="num">${hi7.length}</span> חשובות</span></span></div>
       <div class="cats">${cat("insiders","בעלי עניין")}${cat("inst","מוסדיים")}${cat("options","אופציות")}${cat("fund","דוחות")}</div>
       <div class="repline"><span style="display:flex;gap:7px;align-items:center"><svg viewBox="0 0 24 24">${IC.cal}</svg>דוחות ב-14 יום</span><strong class="num">${ern.length}</strong></div>
@@ -834,7 +841,7 @@ function smartPanel(buy, sell){
     <div class="smart-foot"><span>Form 4 · שוק פתוח</span><span>${esc(rtxt || "קניות מול מכירות")}</span></div></section>`;
 }
 /* markets: every index/ETF the app already tracks, dense rows; tapping a sector row filters by that sector */
-function marketPanel(m, sec){
+function marketPanel(m, sec, onlySecs){
   if (!m.label) return '<div class="empty">אין נתוני שוק עדיין</div>';
   const idx = [{n:"S&P 500",c:"SPY",q:lq("SPY",m.spy,m.spy_ret_1d,m.spy_date)}]
     .concat(m.nasdaq!=null ? [{n:"NASDAQ 100",c:"QQQ",q:lq("QQQ",m.nasdaq,m.nasdaq_ret_1d,m.nasdaq_date)}] : [])
@@ -844,14 +851,36 @@ function marketPanel(m, sec){
     const txt = ch==null ? "–" : x.vix ? (ch>0?"+":"")+ch.toFixed(2) : pct(ch);
     const arrow = ch==null||ch===0 ? "" : ch>0 ? " ▲" : " ▼";
     return `<button class="mrow" ${x.sec?`data-sec="${x.sec}" aria-label="סינון לפי ${esc(x.n)}"`:'tabindex="-1"'}><span class="sy" dir="auto">${esc(x.n)}<small>${esc(x.c)} · ${x.when||x.q.when}</small></span><span class="pr">${px2(x.q.p)}</span><span class="chg ${cls(ch)}">${txt}${arrow}</span><span class="sig ${cls(ch)}" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`; };
+  if (onlySecs) return secs.map(row).join("");
   const open = sec !== "all" || more.mkt;
   return idx.map(row).join("") + (secs.length ? `<div class="msub">סקטורים (ETF)</div>` + (open ? secs.map(row).join("") : "")
     + (sec === "all" ? `<button class="more" data-more="mkt" aria-expanded="${!!open}">${open ? "הסתר סקטורים ▴" : `הצג ${secs.length} סקטורים ▾`}</button>` : "") : "");
 }
 function liveNote(){ return Object.values(D.quotes||{}).some(q => Date.now() - new Date(q.ts) < 30*60*1000) ? "מחיר חי (בהשהיה של כ-15 דק')" : "סגירה אחרונה"; }
+/* indices and index futures, like a quotes app: name, code and date; value; change and % (free for everyone) */
+let idxKind = "idx";
+function indicesPanel(){
+  const I = D.indices || {}, L = I[idxKind] || [];
+  if (!(I.idx||[]).length && !(I.fut||[]).length) return "";
+  const row = r => { const k = cls(r.ch), vix = r.c === "VIX" || r.c === "VX";
+    return `<div class="irow"><div class="in"><b dir="auto">${esc(r.n)}</b><small class="num">${esc(r.c)} | ${dm(r.d)}</small></div>
+      <div class="iv"><b class="num">${r.v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</b>
+      <small class="num ${k}">${r.ch==null?"–":`${r.ch>0?"+":""}${r.ch.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} (${r.pc>0?"+":""}${(r.pc*100).toFixed(2)}%)`}</small></div></div>`; };
+  return `<section class="sec" aria-label="מדדים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>מדדים<span class="r">השהיה של כ-15 דק'</span></div>
+    ${pills([["idx","מדדים"],["fut","חוזים עתידיים"]],"idxk",idxKind)}
+    <div class="ilist">${L.map(row).join("") || '<div class="empty">אין נתונים עדיין</div>'}</div></section>`;
+}
+function smartTotals(){
+  if (D.smart) return D.smart;
+  let buy=0, sell=0; Object.values(D.insider_summary||{}).forEach(v=>{ buy+=v.buy||0; sell+=v.sell||0; }); return {buy, sell};
+}
 function overviewLite(){
-  const m = D.market || {};
-  return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, "all")}</section>${paywall(3)}`;
+  const m = D.market || {}, sm = smartTotals();
+  return `<div class="ovtop">${smartPanel(sm.buy, sm.sell)}${indicesPanel() || `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, "all")}</section>`}</div>
+    ${indicesPanel() && (m.sectors||[]).length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>סקטורים (ETF)<span class="r">${liveNote()}</span></div><div class="ilist">${(m.sectors||[]).map(x=>{ const q = lq(x.etf, x.close, x.ret_1d, x.date);
+      return `<button class="irow" data-sec="${x.sector}" aria-label="סינון לפי ${esc(x.name)}" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #bacbe16e">
+        <div class="in"><b>${esc(x.name)}</b><small class="num">${esc(x.etf)} | ${dm(x.date)}</small></div>
+        <div class="iv"><b class="num">${q.p!=null?px2(q.p):"–"}</b><small class="num ${cls(q.c)}">${pct(q.c)}</small></div></button>`; }).join("")}</div></section>` : ""}${paywall(3)}`;
 }
 let heatBy = "chg";
 const HEAT_UP = ["#9fd3b9","#1f9a66","#087a52"], HEAT_DN = ["#efb0bb","#d2475d","#b2253b"];
@@ -1791,7 +1820,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -1804,6 +1833,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.arec != null && TRACK_VIEW[+t.dataset.arec]){ const r = TRACK_VIEW[+t.dataset.arec]; focusSheet(r.symbol, TYPE_CTX(r.type), {...r, sector:(D.companies[r.symbol]||{}).sector}); }
   else if (t.dataset.heat){ heatBy = t.dataset.heat; view(); }
   else if (t.dataset.wstar){ wlToggle(t.dataset.wstar); }
+  else if (t.dataset.idxk){ idxKind = t.dataset.idxk; view(); }
   else if (t.dataset.wsearch){ const i=$("#q"); i.classList.add("open"); i.focus(); window.scrollTo(0,0); }
   else if (t.dataset.wctx && t.dataset.sym){ focusSheet(t.dataset.sym, t.dataset.wctx, null); }
   else if (t.dataset.wfull && t.dataset.sym){ fullProfile(t.dataset.sym); }

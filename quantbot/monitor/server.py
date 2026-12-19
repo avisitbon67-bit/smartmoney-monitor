@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 HTML = Path(__file__).with_name("dashboard.html")
 # The next design, published side by side as preview.html until it is approved (production stays index.html).
 HTML_NEXT = Path(__file__).with_name("dashboard_next.html")
-JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news")
+JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices")
 
 
 def ui_version() -> str:
@@ -107,6 +107,7 @@ class Scheduler:
                  "videos": lambda: V.job_videos(store, self.cfg),
                  "course": lambda: CO.job_course(store, self.cfg),
                  "news": lambda: TN.job_tgnews(store, self.cfg),
+                 "indices": lambda: C.job_indices(store, self.cfg, self.price_provider),
                  "reports": lambda: C.job_reports(client, store, self.cfg)}[job]()
             store.job_end(job, True, n, f"{n} new rows")
         except Exception as exc:  # noqa: BLE001 - a failing job must not kill the bot
