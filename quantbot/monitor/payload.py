@@ -208,6 +208,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
             "scores": scores, "fundamentals": fundamentals, "sector_medians": sec_med,
             "insider_summary": insider_summary, "options": options, "last_report": last_report,
             "earnings_cal": cal, "fund_names": cfg.funds, "indices": indices_block(store),
+            "optflow": optflow_block(options, comps),
             "settings": {"insider_days": cfg.insider_days, "holders_days": cfg.holders_days,
                          "options_provider": cfg.options.provider}}
     full = {**core, "insiders": insiders, "holders": holders, "funds": funds, "reports": reports}
@@ -239,6 +240,21 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     parts["news"] = build_news_part(store)       # Telegram news as infographic cards
     parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
     return {k: _clean(v) for k, v in parts.items()}
+
+
+def optflow_block(options: list, companies: dict) -> dict:
+    """Bulls vs bears in the unusual options flow: premium of flagged calls vs flagged puts, for all and per sector.
+    Totals only (no symbols), so it can be shown free."""
+    out = {}
+    for o in options or []:
+        sec = (companies.get(o.get("symbol")) or {}).get("sector") or "other"
+        bull = sum(c.get("premium") or 0 for c in o.get("contracts") or [] if c.get("right") == "C")
+        bear = sum(c.get("premium") or 0 for c in o.get("contracts") or [] if c.get("right") == "P")
+        for k in ("all", sec):
+            d = out.setdefault(k, {"bull": 0.0, "bear": 0.0, "n": 0, "asof": None})
+            d["bull"] += bull; d["bear"] += bear; d["n"] += 1
+            d["asof"] = max(filter(None, [d["asof"], o.get("asof")]), default=None)
+    return out
 
 
 def indices_block(store: MonitorStore) -> dict:
