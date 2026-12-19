@@ -239,6 +239,26 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .bbp .bar.buy{--top:linear-gradient(135deg,#d6ffe9,#16a06a 50%,#fff);--side:linear-gradient(90deg,#066b47,#45d69a);background:linear-gradient(90deg,#08804f 5%,#1fb878 30%,#7ff0be88 58%,#0a8a56);box-shadow:0 4px 19px #0a8a5660,inset 0 0 7px #c4ffe3}
 .bbp .bar.sell{--top:linear-gradient(135deg,#ffe3e7,#d23a52 55%,#fff);--side:linear-gradient(90deg,#8f1c2f,#ee7387);background:linear-gradient(90deg,#a81f36 5%,#dd4a61 30%,#ff9fae88 58%,#b5243c);box-shadow:0 6px 18px #b2253b55,inset 0 0 7px #ffd0d7}
 .bbp .blabel.buy{color:var(--pos)}.bbp .blabel.sell{color:var(--neg)}
+/* labels never touch the bars: anchored to the bars' outer edges (the 3D side face included), ratio badge in a wide gap */
+.bbp .stage{container-type:inline-size;--bw:40cqw}
+.bbp .bars{width:var(--bw);gap:20cqw}.bbp .bar{width:10cqw;max-width:64px}
+.bbp .ratio{font-size:11px;padding:3px 6px}
+.bbp .blabel{max-width:calc(30cqw - 30px)}
+.bbp .blabel span i{font-style:normal;opacity:.75}
+.bbp .blabel span{white-space:normal;font-size:clamp(11px,3.4cqw,13px)}
+.bbp .blabel strong{font-size:clamp(14px,4.9cqw,27px)}
+.bbp .blabel.buy{left:auto;right:calc(50% + var(--bw) / 2 + 12px);align-items:flex-end;text-align:end}
+.bbp .blabel.sell{right:auto;left:calc(50% + var(--bw) / 2 + 26px);align-items:flex-start;text-align:start}
+/* glass: translucent colour, a bright edge, a soft inner glow and a vertical light streak */
+.bbp .bar{border:1px solid #ffffffc0;-webkit-backdrop-filter:blur(7px) saturate(1.5);backdrop-filter:blur(7px) saturate(1.5)}
+.bbp .bar.buy{--top:linear-gradient(135deg,#f2fff8ee,#5fe0a6cc 45%,#1a9e6acc 80%,#ffffffd9);--side:linear-gradient(90deg,#0b7c52d9,#2fc489b3 60%,#9ff3cfcc);
+  background:linear-gradient(180deg,#ffffff8c,#ffffff00 26%),linear-gradient(90deg,#0d8f5ee6 0%,#22b97ccc 18%,#6fe8b48c 40%,#ffffffb8 47%,#9cf2cc80 52%,#21b37acc 74%,#0b8455f0 100%);
+  box-shadow:inset 0 0 0 1px #ffffff70,inset 0 14px 20px -12px #fff,inset 0 -22px 28px -14px #05613ecc,0 14px 30px -10px #0a8a56aa,0 0 22px #3fd39a40}
+.bbp .bar.sell{--top:linear-gradient(135deg,#fff3f5ee,#f0889acc 45%,#c4304acc 80%,#ffffffd9);--side:linear-gradient(90deg,#8e1a2ed9,#d84a62b3 60%,#ffb3c0cc);
+  background:linear-gradient(180deg,#ffffff8c,#ffffff00 26%),linear-gradient(90deg,#a8213ae6 0%,#d2405bcc 18%,#f48a9d8c 40%,#ffffffb8 47%,#ffb6c280 52%,#cf3d58cc 74%,#9e1d35f0 100%);
+  box-shadow:inset 0 0 0 1px #ffffff70,inset 0 14px 20px -12px #fff,inset 0 -22px 28px -14px #7c1023cc,0 14px 30px -10px #b2253baa,0 0 22px #ff6a8440}
+.scorenote{color:var(--sub);font-size:12.5px;line-height:1.6;padding:10px 14px;border-radius:14px;background:#ffffff80;border:1px solid #fff;margin-top:-4px}
+.scorenote b{color:var(--ink)}
 .smart-foot .pos{color:var(--pos)}.smart-foot .neg{color:var(--neg)}
 /* ---------- stock window ---------- */
 .drawer{position:fixed;inset:0;z-index:47;overflow:auto;transform:translateX(-102%);transition:transform var(--t-move) ease;padding:0 var(--pad) 40px;
@@ -865,8 +885,8 @@ function overview(){
       <section class="sec"><div class="sech">הכי חיוביים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(0,8).map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
       <section class="sec"><div class="sech">הכי שליליים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(-8).reverse().map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
     </div>
-    <section class="sec"><div class="sech">מפת חום<span class="r">${sector==="all"?"15 הגדולות בכל סקטור · ":""}<button class="lnk ${heatBy==="chg"?"on":""}" data-heat="chg">שינוי יומי</button> · <button class="lnk ${heatBy==="score"?"on":""}" data-heat="score">ציון משולב</button></span></div>${heat()}</section>
-    <div class="foot">הציון המשולב (בעלי עניין 30%, טכני 25%, פונדמנטלי 25%, אופציות 10%, 13F 10%) הוא כלי מיון, לא המלצה. המשקלות עוד לא הוכחו – ראה "ביצועים".</div>`;
+    <div class="scorenote"><b>מה זה הציון המשולב?</b> שקלול של בעלי עניין (30%), טכני (25%), פונדמנטלי (25%), אופציות (10%) ו-13F (10%). זה כלי מיון, לא המלצה. המשקלות עוד לא הוכחו, ראו "ביצועים".</div>
+    <section class="sec"><div class="sech">מפת חום<span class="r">${sector==="all"?"15 הגדולות בכל סקטור · ":""}<button class="lnk ${heatBy==="chg"?"on":""}" data-heat="chg">שינוי יומי</button> · <button class="lnk ${heatBy==="score"?"on":""}" data-heat="score">ציון משולב</button></span></div>${heat()}</section>`;
 }
 /* smart money: two 3D bars, height = value / max(values); values always shown as text */
 /* bulls vs bears in the unusual options flow: premium on flagged calls vs puts, drawn like the smart-money bars;
@@ -888,8 +908,8 @@ function bullBearPanel(){
       <div class="floor"></div><div class="plinth"></div>
       <div class="bars"><div class="bar buy" style="--v:${vb.toFixed(3)}"></div><div class="bar sell" style="--v:${vs.toFixed(3)}"></div>
         ${ratio != null ? `<div class="measure" style="bottom:${Math.min(vb,vs).toFixed(2)}%;height:${Math.abs(vb-vs).toFixed(2)}%"><div class="ratio num" title="${esc(rtxt)}">×${ratio.toFixed(2)}</div></div>` : ""}</div>
-      <div class="blabel buy"><span>שוורים · Calls</span><strong>${usd(bull)}</strong></div>
-      <div class="blabel sell"><span>דובים · Puts</span><strong>${usd(bear)}</strong></div>
+      <div class="blabel buy"><span>שוורים <i>Calls</i></span><strong>${usd(bull)}</strong></div>
+      <div class="blabel sell"><span>דובים <i>Puts</i></span><strong>${usd(bear)}</strong></div>
     </div>
     <div class="smart-foot"><span>אופציות חריגות · <span class="num">${d.n}</span> מניות${d.asof?` · ${dm(d.asof)}`:""}</span><span class="${Math.abs(pb-50)<5?"":pb>50?"pos":"neg"}" style="font-weight:800">${verdict}</span></div></section>`;
 }
