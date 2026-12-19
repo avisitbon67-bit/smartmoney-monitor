@@ -1,0 +1,10 @@
+name: Vimeo lock course folder
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/vimeo_lock.py
+        env: {VIMEO_TOKEN: "${{ secrets.VIMEO_TOKEN }}"}
