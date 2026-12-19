@@ -255,7 +255,7 @@ def live_quotes(store: MonitorStore, closes: dict) -> dict[str, dict]:
     return out
 
 
-TIKTOK = ""          # the owner's TikTok username (without @); empty hides the TikTok link
+TIKTOK = "lord_investing"          # the owner's TikTok username (without @); empty hides the TikTok link
 
 
 def core_social(store: MonitorStore) -> dict:

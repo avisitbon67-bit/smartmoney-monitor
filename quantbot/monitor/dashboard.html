@@ -412,6 +412,33 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .tabs .soc svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .tabs .soc.instagram{background:linear-gradient(45deg,#f58529,#dd2a7b 50%,#8134af)}
 .tabs .soc.tiktok{background:#111}
+.legal{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;padding:18px 8px 120px;font-size:13px;color:var(--sub)}
+.legal button{all:unset;cursor:pointer;color:var(--sub);text-decoration:underline;text-underline-offset:3px;padding:4px}
+.legal button:focus-visible{outline:3px solid #0959e8;border-radius:6px}
+.a11yfab{position:fixed;inset-inline-end:14px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;width:46px;height:46px;border-radius:50%;border:2px solid #fff;
+  background:#0549de;box-shadow:0 6px 18px #0549de55;cursor:pointer;display:grid;place-items:center}
+.a11yfab svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}.a11yfab svg circle{fill:#fff;stroke:none}
+.a11yfab:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
+@media (min-width:620px){.a11yfab{bottom:22px}.legal{padding-bottom:40px}}
+.a11yp{position:fixed;inset:0;z-index:300;background:#0b143066;display:flex;align-items:flex-end;justify-content:center}
+.a11yp[hidden]{display:none}
+.a11yin{width:min(520px,100%);background:#fff;border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px #0003}
+@media (min-width:620px){.a11yp{align-items:center}.a11yin{border-radius:22px}}
+.a11yhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.a11yhd h2{margin:0;font-size:20px}
+.a11yopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.a11yopts button{padding:14px 10px;border-radius:14px;border:2px solid #d5e0f2;background:#f5f8fe;font-weight:700;font-size:14px;cursor:pointer;color:#0b1430}
+.a11yopts button.on{background:#0549de;border-color:#0549de;color:#fff}
+.a11yopts button:focus-visible,.a11yfoot button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
+.a11yfoot{display:flex;justify-content:space-between;margin-top:12px}.a11yfoot button{all:unset;cursor:pointer;color:#0549de;font-weight:700;padding:6px;text-decoration:underline}
+.legalpg h2{margin:0 0 4px}.legalpg h3{margin:18px 0 6px;font-size:16px}.legalpg p,.legalpg li{font-size:14.5px;line-height:1.75}.legalpg ul{padding-inline-start:20px;margin:0}
+.lmeta{color:var(--sub);font-size:12.5px!important;margin:0 0 6px}
+/* accessibility modes */
+html.a11y-big #view,html.a11y-big .drawer,html.a11y-big .legal{zoom:1.15}html.a11y-bigger #view,html.a11y-bigger .drawer,html.a11y-bigger .legal{zoom:1.3}
+html.a11y-contrast{--sub:#1a2440;--text:#000;--ink:#000;--pos:#006b3c;--neg:#b00020}html.a11y-contrast .sec,html.a11y-contrast .ncard,html.a11y-contrast .crow,html.a11y-contrast .nf{border-color:#1a2440!important;background:#fff!important}
+html.a11y-links a,html.a11y-links button{text-decoration:underline!important;outline:2px solid #ffbf47;outline-offset:1px}
+html.a11y-font body,html.a11y-font body *{font-family:Arial,"Helvetica Neue",sans-serif!important;letter-spacing:.02em}
+html.a11y-still *,html.a11y-still *::before,html.a11y-still *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M4 2l26 14-12 3-5 12z' fill='%23000' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") 4 2,auto!important}
 .ecal{display:grid;gap:8px}
 .eday{padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #e3eaf6}
 .edh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}.edh span{color:var(--sub);font-size:12px}
@@ -458,7 +485,10 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   <div class="qres" id="qres" role="listbox" aria-label="תוצאות חיפוש" hidden></div>
 </header>
 <main id="view"></main>
+<footer class="legal"><button data-a11y="1">נגישות</button><span aria-hidden="true">·</span><button data-goto="a11ystmt">הצהרת נגישות</button><span aria-hidden="true">·</span><button data-goto="terms">תנאי שימוש</button></footer>
 </div>
+<button class="a11yfab" data-a11y="1" aria-label="תפריט נגישות" title="נגישות"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.2" r="2"/><path d="M5 8.5c2.4.7 4.6 1 7 1s4.6-.3 7-1M12 9.5v5m0 0-3.2 6.3M12 14.5l3.2 6.3"/></svg></button>
+<div class="a11yp" id="a11yp" role="dialog" aria-modal="true" aria-labelledby="a11yh" hidden></div>
 <aside class="drawer" id="drawer" aria-label="כרטיס חברה"></aside>
 
 <script>
@@ -638,6 +668,7 @@ const SOC_IC = {
   tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'};
 function tabs(){
   const el = $("#tabs");
+  if (tab === "terms" || tab === "a11ystmt") { el.hidden = true; return; }   // legal pages: no chips
   if (tab === "videos") {        // the videos section: the owner's social profiles instead of the sector chips
     const so = (D && D.social) || {};
     const links = [["instagram","Instagram", so.instagram && `https://www.instagram.com/${so.instagram}/`],
@@ -667,8 +698,9 @@ function render(){
 }
 async function view(){
   const t = tab;
-  const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView}[tab];
-  const html = (MEMBERS && LEVEL < NEED[tab]) ? paywall(NEED[tab]) : await fn();
+  const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
+              terms:termsView, a11ystmt:a11yStmtView}[tab];
+  const html = (MEMBERS && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn();
   if (t === tab) $("#view").innerHTML = html;
 }
 function pills(arr, key, cur){ return `<div class="pills">${arr.map(([k,l])=>`<button class="pill ${cur===k?"on":""}" data-${key}="${k}">${l}</button>`).join("")}</div>`; }
@@ -950,6 +982,68 @@ function paywall(lvl){
     <p>${session ? "שדרג את המנוי כדי לפתוח אותו." : "התחבר או הירשם, ובחר מסלול שכולל את המדור."}</p>
     <button class="cta" data-goto="${session ? "plans" : "account"}" style="max-width:280px;margin:18px auto 0">${session ? "למסלולים" : "התחברות / הרשמה"}</button></div>`;
 }
+/* ---------- accessibility tools (saved on this device) and the legal pages ---------- */
+const A11Y_KEY = "lord_a11y";
+const A11Y_OPTS = [["big","הגדלת טקסט"],["bigger","הגדלה נוספת"],["contrast","ניגודיות גבוהה"],["links","הדגשת קישורים וכפתורים"],
+                   ["font","גופן קריא"],["still","עצירת אנימציות"],["cursor","סמן גדול"]];
+let A11Y = {}; try { A11Y = JSON.parse(localStorage.getItem(A11Y_KEY) || "{}") || {}; } catch(e) {}
+function a11yApply(){ for (const [k] of A11Y_OPTS) document.documentElement.classList.toggle("a11y-" + k, !!A11Y[k]); }
+function a11ySave(){ try { localStorage.setItem(A11Y_KEY, JSON.stringify(A11Y)); } catch(e) {} a11yApply(); }
+function a11yPanel(open){
+  const p = $("#a11yp");
+  if (!open) { p.hidden = true; return; }
+  p.innerHTML = `<div class="a11yin"><div class="a11yhd"><h2 id="a11yh">תפריט נגישות</h2><button class="iconbtn" data-a11yclose="1" aria-label="סגירת תפריט הנגישות"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="a11yopts">${A11Y_OPTS.map(([k,l])=>`<button role="switch" aria-checked="${!!A11Y[k]}" class="${A11Y[k]?"on":""}" data-a11yk="${k}">${l}</button>`).join("")}</div>
+    <div class="a11yfoot"><button data-a11yreset="1">איפוס הגדרות</button><button data-goto="a11ystmt">הצהרת נגישות</button></div></div>`;
+  p.hidden = false; p.querySelector("[data-a11yk]").focus();
+}
+a11yApply();
+document.addEventListener("keydown", e=>{ if (e.key === "Escape" && !$("#a11yp").hidden) { a11yPanel(false); document.querySelector(".a11yfab").focus(); } });
+document.addEventListener("click", e=>{
+  const t = e.target.closest("[data-a11y],[data-a11yk],[data-a11yclose],[data-a11yreset]"); if (!t) { if (e.target.id === "a11yp") a11yPanel(false); return; }
+  if (t.dataset.a11y) a11yPanel($("#a11yp").hidden);
+  else if (t.dataset.a11yclose) a11yPanel(false);
+  else if (t.dataset.a11yreset) { A11Y = {}; a11ySave(); a11yPanel(true); }
+  else if (t.dataset.a11yk) { const k = t.dataset.a11yk; A11Y[k] = !A11Y[k]; if (k === "bigger" && A11Y.bigger) A11Y.big = false; if (k === "big" && A11Y.big) A11Y.bigger = false;
+    a11ySave(); a11yPanel(true); $(`[data-a11yk="${k}"]`).focus(); }
+});
+const LEGAL_DATE = "19 בדצמבר 2026";
+function termsView(){
+  return `<article class="sec legalpg"><h2>תנאי שימוש</h2><p class="lmeta">עודכן לאחרונה: ${LEGAL_DATE}</p>
+  <h3>1. כללי</h3><p>האפליקציה Lord’s Alerts (להלן: "האפליקציה") מופעלת על ידי אבי סיטבון, Lord Investing (להלן: "המפעיל"). השימוש באפליקציה מהווה הסכמה לתנאים אלה. מי שאינו מסכים לתנאים מתבקש שלא להשתמש באפליקציה. התנאים מנוסחים בלשון זכר מטעמי נוחות בלבד ומתייחסים לכל המגדרים.</p>
+  <h3>2. מהות השירות</h3><p>האפליקציה מציגה מידע שנאסף ממקורות ציבוריים, ובהם דיווחים לרשות ניירות הערך האמריקאית (SEC), נתוני מסחר, חדשות וסרטונים, וכן מדדים וסימונים שמחושבים מהמידע הזה. המידע מוצג לצורכי מידע ולימוד בלבד.</p>
+  <h3>3. אין ייעוץ השקעות</h3><p>המידע באפליקציה אינו ייעוץ השקעות, שיווק השקעות או המלצה לקנות, למכור או להחזיק נייר ערך כלשהו, ואינו מותאם לצרכיו של אדם מסוים. המפעיל אינו בעל רישיון ייעוץ השקעות. כל החלטת השקעה היא באחריות המשתמש בלבד. מסחר בשוק ההון ובמטבעות וירטואליים כרוך בסיכון, כולל הפסד של כל הכסף שהושקע, וביצועי עבר אינם מעידים על העתיד.</p>
+  <h3>4. דיוק המידע</h3><p>המפעיל עושה מאמץ להציג מידע מדויק ועדכני, אך המידע עשוי להגיע באיחור, להיות חלקי או לכלול טעויות. המחירים מוצגים בעיכוב ואינם מחירים בזמן אמת. סיכומי החדשות נכתבים באופן אוטומטי בעזרת בינה מלאכותית ועלולים לכלול אי-דיוקים. אין להסתמך על המידע בלי לבדוק אותו במקור.</p>
+  <h3>5. מנויים ותשלומים</h3><p>חלק מהמדורים זמינים רק במסלולי מנוי בתשלום. המחירים ותנאי המנוי, החידוש והביטול מוצגים במסך המסלולים לפני התשלום. התשלום מתבצע באמצעות ספק סליקה חיצוני, ופרטי אמצעי התשלום אינם נשמרים באפליקציה. ביטול עסקה יתבצע בהתאם לחוק הגנת הצרכן, התשמ"א-1981, והתקנות לפיו.</p>
+  <h3>6. הקורס הדיגיטלי</h3><p>רכישת הקורס מעניקה לרוכש רישיון אישי, שאינו ניתן להעברה, לצפות בשיעורים. אין להעתיק, להקליט, להפיץ או לשתף את השיעורים או את פרטי הגישה. הקורס לימודי בלבד ואינו ייעוץ השקעות.</p>
+  <h3>7. חשבון משתמש</h3><p>המשתמש אחראי לשמירת סודיות פרטי ההתחברות שלו, ואינו רשאי לשתף את החשבון עם אחרים. המפעיל רשאי להשעות או לחסום חשבון שנעשה בו שימוש בניגוד לתנאים.</p>
+  <h3>8. שימוש אסור</h3><p>אין לבצע איסוף אוטומטי של מידע מהאפליקציה, להעתיק אותה או חלקים ממנה, לפגוע בפעולתה או לעשות בה שימוש מסחרי ללא אישור בכתב מהמפעיל.</p>
+  <h3>9. קניין רוחני</h3><p>העיצוב, הלוגו, הטקסטים, הסרטונים, הקורס, הקוד והחישובים באפליקציה הם קניינו של המפעיל או של בעלי הזכויות בהם. מידע ממקורות ציבוריים שייך לבעליו.</p>
+  <h3>10. שירותי צד שלישי</h3><p>האפליקציה כוללת תכנים ונגנים של צדדים שלישיים, כגון אינסטגרם ו-Vimeo, וקישורים לאתרים חיצוניים. השימוש בהם כפוף לתנאים של אותם צדדים, והמפעיל אינו אחראי לתוכנם או לזמינותם.</p>
+  <h3>11. הגבלת אחריות</h3><p>השירות ניתן כמות שהוא (AS IS). המפעיל לא יהיה אחראי לכל נזק, הפסד או אובדן רווח שייגרם בקשר לשימוש באפליקציה או להסתמכות על המידע בה, ככל שהדין מתיר זאת.</p>
+  <h3>12. פרטיות</h3><p>האפליקציה שומרת על המכשיר העדפות כגון התיק האישי והגדרות הנגישות. מנויים מחוברים: פרטי ההתחברות והתיק האישי נשמרים בשרת מאובטח לצורך מתן השירות בלבד, ואינם מועברים לצדדים שלישיים למעט ספקי השירות הדרושים להפעלתו.</p>
+  <h3>13. שינויים בתנאים ובשירות</h3><p>המפעיל רשאי לשנות את התנאים, את המדורים ואת השירות מעת לעת. הנוסח המחייב הוא הנוסח המופיע באפליקציה בעת השימוש.</p>
+  <h3>14. דין וסמכות שיפוט</h3><p>על תנאים אלה יחולו דיני מדינת ישראל, וסמכות השיפוט הבלעדית נתונה לבתי המשפט המוסמכים במחוז תל אביב-יפו.</p>
+  <h3>15. יצירת קשר</h3><p>לשאלות ולפניות: avisitbon67@gmail.com</p></article>`;
+}
+function a11yStmtView(){
+  return `<article class="sec legalpg"><h2>הצהרת נגישות</h2><p class="lmeta">עודכנה לאחרונה: ${LEGAL_DATE}</p>
+  <p>Lord’s Alerts רואה חשיבות רבה במתן שירות שוויוני לכל המשתמשים, ובהם אנשים עם מוגבלות. האפליקציה פותחה מתוך כוונה לעמוד בהוראות חוק שוויון זכויות לאנשים עם מוגבלות, התשנ"ח-1998, ותקנות שוויון זכויות לאנשים עם מוגבלות (התאמות נגישות לשירות), התשע"ג-2013, ובתקן הישראלי ת"י 5568, ברמה AA, המבוסס על הנחיות WCAG 2.0.</p>
+  <h3>מה עשינו כדי להנגיש את האפליקציה</h3><ul>
+  <li>תפריט נגישות זמין בכל מסך, בכפתור הנגישות ובתחתית העמוד: הגדלת טקסט בשתי דרגות, ניגודיות גבוהה, הדגשת קישורים וכפתורים, גופן קריא, עצירת אנימציות וסמן גדול. ההגדרות נשמרות במכשיר.</li>
+  <li>ניווט מלא במקלדת, עם סימון ברור של הרכיב שבפוקוס. מקש Esc סוגר את חלונות המידע ואת תפריט הנגישות.</li>
+  <li>תיוג כפתורים ואזורים עבור קוראי מסך, וכיוון קריאה מימין לשמאל.</li>
+  <li>תמיכה בהעדפת "הפחתת תנועה" של מערכת ההפעלה.</li>
+  <li>התאמה לגדלי מסך שונים, מטלפון קטן ועד מחשב, כולל טלפונים מתקפלים, ותמיכה בהגדלת תצוגה בדפדפן.</li>
+  <li>ניגודיות צבעים בין טקסט לרקע, ומידע שאינו מועבר באמצעות צבע בלבד: לשינויים במחיר מצורפים סימני פלוס ומינוס.</li></ul>
+  <h3>מגבלות נגישות ידועות</h3><ul>
+  <li>נגני הסרטונים של אינסטגרם ושל Vimeo מגיעים מצדדים שלישיים, ונגישותם תלויה בהם. בחלק מהסרטונים אין כתוביות.</li>
+  <li>גרפים ומפות חום מוצגים באופן חזותי. הנתונים המרכזיים שלהם מופיעים גם כטקסט במדורים ובפרופיל המניה.</li>
+  <li>מסמכי המקור של הרשויות, שאליהם מקשרת האפליקציה, הם באנגלית ואינם בשליטתנו.</li></ul>
+  <p>אנו ממשיכים לשפר את הנגישות באופן שוטף. אם נתקלתם ברכיב שאינו נגיש, נשמח לשמוע ולתקן.</p>
+  <h3>פניות בנושא נגישות</h3><p>רכז הנגישות: אבי סיטבון<br>מייל: avisitbon67@gmail.com<br>בפנייה כדאי לפרט את תיאור הבעיה, המסך או המדור שבו היא הופיעה, וסוג המכשיר והדפדפן. נשתדל להשיב תוך 14 ימי עסקים.</p></article>`;
+}
+
 /* ---------- the digital course: syllabus, price and lessons (playback opens to buyers once purchases are on) ---------- */
 const mmss = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
 let LES = [];
@@ -1406,7 +1500,7 @@ document.addEventListener("click", e=>{
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
   const t = e.target.closest("[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
-  else if (t.dataset.goto){ tab=t.dataset.goto; rail(); tabs(); closeDrawer(); window.scrollTo(0,0); view(); }
+  else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
   else if (t.dataset.period){ period=t.dataset.period; view(); }
   else if (t.dataset.buy){ buy(t.dataset.buy, t); }
