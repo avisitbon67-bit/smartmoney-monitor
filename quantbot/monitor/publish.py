@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
 BUCKET = "data"
-BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run", "indices")
+BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run", "indices", "optflow")
 INSIDER_ALERTS = ("insider_buy", "insider_sell", "insider_cluster")
 
 
