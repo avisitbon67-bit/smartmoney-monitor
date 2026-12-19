@@ -1,7 +1,7 @@
 // SmartMoney Monitor service worker. Works at the site root (bot on a computer) and under a
 // sub-path (GitHub Pages: /<repo>/). The app shell opens offline, and the last data received stays
 // viewable (marked as cached) when the bot or the network is unreachable.
-const SHELL = "smm-shell-v12", DATA = "smm-data-v12";
+const SHELL = "smm-shell-v13", DATA = "smm-data-v13";
 const BASE = new URL("./", self.registration.scope);
 const u = p => new URL(p, BASE).href;
 const SHELL_FILES = ["./", "static/manifest.webmanifest", "static/icon-192.png", "static/icon-512.png"].map(u);
@@ -36,4 +36,21 @@ self.addEventListener("fetch", e => {
     if (r.ok && r.type === "basic" && !r.redirected) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(key, copy)); }
     return r;
   }).catch(() => caches.match(key)));
+});
+
+// push notifications from the bot: show them, and open the right section when tapped
+self.addEventListener("push", e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (_) { m = {title: "Lord's Alerts", body: e.data ? e.data.text() : ""}; }
+  e.waitUntil(self.registration.showNotification(m.title || "Lord's Alerts", {
+    body: m.body || "", tag: m.tag || undefined, dir: "rtl", lang: "he",
+    icon: u("static/icon-192.png"), badge: u("static/icon-192.png"), data: {url: m.url || BASE.href}}));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || BASE.href;
+  e.waitUntil(self.clients.matchAll({type: "window", includeUncontrolled: true}).then(cs => {
+    for (const c of cs) if (c.url.startsWith(BASE.href) && "focus" in c) { c.navigate(url); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

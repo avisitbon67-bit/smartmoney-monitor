@@ -32,7 +32,8 @@ class SupabaseCfg:
 
     def public(self) -> dict:
         """What the page may know (the anon key is public by design; RLS does the protecting)."""
-        return {"url": self.url, "anon": self.anon_key}
+        from .push import vapid_public                   # the public half of the push key pair
+        return {"url": self.url, "anon": self.anon_key, "push": vapid_public(self.service_key)}
 
 
 def supabase_from_env() -> SupabaseCfg:
