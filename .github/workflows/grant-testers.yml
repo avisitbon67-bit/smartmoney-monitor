@@ -1,0 +1,26 @@
+# Testers (Google Play closed test, App Review demo account): the Pro plan for free, every section but the course.
+# Run from the phone: Actions > "Grant testers" > Run workflow. Each tester registers in the app first.
+name: Grant testers
+on:
+  workflow_dispatch:
+    inputs:
+      emails: {description: "Tester emails, separated by commas", required: true}
+      action:
+        description: "grant = give Pro, revoke = take it back"
+        type: choice
+        options: [grant, revoke]
+        default: grant
+      days: {description: "How many days (grant only)", required: false, default: "60"}
+permissions: {contents: read}
+jobs:
+  testers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/grant_testers.py
+        env:
+          SUPABASE_URL: "${{ secrets.SUPABASE_URL }}"
+          SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}"
+          TESTER_EMAILS: "${{ inputs.emails }}"
+          ACTION: "${{ inputs.action }}"
+          DAYS: "${{ inputs.days }}"

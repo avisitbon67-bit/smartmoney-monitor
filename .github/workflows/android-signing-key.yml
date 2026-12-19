@@ -1,0 +1,32 @@
+# One time: creates the Google Play upload key and saves it as repository secrets (never printed).
+# Needs the SECRETS_PAT secret (already used for the Instagram token). Run it ONCE: a second run would replace the key.
+name: Create Android signing key
+on:
+  workflow_dispatch:
+    inputs:
+      confirm: {description: "Type YES to create the key (only once!)", required: true}
+permissions: {contents: read}
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "21"}
+      - env:
+          GH_TOKEN: ${{ secrets.SECRETS_PAT }}
+          HAVE: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          CONFIRM: ${{ inputs.confirm }}
+          REPO: ${{ github.repository }}
+        run: |
+          [ "$CONFIRM" = "YES" ] || { echo "::error::type YES to confirm"; exit 1; }
+          [ -z "$HAVE" ] || { echo "::error::a signing key already exists; replacing it would block updates on Google Play"; exit 1; }
+          [ -n "$GH_TOKEN" ] || { echo "::error::missing SECRETS_PAT secret"; exit 1; }
+          PASS=$(openssl rand -base64 30 | tr -d '/+=' | cut -c1-32)
+          keytool -genkeypair -v -keystore k.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$PASS" -keypass "$PASS" -dname "CN=Lord Investing, C=IL" >/dev/null 2>&1
+          base64 -w0 k.jks | gh secret set ANDROID_KEYSTORE_B64 --repo "$REPO"
+          printf '%s' "$PASS" | gh secret set ANDROID_KEYSTORE_PASSWORD --repo "$REPO"
+          printf '%s' "$PASS" | gh secret set ANDROID_KEY_PASSWORD --repo "$REPO"
+          printf 'upload' | gh secret set ANDROID_KEY_ALIAS --repo "$REPO"
+          rm -f k.jks
+          echo "Signing key created and saved as secrets."

@@ -19,6 +19,7 @@ import hashlib
 import hmac
 import json
 import logging
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -138,8 +139,64 @@ def levels(subs: list[dict], today: str) -> dict:
     return out
 
 
+# ---------- the store apps: Firebase Cloud Messaging (Android and iPhone) ----------
+_FCM: dict = {}
+
+
+def _fcm_token(sa: dict, now: int | None = None, post=None) -> str:
+    """OAuth access token for FCM from the service-account key (FIREBASE_SERVICE_ACCOUNT secret), cached ~50 min."""
+    import time
+    now = now or int(time.time())
+    if _FCM.get("tok") and _FCM.get("exp", 0) > now + 60:
+        return _FCM["tok"]
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    b64 = lambda b: base64.urlsafe_b64encode(b).decode().rstrip("=")  # noqa: E731
+    head = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+    claim = b64(json.dumps({"iss": sa["client_email"], "scope": "https://www.googleapis.com/auth/firebase.messaging",
+                            "aud": sa.get("token_uri", "https://oauth2.googleapis.com/token"), "iat": now, "exp": now + 3600}).encode())
+    key = serialization.load_pem_private_key(sa["private_key"].encode(), password=None)
+    sig = b64(key.sign(f"{head}.{claim}".encode(), padding.PKCS1v15(), hashes.SHA256()))
+    body = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": f"{head}.{claim}.{sig}"}).encode()
+    if post is None:
+        req = urllib.request.Request(sa.get("token_uri", "https://oauth2.googleapis.com/token"), data=body, method="POST",
+                                     headers={"Content-Type": "application/x-www-form-urlencoded"})
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
+            js = json.loads(r.read())
+    else:
+        js = post(body)
+    _FCM.update(tok=js["access_token"], exp=now + int(js.get("expires_in", 3600)) - 600)
+    return _FCM["tok"]
+
+
+def fcm_message(token: str, payload: dict) -> dict:
+    return {"message": {"token": token,
+                        "notification": {"title": payload["title"], "body": payload["body"]},
+                        "data": {"url": payload["url"], "tag": payload["tag"]},
+                        "android": {"notification": {"tag": payload["tag"]}},
+                        "apns": {"payload": {"aps": {"thread-id": payload["tag"], "sound": "default"}}}}}
+
+
+def _send_fcm(token: str, payload: dict) -> int:
+    import os
+    raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+    if not raw:
+        return 0                                  # store apps not set up yet: skip quietly
+    sa = json.loads(raw)
+    req = urllib.request.Request(f"https://fcm.googleapis.com/v1/projects/{sa['project_id']}/messages:send", method="POST",
+                                 data=json.dumps(fcm_message(token, payload), ensure_ascii=False).encode(),
+                                 headers={"Authorization": "Bearer " + _fcm_token(sa), "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
+            return r.status
+    except urllib.error.HTTPError as e:
+        return 404 if e.code == 404 else e.code   # 404 UNREGISTERED: the app was removed from that phone
+
+
 def _send(sub: dict, payload: dict, priv) -> int:
-    """One Web Push; returns the HTTP status (404/410 = the device is gone)."""
+    """One push; returns the HTTP status (404/410 = the device is gone). Store apps go through FCM, browsers Web Push."""
+    if isinstance(sub, dict) and sub.get("fcm"):
+        return _send_fcm(sub["fcm"], payload)
     from pywebpush import webpush, WebPushException
     from py_vapid import Vapid
     v = Vapid(private_key=priv)

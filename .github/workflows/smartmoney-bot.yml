@@ -75,6 +75,7 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           VIMEO_TOKEN: ${{ secrets.VIMEO_TOKEN }}           # the course folder on Vimeo (lock, name, list)
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # news summaries (optional)
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }} # push to the store apps (optional)
           MONITOR_SECRETS_OUT: ${{ runner.temp }}/secrets_out/new
         run: |
           CFG=monitor.toml; [ -f "$CFG" ] || CFG=monitor.example.toml

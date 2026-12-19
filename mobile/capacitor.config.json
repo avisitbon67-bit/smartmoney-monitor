@@ -1,0 +1,16 @@
+{
+  "appId": "com.lordinvesting.alerts",
+  "appName": "Lord's Alerts",
+  "webDir": "www",
+  "server": {
+    "url": "https://avisitbon67-bit.github.io/smartmoney-monitor/",
+    "errorPath": "offline.html",
+    "androidScheme": "https"
+  },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "limitsNavigationsToAppBoundDomains": false },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 900, "backgroundColor": "#dae5f4", "showSpinner": false },
+    "FirebaseMessaging": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}
