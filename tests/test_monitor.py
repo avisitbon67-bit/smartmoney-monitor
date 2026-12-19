@@ -408,13 +408,13 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices"])
+                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices", "econ"])
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course", "news", "indices"])  # every run
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
         self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course", "news", "indices"])   # 15/30-minute jobs only
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos", "course", "news", "indices"])
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices"})
+        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices", "econ"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
@@ -1137,3 +1137,59 @@ class TestPush(unittest.TestCase):
         self.assertEqual(got["e-ins"], ["analyses", "insiders"])       # analyses cannot be switched off; no options on this plan
         self.assertEqual(got["e-gone"], ["analyses"])
         self.assertEqual(len(deleted), 1)
+
+
+class TestEconCalendar(unittest.TestCase):
+    """Economic calendar: USD only, Hebrew from the dictionary (AI only for the unknown), free, one push per event."""
+    FEED = json.dumps([
+        {"title": "Core PPI m/m", "country": "USD", "date": "2026-12-15T08:30:00-05:00", "impact": "High", "forecast": "0.2%", "previous": "0.3%"},
+        {"title": "Prelim UoM Consumer Sentiment", "country": "USD", "date": "2026-12-18T10:00:00-05:00", "impact": "Medium", "forecast": "55.0", "previous": "53.1"},
+        {"title": "FOMC Member Musalem Speaks", "country": "USD", "date": "2026-12-14T08:30:00-05:00", "impact": "Low", "forecast": "", "previous": ""},
+        {"title": "Some New Survey", "country": "USD", "date": "2026-12-16T09:00:00-05:00", "impact": "Low", "forecast": "", "previous": ""},
+        {"title": "CPI y/y", "country": "GBP", "date": "2026-12-16T02:00:00-05:00", "impact": "High", "forecast": "", "previous": ""}])
+
+    def setUp(self):
+        self.st = MonitorStore(":memory:")
+
+    def test_dictionary(self):
+        from quantbot.monitor.econ import translate
+        self.assertEqual(translate("Core PPI m/m"), "מדד המחירים ליצרן, ליבה (Core PPI), שינוי חודשי")
+        self.assertEqual(translate("Advance GDP q/q"), "התוצר (GDP), אומדן מוקדם, שינוי רבעוני")
+        self.assertEqual(translate("10-y Bond Auction"), 'מכרז אג"ח ל-10 שנים')
+        self.assertIn("Bowman", translate("FOMC Member Bowman Speaks"))
+        self.assertIsNone(translate("Some New Survey"))
+
+    def test_job_payload_and_free_tier(self):
+        from quantbot.monitor import econ
+        from quantbot.monitor.publish import BASE_KEYS
+        asked = []
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
+            n = econ.job_econ(self.st, fetch=lambda url: self.FEED, ai=lambda t, k: asked.append(t) or {"Some New Survey": "סקר חדש"})
+            econ.job_econ(self.st, fetch=lambda url: self.FEED, ai=lambda t, k: asked.append(t) or {})
+        self.assertEqual(n, 4)                                         # the GBP event is dropped
+        self.assertEqual(asked, [["Some New Survey"]])                 # once; the answer is remembered
+        ev = econ.econ_block(self.st)["events"]
+        self.assertEqual([e["en"] for e in ev][0], "FOMC Member Musalem Speaks")   # sorted by time
+        ppi = next(e for e in ev if e["en"] == "Core PPI m/m")
+        self.assertEqual((ppi["t"], ppi["imp"], ppi["f"], ppi["p"]), ("2026-12-15T13:30:00Z", "high", "0.2%", "0.3%"))
+        self.assertEqual(next(e for e in ev if e["en"] == "Some New Survey")["he"], "סקר חדש")
+        self.assertIn("econ", BASE_KEYS)                               # free for everyone
+
+    def test_failed_fetch_keeps_last_week(self):
+        from quantbot.monitor import econ
+        econ.job_econ(self.st, fetch=lambda url: self.FEED, ai=lambda t, k: {})
+        def boom(url): raise OSError("down")
+        with self.assertRaises(OSError):
+            econ.job_econ(self.st, fetch=boom)
+        self.assertEqual(len(econ.econ_block(self.st)["events"]), 4)
+
+    def test_push_once_before_high_impact(self):
+        from datetime import datetime, timezone
+        from quantbot.monitor import econ
+        econ.job_econ(self.st, fetch=lambda url: self.FEED, ai=lambda t, k: {})
+        t = datetime(2026, 12, 15, 13, 5, tzinfo=timezone.utc)        # 25 minutes before Core PPI
+        got = econ.due_alerts(self.st, now=t)
+        self.assertEqual(len(got), 1)
+        self.assertIn("15:30", got[0][1]); self.assertIn("בעוד 25", got[0][1])
+        self.assertEqual(econ.due_alerts(self.st, now=t), [])          # never twice
+        self.assertEqual(econ.due_alerts(self.st, now=datetime(2026, 12, 18, 14, 50, tzinfo=timezone.utc)), [])  # medium: no push

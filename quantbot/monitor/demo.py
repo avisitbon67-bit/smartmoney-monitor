@@ -2,6 +2,7 @@
 the payload is flagged ``demo = True`` and the panel shows a banner saying so."""
 from __future__ import annotations
 
+import json
 import random
 from datetime import date, timedelta
 
@@ -259,3 +260,20 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
                  [{"id": f"ig:demo{i}", "source": "instagram", "caption": f"סרטון דוגמה {i + 1}: סקירת שוק (demo)",
                    "permalink": f"https://www.instagram.com/reel/DEMO{i}/", "embed": f"https://www.instagram.com/reel/DEMO{i}/embed/",
                    "thumb": "", "ts": (today - timedelta(hours=5 * i)).isoformat() + "T09:00:00"} for i in range(8)])
+
+    # the economic calendar (a made-up week of US events with real release names; demo only)
+    from .econ import job_econ
+    mon = today + timedelta(days=(7 - today.weekday()) % 7 if today.weekday() >= 5 else -today.weekday())
+    def ev(day, hhmm, title, imp, f="", p=""):
+        d = mon + timedelta(days=day)
+        return {"title": title, "country": "USD", "date": f"{d.isoformat()}T{hhmm}:00-05:00", "impact": imp, "forecast": f, "previous": p}
+    week = [ev(0, "10:00", "ISM Manufacturing PMI", "High", "48.6", "48.2"), ev(0, "10:00", "Construction Spending m/m", "Low", "0.2%", "-0.1%"),
+            ev(0, "13:00", "FOMC Member Waller Speaks", "Medium"),
+            ev(1, "10:00", "JOLTS Job Openings", "High", "7.15M", "7.23M"), ev(1, "10:00", "Factory Orders m/m", "Low", "0.4%", "-0.2%"),
+            ev(2, "08:15", "ADP Non-Farm Employment Change", "High", "45K", "42K"), ev(2, "10:00", "ISM Services PMI", "High", "52.1", "52.4"),
+            ev(2, "10:30", "Crude Oil Inventories", "Low", "-1.2M", "2.4M"), ev(2, "14:00", "Beige Book", "Medium"),
+            ev(3, "08:30", "Unemployment Claims", "Medium", "228K", "224K"), ev(3, "08:30", "Prelim Unit Labor Costs q/q", "Low", "1.6%", "1.0%"),
+            ev(3, "10:30", "Natural Gas Storage", "Low", "-62B", "-45B"), ev(3, "13:00", "30-y Bond Auction", "Low", "", "4.72|2.3"),
+            ev(4, "08:30", "Non-Farm Employment Change", "High", "58K", "64K"), ev(4, "08:30", "Unemployment Rate", "High", "4.5%", "4.5%"),
+            ev(4, "08:30", "Average Hourly Earnings m/m", "High", "0.3%", "0.3%"), ev(4, "10:00", "Prelim UoM Consumer Sentiment", "Medium", "53.5", "52.9")]
+    job_econ(store, fetch=lambda url: json.dumps(week), ai=lambda titles, key: {})
