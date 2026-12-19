@@ -957,12 +957,13 @@ function indicesPanel(){
     return {n:x.name, c:x.etf, d:x.date, v:q.p, pc:q.c, ch:q.p!=null&&q.c!=null ? q.p - q.p/(1+q.c) : null, sec:x.sector}; }).filter(r=>r.v!=null);
   const L = idxKind === "sec" ? SEC : (I[idxKind] || []);
   if (!(I.idx||[]).length && !(I.fut||[]).length) return "";
-  const row = r => { const k = cls(r.ch), vix = r.c === "VIX" || r.c === "VX";
+  const row = r => { const k = cls(r.ch), vix = r.c === "VIX" || r.c === "VX", dp = Math.abs(r.v) < 10 ? 4 : 2,   // forex and small coins: 4 decimals
+      f = x => x.toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp});
     return `<div class="irow" ${r.sec?`data-sec="${r.sec}" role="button" tabindex="0" style="cursor:pointer" aria-label="סינון לפי ${esc(r.n)}"`:""}><div class="in"><b dir="auto">${esc(r.n)}</b><small class="num">${esc(r.c)} | ${dm(r.d)}</small></div>
-      <div class="iv"><b class="num">${r.v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</b>
-      <small class="num ${k}">${r.ch==null?"–":`<span class="abs">${r.ch>0?"+":""}${r.ch.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} </span>(${r.pc>0?"+":""}${(r.pc*100).toFixed(2)}%)`}</small></div></div>`; };
+      <div class="iv"><b class="num">${f(r.v)}</b>
+      <small class="num ${k}">${r.ch==null?"–":`<span class="abs">${r.ch>0?"+":""}${f(r.ch)} </span>(${r.pc>0?"+":""}${(r.pc*100).toFixed(2)}%)`}</small></div></div>`; };
   return `<section class="sec" aria-label="שווקים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">השהיה של כ-15 דק'</span></div>
-    ${pills([["idx","מדדים"],["fut","חוזים עתידיים"],["sec","סקטורים ETF"]],"idxk",idxKind).replace('class="pills"','class="pills ipills"')}
+    ${pills([["idx","מדדים"],["fut","חוזים עתידיים"],["sec","סקטורים ETF"],["fx","מט\"ח"],["cmd","סחורות"],["cry","קריפטו"]],"idxk",idxKind).replace('class="pills"','class="pills ipills"')}
     <div class="ilist">${L.map(row).join("") || '<div class="empty">אין נתונים עדיין</div>'}</div></section>`;
 }
 function smartTotals(){

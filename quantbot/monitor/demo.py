@@ -277,3 +277,12 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
             ev(4, "08:30", "Non-Farm Employment Change", "High", "58K", "64K"), ev(4, "08:30", "Unemployment Rate", "High", "4.5%", "4.5%"),
             ev(4, "08:30", "Average Hourly Earnings m/m", "High", "0.3%", "0.3%"), ev(4, "10:00", "Prelim UoM Consumer Sentiment", "Medium", "53.5", "52.9")]
     job_econ(store, fetch=lambda url: json.dumps(week), ai=lambda titles, key: {})
+
+    # indices, futures, forex, commodities and crypto (made-up values; demo only)
+    d0 = today.isoformat()
+    demo_px = {"^DJI": 49500, "^GSPC": 7200, "^IXIC": 24800, "^NDX": 27300, "^RUT": 2650, "^VIX": 17.4,
+               "YM=F": 49550, "ES=F": 7215, "NQ=F": 27370, "RTY=F": 2651, "VX=F": 18.1, "EMD=F": 3592,
+               "ILS=X": 3.2145, "EURILS=X": 3.7680, "EURUSD=X": 1.1722, "GBPUSD=X": 1.3418, "JPY=X": 154.32, "DX-Y.NYB": 98.45,
+               "GC=F": 4385.2, "SI=F": 61.84, "CL=F": 63.12, "BZ=F": 66.85, "NG=F": 3.912, "HG=F": 5.384,
+               "BTC-USD": 104250, "ETH-USD": 3825.4, "SOL-USD": 188.6, "XRP-USD": 2.3815, "BNB-USD": 902.3, "DOGE-USD": 0.2214}
+    store.kv_set("indices", {s: [v, v / (1 + rnd.uniform(-0.025, 0.025)), d0] for s, v in demo_px.items()})
