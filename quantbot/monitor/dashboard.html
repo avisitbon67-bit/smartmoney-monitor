@@ -391,6 +391,24 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .crow .ct{flex:1;min-width:0;font-weight:600;font-size:14px}
 .crow .cd{color:var(--sub);font-size:12.5px}
 .crow.up{opacity:.6}
+.ngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.ncard{position:relative;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:20px;overflow:hidden;
+  background:linear-gradient(160deg,#ffffff,#eef4ff);border:1.5px solid #fff;box-shadow:var(--shadow)}
+.ncard::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,#0549de,#22c3ee)}
+.ncard.t-pos::before{background:linear-gradient(90deg,#0a8f5b,#3fd39a)}.ncard.t-neg::before{background:linear-gradient(90deg,#c2283a,#ff7a85)}
+.ntop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nbrand{font-size:10.5px;letter-spacing:.14em;font-weight:800;color:#8a6a2a}
+.ntm{font-size:11.5px;color:var(--sub)}
+.nh{margin:0;font-size:16.5px;line-height:1.4;font-weight:800}
+.nfig{display:flex;gap:8px;flex-wrap:wrap}
+.nf{flex:1 1 90px;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #e3eaf6}
+.nf b{font-size:22px;line-height:1.1;color:var(--ink);text-align:right}.nf span{font-size:11.5px;color:var(--sub)}
+.nf.t-pos b{color:var(--pos)}.nf.t-neg b{color:var(--neg)}
+.ns{margin:0;font-size:13.5px;line-height:1.6;color:var(--text)}
+.nfoot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto}
+.ntk{all:unset;cursor:pointer;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#eaf1ff;color:#0549de}
+.ntk:focus-visible{outline:3px solid #0959e8}
+.nsrc{margin-inline-start:auto;font-size:11.5px;color:var(--sub);text-decoration:none}
 .cplay{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:#fff;border:1px solid #e6edf8}
 .cplay:hover{border-color:#b9cde9}.cplay:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
 .cpi{width:22px;height:22px;flex:none;fill:#0549de}
@@ -977,9 +995,22 @@ function videoSheet(i){
 }
 async function news(){
   const [p] = await need("news");
-  const N = (p && p.news) || [];
+  const N = (p && p.news) || [], src = (p && p.source) || "אינטראקטיב ישראל";
   if (!N.length) return `<div class="wall"><div class="ic">📰</div><h2>חדשות – בקרוב</h2><p>מדור החדשות נבנה עכשיו ויופיע כאן אוטומטית.</p></div>`;
-  return `<div class="sec"><div class="sech">חדשות</div><div class="list">${N.map(n=>`<a class="row" href="${esc(n.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t wrapt">${esc(n.title)}</div><div class="s">${esc(n.source||"")} | ${dm(n.date)} ${clk}</div></div></a>`).join("")}</div></div>`;
+  const tracked = s => !!(D && D.companies && D.companies[s]);
+  const hm = ts => { const d = new Date(ts.endsWith("Z")||ts.includes("+")?ts:ts+"Z"); return isNaN(d) ? "" : d.toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jerusalem"}); };
+  const n = more.news || 30;
+  return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות<span class="r">מקור: ${esc(src)}</span></div>
+    <div class="ngrid">${N.slice(0,n).map(x=>{ const f = (x.f||[]).filter(f=>f.v), tone = (f.find(f=>f.d)||{}).d || "";
+      return `<article class="ncard ${tone?"t-"+tone:""}">
+        <div class="ntop"><span class="nbrand">LORD'S ALERTS · חדשות</span><span class="ntm num">${hm(x.ts)}</span></div>
+        <h3 class="nh">${esc(x.h)}</h3>
+        ${f.length?`<div class="nfig">${f.map(v=>`<div class="nf ${v.d?"t-"+v.d:""}"><b class="num" dir="ltr">${esc(v.v)}</b>${v.l?`<span>${esc(v.l)}</span>`:""}</div>`).join("")}</div>`:""}
+        ${x.s?`<p class="ns">${esc(x.s)}</p>`:""}
+        <div class="nfoot">${(x.tk||[]).map(t=>`<button class="ntk" ${tracked(t)?`data-full="${esc(t)}"`:`data-wlite="${esc(t)}"`}>${esc(t)}</button>`).join("")}
+          <a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(src)} ↗</a></div>
+      </article>`; }).join("")}</div>
+    ${N.length > n ? `<button class="more" data-more="news">עוד ידיעות ▾</button>` : ""}</section>`;
 }
 function msgBox(){ if (!authMsg) return ""; const [k,t] = authMsg; return `<div class="msg ${k}">${esc(t)}</div>`; }
 function account(){

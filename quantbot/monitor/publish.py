@@ -50,7 +50,7 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
     scores = core.get("scores") or {}
     files = {
         "free/base.json": base,
-        "news/news.json": {"news": [], "generated_at": core.get("generated_at")},
+        "news/news.json": {**(parts.get("news") or {"news": []}), "generated_at": core.get("generated_at")},
         "insiders/insiders.json": {
             **parts["insiders"],
             "insider_summary": core.get("insider_summary") or {},

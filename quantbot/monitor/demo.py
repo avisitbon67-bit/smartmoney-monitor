@@ -226,6 +226,22 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
     store.upsert("wide_hold", ["accession", "ticker", "form", "filing_date", "holder", "pct", "shares", "url"], whold)
     store.upsert("wide_rep", ["accession", "ticker", "form", "filing_date", "url"], wrep)
 
+    # news cards (made up; demo only)
+    from .tgnews import ensure_schema as _ns
+    _ns(store)
+    store.upsert("tg_news", ["id", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai"], [
+        {"id": 3, "ts": today.isoformat() + "T15:40:00", "headline": "ידיעת דוגמה: מניית שבבים מזנקת אחרי הדוחות (demo)",
+         "summary": "החברה דיווחה על הכנסות מעל הציפיות ועדכנה כלפי מעלה את התחזית לרבעון הבא. המניה מגיבה בעלייה חדה במסחר המוקדם.",
+         "tickers": '["NVDA"]', "figures": '[{"v": "+6.4%", "l": "המניה במסחר המוקדם", "d": "pos"}, {"v": "$39.3B", "l": "הכנסות ברבעון", "d": ""}]',
+         "url": "https://t.me/interactiveil", "link": "", "ai": 1},
+        {"id": 2, "ts": today.isoformat() + "T13:05:00", "headline": "ידיעת דוגמה: מדד המחירים לצרכן מעל הצפי (demo)",
+         "summary": "האינפלציה השנתית עלתה מעט יותר מהצפוי, והתשואות על אגרות החוב עולות.", "tickers": "[]",
+         "figures": '[{"v": "3.1%", "l": "אינפלציה שנתית", "d": ""}, {"v": "-0.8%", "l": "נאסד״ק בפתיחה", "d": "neg"}]',
+         "url": "https://t.me/interactiveil", "link": "", "ai": 1},
+        {"id": 1, "ts": today.isoformat() + "T10:20:00", "headline": "ידיעת דוגמה בלי סיכום (demo)", "summary": "",
+         "tickers": '["AAPL", "MSFT"]', "figures": '[{"v": "-2.3%", "l": "", "d": "neg"}]',
+         "url": "https://t.me/interactiveil", "link": "", "ai": 0}])
+
     # the course (made-up lessons; demo only)
     from .course import ensure_schema as _cs
     _cs(store)
