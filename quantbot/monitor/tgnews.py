@@ -30,6 +30,7 @@ SOURCE = "אינטראקטיב ישראל"
 CHANNELS = (("interactiveil", "אינטראקטיב ישראל", False), ("TradingIL", "TradingIL", True),
             ("Bizportal_il", "ביזפורטל", True))
 KEEP = 200
+RULES = 2          # bump when the news check changes: posts of the checked channels are judged again
 MODEL = "claude-haiku-5-5"
 
 SCHEMA = """
@@ -127,7 +128,9 @@ def summarise(post: dict, key: str, judge: bool = False) -> dict | None:
     check = ('קודם קבע אם זו ידיעה שקשורה לשוק ההון ולבורסה: מניות, מדדים, חברות ציבוריות ותוצאותיהן, הנפקות, '
              'ריבית, אינפלציה ונתוני מאקרו, סחורות, מטבעות או קריפטו. '
              'אינם ידיעה: פרסומת, קידום של ברוקר, בנק או שירות, מבצע, הטבה, הצעה לפתיחת חשבון, טיפ אישי, סקר או שאלה לקוראים, '
-             'וגם כתבות על אנשים, עושר אישי, רכילות, נדל"ן למגורים, קריירה, חברה, פשיעה, מדע או תאונות שלא נוגעות לבורסה. '
+             'וגם כתבות על אנשים, עושר אישי, רכילות, נדל"ן למגורים, קריירה, חברה, פשיעה, מדע או תאונות שלא נוגעות לבורסה, '
+             'וגם כתבות צרכנות ופיננסים אישיים: דמי ניהול, קרנות נאמנות או סל כמוצר להשוואה, פנסיה, גמל, השתלמות, ביטוח, '
+             'משכנתאות, חיסכון, פיקדונות, כרטיסי אשראי ועמלות. ידיעה היא רק מה שמזיז שווקים או מניות. '
              'אם הפוסט מערבב ידיעה ופרסומת, סכם רק את החלק החדשותי. הוסף לשורש ה-JSON את השדה "news": true או false. '
              'אם זו לא ידיעה, החזר {"news": false, "headline": "-"}. ') if judge else ""
     prompt = (check + "סכם את הידיעה הפיננסית הבאה בעברית, במילים שלך (אל תעתיק משפטים מהמקור). "
@@ -166,6 +169,12 @@ def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai
                channels=CHANNELS) -> int:
     ensure_schema(store)
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if key and store.kv_get("news_rules") != RULES:   # the check changed: judge the mixed channels' posts again
+        for ch, _n, judge in channels:
+            if judge:
+                store.db.execute("DELETE FROM tg_posts WHERE ch=?", (ch,))
+        store.db.commit()
+        store.kv_set("news_rules", RULES)
     known = {r["key"]: r["ai"] for r in store.rows("SELECT key, ai FROM tg_posts")}
     rows, ai_used, n_read = [], 0, 0
     for ch, _name, judge in channels:
