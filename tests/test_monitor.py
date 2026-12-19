@@ -1256,3 +1256,22 @@ class TestStorePush(unittest.TestCase):
             f.assert_called_once()
         with mock.patch.dict(os.environ, {"FIREBASE_SERVICE_ACCOUNT": ""}):
             self.assertEqual(push._send_fcm("T", {}), 0)              # not set up yet: nothing sent, nothing deleted
+
+
+class TestNewsFeatures(unittest.TestCase):
+    """Feature stories (analysis, opinion, explainers) are hidden once from what is stored, and never shown."""
+    def test_recheck_hides_features_once(self):
+        from quantbot.monitor import tgnews as n
+        st = MonitorStore(":memory:"); n.ensure_schema(st)
+        st.upsert("tg_posts", ["key", "ch", "pid", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai", "keep"], [
+            {"key": "a/1", "ch": "a", "pid": 1, "ts": "2026-12-19T10:00:00", "headline": "מה מנהלים יודעים על בכירים שמוכרים לפני נפילות",
+             "summary": "", "tickers": "[]", "figures": "[]", "url": "", "link": "", "ai": 1, "keep": 1},
+            {"key": "a/2", "ch": "a", "pid": 2, "ts": "2026-12-19T11:00:00", "headline": "אנבידיה מזנקת 6% אחרי הדוחות",
+             "summary": "", "tickers": "[]", "figures": "[]", "url": "", "link": "", "ai": 1, "keep": 1}])
+        calls = []
+        cls = lambda items, key: calls.append(len(items)) or {"a/1"}
+        self.assertEqual(n.recheck_features(st, "k", cls), 1)
+        self.assertEqual(n.recheck_features(st, "k", cls), 0)          # once per rules version
+        self.assertEqual(calls, [2])
+        self.assertEqual([x["id"] for x in n.build_news_part(st)["news"]], ["a/2"])
+        self.assertEqual(n.recheck_features(MonitorStore(":memory:"), "", cls), 0)   # no key: nothing checked
