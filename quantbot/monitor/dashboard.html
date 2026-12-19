@@ -227,8 +227,10 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .ilist{display:flex;flex-direction:column}
 .irow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #bacbe16e}
 .irow:last-child{border-bottom:0}
+.ilist{container-type:inline-size}
+@container (max-width:340px){ .irow .iv .abs{display:none} .irow .iv b{font-size:16px} }
 .irow .in{flex:1;min-width:0}
-.irow .in b{display:block;text-align:right;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.irow .in small{display:block;color:var(--sub);font-size:12px;margin-top:3px;direction:ltr;text-align:right;white-space:nowrap}
+.irow .in b{display:block;text-align:right;font-size:16px;font-weight:800;line-height:1.25}.irow .in small{display:block;color:var(--sub);font-size:12px;margin-top:3px;direction:ltr;text-align:right;white-space:nowrap}
 .irow .iv{text-align:left;flex:none}.irow .iv small{white-space:nowrap}.irow .iv b{display:block;font-size:17px;font-weight:800;white-space:nowrap}.irow .iv small{display:block;font-size:12.5px;font-weight:700;margin-top:3px}
 /* ---------- stock window ---------- */
 .drawer{position:fixed;inset:0;z-index:47;overflow:auto;transform:translateX(-102%);transition:transform var(--t-move) ease;padding:0 var(--pad) 40px;
@@ -358,9 +360,9 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   /* side panels: smart money wide on the left, markets on the right, same height */
   .ovtop{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);align-items:stretch}
   .ovtop .smart{display:flex;flex-direction:column}.ovtop .smart .stage{flex:1}
-  /* free overview: smart money on top, the indices under it, both full width (stays readable with enlarged text) */
-  .ovtop.ovlite{grid-template-columns:minmax(0,1fr);align-items:start}
-  .ovtop.ovlite .smart{order:0}.ovtop.ovlite .smart .stage{flex:none;min-height:300px}
+  /* free overview: smart money beside the indices; the bars sit in the middle of their panel at any height */
+  .ovtop.ovlite{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:stretch}
+  .ovtop.ovlite .smart{justify-content:space-between}.ovtop.ovlite .smart .stage{flex:none;min-height:300px;margin-block:auto}
   .ovtop .msub,.ovtop .msub~*{display:none}
   /* smart money: title on the left with the period under it */
   .smart .sech{flex-direction:column;align-items:flex-end;gap:6px;position:relative;z-index:3}
@@ -869,7 +871,7 @@ function indicesPanel(){
   const row = r => { const k = cls(r.ch), vix = r.c === "VIX" || r.c === "VX";
     return `<div class="irow"><div class="in"><b dir="auto">${esc(r.n)}</b><small class="num">${esc(r.c)} | ${dm(r.d)}</small></div>
       <div class="iv"><b class="num">${r.v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</b>
-      <small class="num ${k}">${r.ch==null?"–":`${r.ch>0?"+":""}${r.ch.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} (${r.pc>0?"+":""}${(r.pc*100).toFixed(2)}%)`}</small></div></div>`; };
+      <small class="num ${k}">${r.ch==null?"–":`<span class="abs">${r.ch>0?"+":""}${r.ch.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} </span>(${r.pc>0?"+":""}${(r.pc*100).toFixed(2)}%)`}</small></div></div>`; };
   return `<section class="sec" aria-label="מדדים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>מדדים<span class="r">השהיה של כ-15 דק'</span></div>
     ${pills([["idx","מדדים"],["fut","חוזים עתידיים"]],"idxk",idxKind)}
     <div class="ilist">${L.map(row).join("") || '<div class="empty">אין נתונים עדיין</div>'}</div></section>`;
