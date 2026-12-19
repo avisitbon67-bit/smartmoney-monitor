@@ -1014,7 +1014,7 @@ class TestTelegramNews(unittest.TestCase):
 
     def test_ai_summary_once_per_post_and_key_never_published(self):
         calls = []
-        def summ(post, key):
+        def summ(post, key, judge=False):
             calls.append(post["id"])
             return {"headline": "שבבים: זינוק אחרי דוחות", "summary": "סיכום במילים שלנו.", "tickers": ["NVDA", "bad ticker"],
                     "figures": [{"v": "+6.4%", "l": "במסחר המוקדם", "d": "pos"}]}
@@ -1029,6 +1029,49 @@ class TestTelegramNews(unittest.TestCase):
 
     def test_without_key_uses_extracted_fields(self):
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
-            self.n.job_tgnews(self.st, fetch=lambda u: self.PAGE, summ=lambda p, k: self.fail("no AI without a key"))
+            self.n.job_tgnews(self.st, fetch=lambda u: self.PAGE, summ=lambda *a: self.fail("no AI without a key"))
         x = self.n.build_news_part(self.st)["news"][0]
-        self.assertFalse(x["ai"]); self.assertEqual(x["f"][0]["v"], "+6.4%"); self.assertEqual(x["url"], "https://t.me/interactiveil/101")
+        self.assertFalse(x["ai"]); self.assertEqual(x["f"][0]["v"], "+6.4%"); self.assertEqual(x["url"], "https://t.me/interactiveil/101"); self.assertEqual(x["src"], "אינטראקטיב ישראל")
+
+
+class TestTradingILFilter(unittest.TestCase):
+    """The mixed channel: promotions dropped by the AI check, never shown without a key."""
+    PAGE = ('<div class="tgme_widget_message" data-post="TradingIL/7" x><div class="tgme_widget_message_text js-message_text">'
+            '<b>מבצע: פתחו חשבון וקבלו 500 ש"ח</b><br/>הטבה בלעדית למצטרפים החודש, לפרטים בקישור</div>'
+            '<time datetime="2026-12-18T10:00:00+00:00"></time></div>'
+            '<div class="tgme_widget_message" data-post="TradingIL/8" x><div class="tgme_widget_message_text js-message_text">'
+            '<b>מדד המחירים לצרכן עלה 0.4% בנובמבר</b><br/>הנתון גבוה מהצפי של הכלכלנים</div>'
+            '<time datetime="2026-12-18T11:00:00+00:00"></time></div>')
+
+    def setUp(self):
+        from quantbot.monitor import tgnews
+        self.n = tgnews
+        self.st = MonitorStore(":memory:")
+        self.ch = (("TradingIL", "TradingIL", True),)
+
+    def test_promotions_dropped_news_kept(self):
+        seen = []
+        def summ(post, key, judge=False):
+            seen.append((post["id"], judge))
+            if post["id"] == 7:
+                return {"news": False, "headline": "-"}
+            return {"news": True, "headline": "המדד עלה מעל הצפי", "summary": "סיכום.", "tickers": [], "figures": [{"v": "+0.4%", "l": "מדד נובמבר", "d": "pos"}]}
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
+            self.n.job_tgnews(self.st, fetch=lambda u: self.PAGE, summ=summ, channels=self.ch)
+            self.n.job_tgnews(self.st, fetch=lambda u: self.PAGE, summ=summ, channels=self.ch)
+        self.assertEqual(sorted(seen), [(7, True), (8, True)])                      # each post checked once
+        news = self.n.build_news_part(self.st)["news"]
+        self.assertEqual([x["h"] for x in news], ["המדד עלה מעל הצפי"])
+        self.assertEqual(news[0]["id"], "TradingIL/8")
+
+    def test_no_key_no_mixed_channel(self):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
+            self.n.job_tgnews(self.st, fetch=lambda u: self.PAGE, summ=lambda *a: self.fail("no AI"), channels=self.ch)
+        self.assertEqual(self.n.build_news_part(self.st)["news"], [])
+
+    def test_old_table_moves_over(self):
+        self.n.ensure_schema(self.st)
+        self.st.upsert("tg_news", ["id", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai"],
+                       [{"id": 5, "ts": "2026-12-18T09:00:00", "headline": "ישן", "summary": "", "tickers": "[]", "figures": "[]",
+                         "url": "https://t.me/interactiveil/5", "link": "", "ai": 0}])
+        self.assertEqual(self.n.build_news_part(self.st)["news"][0]["id"], "interactiveil/5")

@@ -1008,7 +1008,7 @@ async function news(){
         ${f.length?`<div class="nfig">${f.map(v=>`<div class="nf ${v.d?"t-"+v.d:""}"><b class="num" dir="ltr">${esc(v.v)}</b>${v.l?`<span>${esc(v.l)}</span>`:""}</div>`).join("")}</div>`:""}
         ${x.s?`<p class="ns">${esc(x.s)}</p>`:""}
         <div class="nfoot">${(x.tk||[]).map(t=>`<button class="ntk" ${tracked(t)?`data-full="${esc(t)}"`:`data-wlite="${esc(t)}"`}>${esc(t)}</button>`).join("")}
-          ${x.ai ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(src)} ↗</a>`}</div>
+          ${x.ai ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(x.src||src)} ↗</a>`}</div>
       </article>`; }).join("")}</div>
     ${N.length > n ? `<button class="more" data-more="news">עוד ידיעות ▾</button>` : ""}</section>`;
 }
