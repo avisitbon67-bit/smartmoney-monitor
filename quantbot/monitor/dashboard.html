@@ -391,6 +391,14 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .crow .ct{flex:1;min-width:0;font-weight:600;font-size:14px}
 .crow .cd{color:var(--sub);font-size:12.5px}
 .crow.up{opacity:.6}
+.cplay{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:#fff;border:1px solid #e6edf8}
+.cplay:hover{border-color:#b9cde9}.cplay:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
+.cpi{width:22px;height:22px;flex:none;fill:#0549de}
+.lplayer{border-radius:18px;overflow:hidden;border:1.5px solid #fff;box-shadow:var(--shadow);background:#000;aspect-ratio:16/9}
+.lplayer iframe{display:block;width:100%;height:100%;border:0}
+.lnav{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.lbtn{padding:10px 18px;border-radius:12px;border:0;font-weight:700;background:#0549de;color:#fff;cursor:pointer}
+.lbtn.ghost{background:#fff;color:#0549de;border:1px solid #c9d8f2}
 .clk{width:16px;height:16px;flex:none;fill:none;stroke:#8a6a2a;stroke-width:2}
 .vplayer{max-width:480px;margin:0 auto;border-radius:20px;overflow:hidden;border:1.5px solid #fff;box-shadow:var(--shadow);background:#fff}
 .vplayer iframe{display:block;width:100%;height:min(78vh,760px);border:0}
@@ -906,11 +914,13 @@ function paywall(lvl){
 }
 /* ---------- the digital course: syllabus, price and lessons (playback opens to buyers once purchases are on) ---------- */
 const mmss = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+let LES = [];
 async function course(){
   const [c] = await need("course");
-  const L = (c && c.lessons) || [], total = (c && c.total) || 26, price = (c && c.price) || 4290;
+  const L = LES = (c && c.lessons) || [], total = (c && c.total) || 26, price = (c && c.price) || 4290;
   const ready = L.filter(l=>l.r).length, mins = Math.round(L.reduce((a,l)=>a+(l.d||0),0)/60);
   const lock = '<svg viewBox="0 0 24 24" class="clk"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const play = '<svg viewBox="0 0 24 24" class="cpi"><path d="M8 5v14l11-7z"/></svg>';
   return `<section class="sec chero">
       <div class="ckick">LORD'S TRADE · קורס דיגיטלי</div>
       <h2 class="ctitle">הקורס המלא, בתוך האפליקציה</h2>
@@ -921,10 +931,24 @@ async function course(){
       <p class="cfine">הקורס לימודי בלבד ואינו ייעוץ השקעות או המלצה. מסחר בשוק ההון ובמטבעות וירטואליים כרוך בסיכון להפסד.</p>
     </section>
     <section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.course}</svg>השיעורים<span class="r">${L.length ? `${ready} מתוך ${total} זמינים${mins?` · ${mins} דק׳`:""}` : ""}</span></div>
-      ${L.length ? `<ol class="clist">${L.map(l=>`<li class="crow${l.r?"":" up"}"><span class="cn num">${l.n||"–"}</span>
-        <span class="ct">${esc(l.t)}</span><span class="cd num">${l.r ? mmss(l.d||0) : "בהעלאה"}</span>${lock}</li>`).join("")}</ol>`
+      ${L.length ? `<ol class="clist">${L.map((l,i)=>{ const inner = `<span class="cn num">${l.n||"–"}</span>
+        <span class="ct">${esc(l.t)}</span><span class="cd num">${l.r ? mmss(l.d||0) : "בהעלאה"}</span>${l.v ? play : lock}`;
+        return l.v ? `<li><button class="crow cplay" data-les="${i}">${inner}</button></li>` : `<li class="crow${l.r?"":" up"}">${inner}</li>`; }).join("")}</ol>`
       : `<div class="empty">השיעורים יופיעו כאן בקרוב.</div>`}
     </section>`;
+}
+function lessonSheet(i){
+  const l = LES[i]; if (!l || !l.v) return;
+  DRSYM = null;
+  const dr = $("#drawer");
+  const prev = LES.slice(0, i).reverse().findIndex(x=>x.v), next = LES.slice(i+1).findIndex(x=>x.v);
+  const pi = prev < 0 ? -1 : i - 1 - prev, ni = next < 0 ? -1 : i + 1 + next;
+  dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div><h2 style="direction:rtl">${esc(l.t)}</h2><div class="sub" style="font-size:13px">הקורס הדיגיטלי · <span class="num">${mmss(l.d||0)}</span></div></div></div>
+    <div class="lplayer"><iframe src="${esc(l.v)}" title="${esc(l.t)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe></div>
+    <div class="lnav">${ni>=0?`<button class="btn lbtn" data-les="${ni}">השיעור הבא ←</button>`:""}${pi>=0?`<button class="btn lbtn ghost" data-les="${pi}">→ השיעור הקודם</button>`:""}</div><div style="height:40px"></div>`;
+  if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"lesson"}, ""); }
+  dr.scrollTop = 0;
 }
 /* ---------- videos: the owner's Instagram videos, played inside the app ---------- */
 let VIDS = [];
@@ -1305,7 +1329,7 @@ async function fullProfile(sym){
     <div class="sech">התראות</div><div class="list">${al.length?al.map(a=>`<div class="row"><div class="nm"><div class="s wrapt" style="color:var(--text)">${esc(a.text)}</div></div><div class="v"><div class="b"><span class="dot ${a.severity}"></span></div><div class="b mute num">${dm(a.date)}</div></div></div>`).join(""):'<div class="note">אין</div>'}</div>
     <div style="height:40px"></div>`;
 }
-function closeDrawer(fromPop){ const dr=$("#drawer"); if (!dr.classList.contains("open")) return; dr.classList.remove("open"); if (!fromPop && history.state && history.state.drawer) history.back(); }
+function closeDrawer(fromPop){ const dr=$("#drawer"); if (!dr.classList.contains("open")) return; dr.classList.remove("open"); dr.querySelectorAll("iframe").forEach(f=>f.remove()); /* stop a playing video */ if (!fromPop && history.state && history.state.drawer) history.back(); }
 window.addEventListener("popstate", ()=>closeDrawer(true));        // Android back button closes the company page
 
 /* ---------- events ---------- */
@@ -1317,7 +1341,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; rail(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -1335,6 +1359,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.wfull && t.dataset.sym){ fullProfile(t.dataset.sym); }
   else if (t.dataset.wlite){ liteProfile(t.dataset.wlite); }
   else if (t.dataset.vid != null && t.dataset.vid !== ""){ videoSheet(+t.dataset.vid); }
+  else if (t.dataset.les != null && t.dataset.les !== ""){ lessonSheet(+t.dataset.les); }
   else if (t.dataset.full){ fullProfile(t.dataset.full); }
   else if (t.dataset.sym){ drawer(t.dataset.sym, tab); }
   else if (t.dataset.sec){ sector=t.dataset.sec; tabs(); view(); if (t.classList.contains("row")) window.scrollTo(0,0); }
