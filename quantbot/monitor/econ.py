@@ -102,6 +102,8 @@ HE = {
     "HPI": "מדד מחירי הדיור (FHFA)",
     "S&P/CS Composite-20 HPI": "מדד מחירי הדיור קייס-שילר (20 ערים)",
     "Crude Oil Inventories": "מלאי הנפט הגולמי",
+    "API Weekly Statistical Bulletin": "מלאי הנפט השבועי (API)",
+    "CB Leading Index": "מדד המדדים המובילים (Conference Board)",
     "Natural Gas Storage": "מלאי הגז הטבעי",
     "Bank Holiday": "חג בנקים, השווקים סגורים",
 }
