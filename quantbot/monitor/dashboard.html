@@ -227,8 +227,9 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .ilist{display:flex;flex-direction:column}
 .irow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #bacbe16e}
 .irow:last-child{border-bottom:0}
-.irow .in b{display:block;font-size:17px;font-weight:800}.irow .in small{display:block;color:var(--sub);font-size:12.5px;margin-top:3px;direction:ltr;text-align:right}
-.irow .iv{text-align:left;flex:none}.irow .iv small{white-space:nowrap}.irow .iv b{display:block;font-size:18px;font-weight:800}.irow .iv small{display:block;font-size:13px;font-weight:700;margin-top:3px}
+.irow .in{flex:1;min-width:0}
+.irow .in b{display:block;text-align:right;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.irow .in small{display:block;color:var(--sub);font-size:12px;margin-top:3px;direction:ltr;text-align:right;white-space:nowrap}
+.irow .iv{text-align:left;flex:none}.irow .iv small{white-space:nowrap}.irow .iv b{display:block;font-size:17px;font-weight:800;white-space:nowrap}.irow .iv small{display:block;font-size:12.5px;font-weight:700;margin-top:3px}
 /* ---------- stock window ---------- */
 .drawer{position:fixed;inset:0;z-index:47;overflow:auto;transform:translateX(-102%);transition:transform var(--t-move) ease;padding:0 var(--pad) 40px;
   background:radial-gradient(ellipse at 18% 0,#f6f9fe 0,transparent 42%),linear-gradient(125deg,#dde7f5 0,#eaf0fa 30%,#d3deef 64%,#dbe6f5 100%)}
@@ -357,6 +358,9 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   /* side panels: smart money wide on the left, markets on the right, same height */
   .ovtop{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);align-items:stretch}
   .ovtop .smart{display:flex;flex-direction:column}.ovtop .smart .stage{flex:1}
+  /* free overview: smart money on top, the indices under it, both full width (stays readable with enlarged text) */
+  .ovtop.ovlite{grid-template-columns:minmax(0,1fr);align-items:start}
+  .ovtop.ovlite .smart{order:0}.ovtop.ovlite .smart .stage{flex:none;min-height:300px}
   .ovtop .msub,.ovtop .msub~*{display:none}
   /* smart money: title on the left with the period under it */
   .smart .sech{flex-direction:column;align-items:flex-end;gap:6px;position:relative;z-index:3}
@@ -876,7 +880,7 @@ function smartTotals(){
 }
 function overviewLite(){
   const m = D.market || {}, sm = smartTotals();
-  return `<div class="ovtop">${smartPanel(sm.buy, sm.sell)}${indicesPanel() || `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, "all")}</section>`}</div>
+  return `<div class="ovtop ovlite">${smartPanel(sm.buy, sm.sell)}${indicesPanel() || `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, "all")}</section>`}</div>
     ${indicesPanel() && (m.sectors||[]).length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>סקטורים (ETF)<span class="r">${liveNote()}</span></div><div class="ilist">${(m.sectors||[]).map(x=>{ const q = lq(x.etf, x.close, x.ret_1d, x.date);
       return `<button class="irow" data-sec="${x.sector}" aria-label="סינון לפי ${esc(x.name)}" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #bacbe16e">
         <div class="in"><b>${esc(x.name)}</b><small class="num">${esc(x.etf)} | ${dm(x.date)}</small></div>
