@@ -228,6 +228,7 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .irow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #bacbe16e}
 .irow:last-child{border-bottom:0}
 .ilist{container-type:inline-size}
+.ipills{flex-wrap:wrap;overflow:visible}.ipills .pill{min-height:38px!important;padding:7px 12px!important}
 @container (max-width:340px){ .irow .iv .abs{display:none} .irow .iv b{font-size:16px} }
 .irow .in{flex:1;min-width:0}
 .irow .in b{display:block;text-align:right;font-size:16px;font-weight:800;line-height:1.25}.irow .in small{display:block;color:var(--sub);font-size:12px;margin-top:3px;direction:ltr;text-align:right;white-space:nowrap}
@@ -866,14 +867,16 @@ function liveNote(){ return Object.values(D.quotes||{}).some(q => Date.now() - n
 /* indices and index futures, like a quotes app: name, code and date; value; change and % (free for everyone) */
 let idxKind = "idx";
 function indicesPanel(){
-  const I = D.indices || {}, L = I[idxKind] || [];
+  const I = D.indices || {}, SEC = ((D.market||{}).sectors||[]).map(x=>{ const q = lq(x.etf, x.close, x.ret_1d, x.date);
+    return {n:x.name, c:x.etf, d:x.date, v:q.p, pc:q.c, ch:q.p!=null&&q.c!=null ? q.p - q.p/(1+q.c) : null, sec:x.sector}; }).filter(r=>r.v!=null);
+  const L = idxKind === "sec" ? SEC : (I[idxKind] || []);
   if (!(I.idx||[]).length && !(I.fut||[]).length) return "";
   const row = r => { const k = cls(r.ch), vix = r.c === "VIX" || r.c === "VX";
-    return `<div class="irow"><div class="in"><b dir="auto">${esc(r.n)}</b><small class="num">${esc(r.c)} | ${dm(r.d)}</small></div>
+    return `<div class="irow" ${r.sec?`data-sec="${r.sec}" role="button" tabindex="0" style="cursor:pointer" aria-label="סינון לפי ${esc(r.n)}"`:""}><div class="in"><b dir="auto">${esc(r.n)}</b><small class="num">${esc(r.c)} | ${dm(r.d)}</small></div>
       <div class="iv"><b class="num">${r.v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</b>
       <small class="num ${k}">${r.ch==null?"–":`<span class="abs">${r.ch>0?"+":""}${r.ch.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} </span>(${r.pc>0?"+":""}${(r.pc*100).toFixed(2)}%)`}</small></div></div>`; };
   return `<section class="sec" aria-label="מדדים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>מדדים<span class="r">השהיה של כ-15 דק'</span></div>
-    ${pills([["idx","מדדים"],["fut","חוזים עתידיים"]],"idxk",idxKind)}
+    ${pills([["idx","מדדים"],["fut","חוזים עתידיים"],["sec","סקטורים ETF"]],"idxk",idxKind).replace('class="pills"','class="pills ipills"')}
     <div class="ilist">${L.map(row).join("") || '<div class="empty">אין נתונים עדיין</div>'}</div></section>`;
 }
 function smartTotals(){
@@ -883,10 +886,7 @@ function smartTotals(){
 function overviewLite(){
   const m = D.market || {}, sm = smartTotals();
   return `<div class="ovtop ovlite">${smartPanel(sm.buy, sm.sell)}${indicesPanel() || `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, "all")}</section>`}</div>
-    ${indicesPanel() && (m.sectors||[]).length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>סקטורים (ETF)<span class="r">${liveNote()}</span></div><div class="ilist">${(m.sectors||[]).map(x=>{ const q = lq(x.etf, x.close, x.ret_1d, x.date);
-      return `<button class="irow" data-sec="${x.sector}" aria-label="סינון לפי ${esc(x.name)}" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #bacbe16e">
-        <div class="in"><b>${esc(x.name)}</b><small class="num">${esc(x.etf)} | ${dm(x.date)}</small></div>
-        <div class="iv"><b class="num">${q.p!=null?px2(q.p):"–"}</b><small class="num ${cls(q.c)}">${pct(q.c)}</small></div></button>`; }).join("")}</div></section>` : ""}${paywall(3)}`;
+    ${paywall(3)}`;
 }
 let heatBy = "chg";
 const HEAT_UP = ["#9fd3b9","#1f9a66","#087a52"], HEAT_DN = ["#efb0bb","#d2475d","#b2253b"];
