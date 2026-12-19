@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import re
+import urllib.error
 import urllib.request
 
 from .db import MonitorStore
@@ -87,12 +88,19 @@ def tickers(text: str) -> list[str]:
 def figures(text: str) -> list[dict]:
     """Percent moves found in the text, with a sign when the text gives one or says up/down nearby."""
     out = []
+    seen = set()
     for m in _PCT.finditer(text):
-        v = m.group(1).replace(" ", "").replace(",", ".").replace("–", "-").replace("−", "-")
+        raw = m.group(1)
+        if raw[:1] in "-–−" and m.start() > 0 and re.match(r"[\u0590-\u05FF]", text[m.start() - 1]):
+            raw = raw[1:]                              # "בכ-23%": the hyphen joins the word, it is no minus
+        v = raw.replace(" ", "").replace(",", ".").replace("–", "-").replace("−", "-")
         before = text[max(0, m.start() - 25):m.start()]
-        d = "neg" if v.startswith("-") or re.search(r"ירד|צנח|נפל|קרס|איבד|נחתך|ירידה|נסוג", before) else \
-            "pos" if v.startswith("+") or re.search(r"עלה|עלת|עלו|זינק|קפץ|טיפס|נסק|עלייה|זינוק", before) else ""
+        d = "neg" if v.startswith("-") or re.search(r"ירד|יורד|צנח|צונח|נפל|נופל|קרס|קורס|איבד|מאבד|נחתך|ירידה|נסוג|צלל|צולל", before) else \
+            "pos" if v.startswith("+") or re.search(r"עלה|עלת|עלו|עולה|זנק|זינק|קפץ|קופץ|טיפס|מטפס|נסק|עלייה|זינוק", before) else ""
         val = v.lstrip("+-")
+        if val in seen:
+            continue
+        seen.add(val)
         out.append({"v": f"{'+' if d == 'pos' else '-' if d == 'neg' else ''}{val}%", "l": "", "d": d})
         if len(out) == 3:
             break
@@ -117,8 +125,11 @@ def summarise(post: dict, key: str) -> dict | None:
         m = re.search(r"\{.*\}", txt, re.S)
         out = json.loads(m.group(0)) if m else None
         return out if isinstance(out, dict) and out.get("headline") else None
+    except urllib.error.HTTPError as exc:   # the reply body names the problem; it never holds the key
+        print(f"news summary failed: HTTP {exc.code} {exc.read()[:300].decode('utf-8', 'replace')}", flush=True)
+        return None
     except Exception as exc:  # noqa: BLE001  (never echo the request: it carries the key)
-        log.warning("news summary failed: %s", type(exc).__name__)
+        print(f"news summary failed: {type(exc).__name__}", flush=True)
         return None
 
 
