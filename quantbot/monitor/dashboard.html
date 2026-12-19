@@ -237,20 +237,11 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .irow .in{flex:1;min-width:0}
 .irow .in b{display:block;text-align:right;font-size:16px;font-weight:800;line-height:1.25}.irow .in small{display:block;color:var(--sub);font-size:12px;margin-top:3px;direction:ltr;text-align:right;white-space:nowrap}
 .irow .iv{text-align:left;flex:none}.irow .iv small{white-space:nowrap}.irow .iv b{display:block;font-size:17px;font-weight:800;white-space:nowrap}.irow .iv small{display:block;font-size:12.5px;font-weight:700;margin-top:3px}
-/* bulls vs bears */
-.bbv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 0 12px}
-.bbv b{font-size:22px;font-weight:900}.bbv .num{font-size:30px;font-weight:900}
-.bbv.pos b,.bbv.pos .num{color:var(--pos)}.bbv.neg b,.bbv.neg .num{color:var(--neg)}
-.bbbar{position:relative;display:flex;height:26px;border-radius:13px;overflow:hidden;box-shadow:inset 0 1px 3px #0002,0 1px 0 #fff}
-.bbbar i{display:block;height:100%;transition:width .5s}
-.bbbar .bu{background:linear-gradient(180deg,#22b37a,#087a52)}.bbbar .be{background:linear-gradient(180deg,#e05a6e,#b2253b)}
-.bbbar .mid{position:absolute;inset-block:3px;inset-inline-start:50%;width:2px;background:#fffc;border-radius:1px}
-.bbl{display:flex;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
-.bbl div{display:flex;align-items:center;gap:7px;font-weight:700;color:var(--sub);flex-wrap:wrap}
-.bbl b{color:var(--ink);font-size:17px}.bbl small{color:var(--sub)}
-.bbl div:last-child{flex-direction:row-reverse;text-align:left}
-.dot{width:10px;height:10px;border-radius:50%}.dot.bu{background:#087a52}.dot.be{background:#b2253b}
-.bbn{margin:12px 0 0;color:var(--sub);font-size:12.5px}
+/* bulls vs bears: same 3D bars as smart money, green for calls, red for puts */
+.bbp .bar.buy{--top:linear-gradient(135deg,#d6ffe9,#16a06a 50%,#fff);--side:linear-gradient(90deg,#066b47,#45d69a);background:linear-gradient(90deg,#08804f 5%,#1fb878 30%,#7ff0be88 58%,#0a8a56);box-shadow:0 4px 19px #0a8a5660,inset 0 0 7px #c4ffe3}
+.bbp .bar.sell{--top:linear-gradient(135deg,#ffe3e7,#d23a52 55%,#fff);--side:linear-gradient(90deg,#8f1c2f,#ee7387);background:linear-gradient(90deg,#a81f36 5%,#dd4a61 30%,#ff9fae88 58%,#b5243c);box-shadow:0 6px 18px #b2253b55,inset 0 0 7px #ffd0d7}
+.bbp .blabel.buy{color:var(--pos)}.bbp .blabel.sell{color:var(--neg)}
+.smart-foot .pos{color:var(--pos)}.smart-foot .neg{color:var(--neg)}
 /* ---------- stock window ---------- */
 .drawer{position:fixed;inset:0;z-index:47;overflow:auto;transform:translateX(-102%);transition:transform var(--t-move) ease;padding:0 var(--pad) 40px;
   background:radial-gradient(ellipse at 18% 0,#f6f9fe 0,transparent 42%),linear-gradient(125deg,#dde7f5 0,#eaf0fa 30%,#d3deef 64%,#dbe6f5 100%)}
@@ -857,21 +848,29 @@ function overview(){
     <div class="foot">הציון המשולב (בעלי עניין 30%, טכני 25%, פונדמנטלי 25%, אופציות 10%, 13F 10%) הוא כלי מיון, לא המלצה. המשקלות עוד לא הוכחו – ראה "ביצועים".</div>`;
 }
 /* smart money: two 3D bars, height = value / max(values); values always shown as text */
-/* bulls vs bears in the unusual options flow: premium on flagged calls vs puts; follows the sector chosen in the top chips */
+/* bulls vs bears in the unusual options flow: premium on flagged calls vs puts, drawn like the smart-money bars;
+   follows the sector chosen in the top chips */
 function bullBearPanel(){
   const F = D.optflow || {}, d = F[sector] || (sector === "all" ? F.all : null);
   const secName = sector === "all" ? "כל השוק" : ((D.sectors||[]).find(x=>x.key===sector)||{}).name || "";
   if (!F.all) return "";
-  if (!d || !(d.bull + d.bear)) return `<section class="sec bb" aria-label="שוורים מול דובים"><div class="sech">שוורים מול דובים<span class="r">${esc(secName)}</span></div><div class="empty">אין פעילות חריגה באופציות בסקטור הזה כרגע</div></section>`;
-  const t = d.bull + d.bear, pb = d.bull / t * 100, pr = 100 - pb, up = pb >= 50;
-  const verdict = Math.abs(pb - 50) < 5 ? "מאוזן" : up ? "נטייה שורית" : "נטייה דובית";
-  return `<section class="sec bb" aria-label="שוורים מול דובים באופציות, ${esc(secName)}: ${verdict}, ${Math.round(up?pb:pr)}%">
-    <div class="sech"><svg viewBox="0 0 24 24">${IC.options}</svg>שוורים מול דובים<span class="r">${esc(secName)}</span></div>
-    <div class="bbv ${Math.abs(pb-50)<5?"":up?"pos":"neg"}"><b>${verdict}</b><span class="num">${Math.round(up?pb:pr)}%</span></div>
-    <div class="bbbar" role="img" aria-hidden="true"><i class="bu" style="width:${pb.toFixed(1)}%"></i><i class="be" style="width:${pr.toFixed(1)}%"></i><span class="mid"></span></div>
-    <div class="bbl"><div><span class="dot bu"></span>שוורים (Calls)<b class="num">${usd(d.bull)}</b><small class="num">${pb.toFixed(0)}%</small></div>
-      <div><span class="dot be"></span>דובים (Puts)<b class="num">${usd(d.bear)}</b><small class="num">${pr.toFixed(0)}%</small></div></div>
-    <p class="bbn">פרמיה בעסקאות אופציות חריגות · <span class="num">${d.n}</span> מניות${d.asof?` · עדכון ${dm(d.asof)}`:""}</p></section>`;
+  const head = `<div class="sech">שוורים מול דובים<span class="r"><span class="period">${esc(secName)}</span></span></div>`;
+  if (!d || !(d.bull + d.bear)) return `<section class="sec smart bbp" aria-label="שוורים מול דובים">${head}<div class="empty">אין פעילות חריגה באופציות בסקטור הזה כרגע</div></section>`;
+  const bull = d.bull, bear = d.bear, mx = Math.max(bull, bear), t = bull + bear;
+  const vb = bull / mx * 100, vs = bear / mx * 100, pb = bull / t * 100;
+  const ratio = bull > 0 && bear > 0 ? mx / Math.min(bull, bear) : null;
+  const verdict = Math.abs(pb - 50) < 5 ? "מאוזן" : pb > 50 ? `נטייה שורית ${Math.round(pb)}%` : `נטייה דובית ${Math.round(100 - pb)}%`;
+  const rtxt = ratio == null ? "" : `${bear >= bull ? "Puts" : "Calls"} גבוהים פי ${ratio.toFixed(2)}`;
+  const aria = `שוורים (Calls) ${usd(bull)}, דובים (Puts) ${usd(bear)}. ${verdict}`;
+  return `<section class="sec smart bbp" aria-label="שוורים מול דובים, ${esc(secName)}">${head}
+    <div class="stage" role="img" aria-label="${esc(aria)}" style="--vb:${vb.toFixed(2)};--vs:${vs.toFixed(2)}">
+      <div class="floor"></div><div class="plinth"></div>
+      <div class="bars"><div class="bar buy" style="--v:${vb.toFixed(3)}"></div><div class="bar sell" style="--v:${vs.toFixed(3)}"></div>
+        ${ratio != null ? `<div class="measure" style="bottom:${Math.min(vb,vs).toFixed(2)}%;height:${Math.abs(vb-vs).toFixed(2)}%"><div class="ratio num" title="${esc(rtxt)}">×${ratio.toFixed(2)}</div></div>` : ""}</div>
+      <div class="blabel buy"><span>שוורים · Calls</span><strong>${usd(bull)}</strong></div>
+      <div class="blabel sell"><span>דובים · Puts</span><strong>${usd(bear)}</strong></div>
+    </div>
+    <div class="smart-foot"><span>אופציות חריגות · <span class="num">${d.n}</span> מניות${d.asof?` · ${dm(d.asof)}`:""}</span><span class="${Math.abs(pb-50)<5?"":pb>50?"pos":"neg"}" style="font-weight:800">${verdict}</span></div></section>`;
 }
 function smartPanel(buy, sell){
   const days = D.settings.insider_days, mx = Math.max(buy, sell);
