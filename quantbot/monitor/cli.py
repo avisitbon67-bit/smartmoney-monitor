@@ -180,6 +180,12 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
     for f in STATIC.iterdir():
         if f.name != "sw.js":
             shutil.copy(f, out / "static" / f.name)
+    from .payload import ANALYSES_DIR                   # the owner's analysis images
+    if ANALYSES_DIR.is_dir():
+        (out / "analyses").mkdir(parents=True, exist_ok=True)
+        for f in ANALYSES_DIR.iterdir():
+            if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                shutil.copy(f, out / "analyses" / f.name)
     (out / ".nojekyll").write_text("")
     return out
 
