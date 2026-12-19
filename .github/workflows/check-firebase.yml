@@ -1,0 +1,34 @@
+# Checks the FIREBASE_SERVICE_ACCOUNT secret: gets a token from Google and makes a dry-run send (nothing reaches a phone).
+name: Check Firebase
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install cryptography
+      - env: {FIREBASE_SERVICE_ACCOUNT: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}"}
+        run: |
+          python - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          from quantbot.monitor import push
+          raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+          if not raw: sys.exit("FIREBASE_SERVICE_ACCOUNT secret is missing")
+          try: sa = json.loads(raw)
+          except ValueError: sys.exit("FIREBASE_SERVICE_ACCOUNT is not valid JSON: paste the whole file again")
+          tok = push._fcm_token(sa)
+          body = {"validate_only": True, **push.fcm_message("not-a-real-device", {"title": "t", "body": "b", "url": push.APP, "tag": "check"})}
+          req = urllib.request.Request(f"https://fcm.googleapis.com/v1/projects/{sa['project_id']}/messages:send", data=json.dumps(body).encode(),
+                                       method="POST", headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+          try:
+              urllib.request.urlopen(req, timeout=30); print("OK: Firebase accepted the key")
+          except urllib.error.HTTPError as e:
+              msg = e.read().decode()[:300]
+              if e.code == 400 and "registration token" in msg.lower() or "INVALID_ARGUMENT" in msg:
+                  print(f"OK: Firebase key works (project {sa['project_id']}); the dummy device was rejected as expected")
+              else:
+                  sys.exit(f"Firebase refused: HTTP {e.code} {msg}")
+          PY
