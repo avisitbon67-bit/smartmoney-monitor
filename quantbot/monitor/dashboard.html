@@ -391,6 +391,9 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
   /* free overview: smart money beside the indices; the bars sit in the middle of their panel at any height */
   .ovtop.ovlite{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:stretch}
   .ovtop.ovlite .smart{justify-content:space-between}.ovtop.ovlite .smart .stage{flex:none;min-height:300px;margin-block:auto}
+  /* bulls vs bears beside the markets: the chart fills the panel's height (bars measured from the stage itself) */
+  .ovtop .bbp .stage,.ovtop.ovlite .bbp .stage{flex:1 1 auto;margin-block:0;margin-top:-40px;min-height:340px;container-type:size;--bh:min(calc(100cqh - var(--bb) - 70px),560px);--bw:42cqw}
+  .ovtop .bbp .bars{gap:16cqw}.ovtop .bbp .bar{width:13cqw;max-width:80px}.ovtop .bbp .blabel{max-width:calc(29cqw - 30px)}
   .ovtop .msub,.ovtop .msub~*{display:none}
   /* smart money: title on the left with the period under it */
   .smart .sech{flex-direction:column;align-items:flex-end;gap:6px;position:relative;z-index:3}
