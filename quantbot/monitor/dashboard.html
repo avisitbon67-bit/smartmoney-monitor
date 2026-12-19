@@ -1071,9 +1071,11 @@ async function drawAnalysis(cv){
   ctx.fillStyle = "#9ca3af"; ctx.textAlign = "right"; ctx.font = `26px ${F}`;
   ctx.fillText("בס\"ד", W-60, 78);
   const d = new Date(); ctx.direction = "ltr"; ctx.fillText(`${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`, W-60, 116); ctx.direction = "rtl";
-  try { const lg = ED.logo || await loadImg("static/logo.png"); const lh = 70, lw = lg.width*lh/lg.height; ctx.drawImage(lg, 60, 50, Math.min(lw, 300), lh); } catch(e) {}
+  try { const lg = ED.logo || await loadImg("static/logo.png"); let lh = 52, lw = lg.width*lh/lg.height; if (lw > 210) { lh *= 210/lw; lw = 210; } ctx.drawImage(lg, 60, 56, lw, lh); } catch(e) {}
   // title and subtitle
-  ctx.textAlign = "center"; ctx.fillStyle = "#f0954a"; ctx.font = `800 104px ${F}`; ctx.direction = "ltr";
+  ctx.textAlign = "center"; ctx.fillStyle = "#f0954a"; ctx.direction = "ltr";
+  let sf = 104; ctx.font = `800 ${sf}px ${F}`;            // the symbol keeps clear of the logo and the date
+  while (ctx.measureText(ED.sym || "SYMBOL").width > W - 2*300 && sf > 56) { sf -= 4; ctx.font = `800 ${sf}px ${F}`; }
   ctx.fillText(ED.sym || "SYMBOL", W/2, 160); ctx.direction = "rtl";
   // subtitle, then the explanation in the image, underlined across the page
   let ty = 250;
