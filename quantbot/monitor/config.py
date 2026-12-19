@@ -40,6 +40,7 @@ class Intervals:            # minutes between runs of each job
     options: int = 30       # only during US market hours (plus one end-of-day snapshot)
     reports: int = 60
     videos: int = 5         # the owner's Instagram videos: checked on every bot run (when IG_ACCESS_TOKEN is set)
+    course: int = 5         # the course's Vimeo folder: lock new uploads, name them, list them (when VIMEO_TOKEN is set)
     wide: int = 30          # light scan of every NYSE/Nasdaq stock (insiders, 13D/G, reports; prices once a day)
 
 

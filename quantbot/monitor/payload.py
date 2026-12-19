@@ -231,6 +231,8 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     from .videos import build_video_part
     if (vp := build_video_part(store)):
         parts["videos"] = vp                     # the owner's Instagram videos
+    from .course import build_course_part
+    parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
     return {k: _clean(v) for k, v in parts.items()}
 
 
@@ -258,6 +260,7 @@ def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
     out["px"] = {k[3:]: v for k, v in parts.items() if k.startswith("px/")}
     out["search"] = parts.get("search")
     out["videos"] = parts.get("videos")
+    out["course"] = parts.get("course")
     out["wide"] = {k[5:]: v for k, v in parts.items() if k.startswith("wide/")}
     return out
 

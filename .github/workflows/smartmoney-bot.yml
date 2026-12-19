@@ -73,6 +73,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           # videos: the owner's Instagram (optional). A refreshed token is written here and saved below.
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          VIMEO_TOKEN: ${{ secrets.VIMEO_TOKEN }}           # the course folder on Vimeo (lock, name, list)
           MONITOR_SECRETS_OUT: ${{ runner.temp }}/secrets_out/new
         run: |
           CFG=monitor.toml; [ -f "$CFG" ] || CFG=monitor.example.toml
@@ -90,14 +91,6 @@ jobs:
             else echo "::warning::Add the secret SECRETS_PAT so the bot can keep the Instagram token renewed (see docs/VIDEOS.he.md)"; fi
             rm -f "$f"
           fi
-
-      - name: Lock new course videos on Vimeo (app only)
-        if: always()
-        continue-on-error: true
-        env:
-          VIMEO_TOKEN: ${{ secrets.VIMEO_TOKEN }}
-        run: |
-          if [ -n "$VIMEO_TOKEN" ]; then python scripts/vimeo_lock.py; fi
 
       - name: Save the bot's database
         if: always()
