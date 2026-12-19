@@ -648,9 +648,18 @@ async function initAuth(){
     const changed = (s && s.user && s.user.id) !== (session && session.user && session.user.id);
     session = s;
     if (ev === "PASSWORD_RECOVERY") { authView = "newpass"; tab = "account"; }
-    if (changed || ev === "PASSWORD_RECOVERY") { for (const k in P) delete P[k]; loadMembers(); }
+    if (changed || ev === "PASSWORD_RECOVERY") { for (const k in P) delete P[k]; (changed && ev === "SIGNED_IN" ? freshRole() : Promise.resolve()).then(loadMembers); }
   });
   session = (await sb.auth.getSession()).data.session;
+  await freshRole();
+}
+/* the role can change after sign-in (owner workflow): ask the server, and refresh the token once so storage rules see it */
+async function freshRole(){
+  if (!session) return;
+  try { const u = (await sb.auth.getUser()).data.user;
+    if (u && (u.app_metadata||{}).role !== (session.user.app_metadata||{}).role) {
+      const r = await sb.auth.refreshSession(); if (r.data && r.data.session) session = r.data.session; }
+  } catch(e) {}
 }
 function levelOf(row){
   if (!row || row.status !== "active") return 0;
@@ -738,7 +747,9 @@ async function view(){
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
               terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView}[tab];
-  const html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn();
+  let html;
+  try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
+  catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
   if (t === tab) $("#view").innerHTML = html;
 }
 function pills(arr, key, cur){ return `<div class="pills">${arr.map(([k,l])=>`<button class="pill ${cur===k?"on":""}" data-${key}="${k}">${l}</button>`).join("")}</div>`; }
@@ -1402,7 +1413,7 @@ const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 async function pushLoad(){
   if (!pushOk() || !session) return;
-  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  try { const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 4000))]), sub = await reg.pushManager.getSubscription();
     PUSH.on = !!sub && Notification.permission === "granted";
     if (sub) { const r = await sb.from("push_subs").select("prefs").eq("endpoint", sub.endpoint).maybeSingle(); PUSH.prefs = (r.data && r.data.prefs) || {}; }
   } catch(e) {}
@@ -1437,7 +1448,7 @@ async function pushOn(){
   PUSH.busy = false; view();
 }
 async function pushOff(){
-  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  try { const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 4000))]), sub = await reg.pushManager.getSubscription();
     if (sub) { await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); } } catch(e) {}
   PUSH.on = false; PUSH.msg = "ההתראות כובו במכשיר הזה."; view();
 }
