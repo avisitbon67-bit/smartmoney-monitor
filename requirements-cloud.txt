@@ -2,3 +2,4 @@ numpy>=1.26
 pandas>=2.2
 requests>=2.31
 yfinance>=0.2
+pywebpush>=2.0

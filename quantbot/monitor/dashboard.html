@@ -459,6 +459,13 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 .edpts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .edprev canvas{display:block;width:100%;max-width:520px;margin:0 auto;border-radius:16px;box-shadow:var(--shadow)}
 .edbtns{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}.edmsg{text-align:center;margin-top:8px;font-weight:700;min-height:1.4em}
+.pushl{display:grid;gap:4px;margin-bottom:8px}
+.pushr{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid #e6edf8;font-weight:700}
+.pushr.off{color:var(--sub)}.pushr small{font-weight:400}
+.sw{width:48px;height:28px;border-radius:999px;border:0;background:#c9d3e4;position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-end .15s}
+.sw.on{background:#0549de}.sw.on::after{inset-inline-end:23px}.sw:disabled{cursor:default;opacity:.85}
+.sw:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
 .ecal{display:grid;gap:8px}
 .eday{padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #e3eaf6}
 .edh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}.edh span{color:var(--sub);font-size:12px}
@@ -649,7 +656,7 @@ async function loadMembers(){
   try {
     await initAuth();
     subRow = null; LEVEL = 0;
-    if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = levelOf(subRow); await wlPull(); }
+    if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = levelOf(subRow); await wlPull(); await pushLoad(); }
     if (afterLogin && session) { afterLogin = false; tab = LEVEL ? "overview" : "plans"; }
     const base = await sget("free/base.json");
     if (!base) throw new Error("no data");
@@ -1193,7 +1200,8 @@ document.addEventListener("click", async e=>{
   else if (t.dataset.anl != null && t.dataset.anl !== "") analysisSheet(+t.dataset.anl);
   else if (t.dataset.adel) edDelete(t.dataset.adel);
 });
-if (location.hash === "#owner") { tab = "aedit"; }
+{ const h = location.hash.slice(1);                 // #owner opens the editor; #<section> (from a notification) opens it
+  if (h === "owner") tab = "aedit"; else if (SECTIONS.some(([k])=>k===h)) tab = h; }
 
 /* ---------- accessibility tools (saved on this device) and the legal pages ---------- */
 const A11Y_KEY = "lord_a11y";
@@ -1378,8 +1386,64 @@ function account(){
       <div><span>מסלול</span>${active ? `<b class="pos">${esc(plan.n)}</b> · ${subRow.period==="yearly"?"שנתי":"חודשי"}` : '<span class="mute">אין מנוי פעיל</span>'}</div>
       <div><span>${subRow && subRow.period==="monthly" ? "חיוב הבא / בתוקף עד" : "בתוקף עד"}</span>${end ? end.toLocaleDateString("he-IL") : "–"}</div></div>
     <div class="pills"><button class="pill" data-goto="plans">${active ? "שינוי מסלול" : "בחירת מסלול"}</button><button class="pill" id="logout">התנתקות</button></div>
-    <div class="note">ביטול הוראת קבע חודשית: דרך הקבלה מ-Grow שנשלחה למייל, או בפנייה אלינו. הגישה נשארת עד סוף התקופה ששולמה.</div></div>${active ? "" : plansView()}`;
+    <div class="note">ביטול הוראת קבע חודשית: דרך הקבלה מ-Grow שנשלחה למייל, או בפנייה אלינו. הגישה נשארת עד סוף התקופה ששולמה.</div></div>
+    ${pushPanel()}${active ? "" : plansView()}`;
 }
+/* ---------- push notifications: one switch per category; videos and analyses always on ---------- */
+const PUSH_CATS = [["videos","סרטונים חדשים",1,false],["analyses","ניתוחים חדשים",1,false],["news","חדשות",1,true],
+  ["insiders","בעלי עניין",2,true],["watch","התיק שלי",2,true],["inst","מוסדיים",3,true],["options","אופציות חריגות",3,true],["reports","דוחות",3,true]];
+let PUSH = {on:false, prefs:{}, busy:false, msg:""};
+const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && AUTH && AUTH.push;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent);
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+async function pushLoad(){
+  if (!pushOk() || !session) return;
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    PUSH.on = !!sub && Notification.permission === "granted";
+    if (sub) { const r = await sb.from("push_subs").select("prefs").eq("endpoint", sub.endpoint).maybeSingle(); PUSH.prefs = (r.data && r.data.prefs) || {}; }
+  } catch(e) {}
+}
+function pushPanel(){
+  if (!session) return "";
+  let body;
+  if (!pushOk()) body = isIOS() && !standalone()
+    ? `<p>באייפון, התראות עובדות רק מהאפליקציה שעל מסך הבית: ב-Safari לוחצים על כפתור השיתוף ← "הוסף למסך הבית", ופותחים משם.</p>`
+    : `<p>המכשיר או הדפדפן הזה לא תומך בהתראות. ב-Android מומלץ Chrome.</p>`;
+  else if (!PUSH.on) body = `<p>קבלו התראה לטלפון על סרטון או ניתוח חדש, ועל מה שקורה במדורים שבמסלול שלכם.</p>
+    <button class="cta" data-push="on" style="max-width:280px" ${PUSH.busy?"disabled":""}>הפעלת התראות</button>`;
+  else body = `<div class="pushl">${PUSH_CATS.map(([k,l,lv,opt])=>{ const allowed = LEVEL >= lv, on = !opt || PUSH.prefs[k] !== false;
+      return `<div class="pushr ${allowed?"":"off"}"><span>${l}${allowed?"":` <small>(במסלול ${NEED_PLAN[lv]})</small>`}</span>
+        <button role="switch" aria-checked="${on && allowed}" aria-label="${l}" class="sw ${on && allowed?"on":""}" ${opt && allowed ? `data-pushk="${k}"` : "disabled"}></button></div>`; }).join("")}</div>
+    <p class="mute" style="font-size:12.5px">התראות על סרטונים וניתוחים חדשים נשלחות תמיד. את שאר הקטגוריות אפשר לכבות.</p>
+    <button class="link" data-push="off">כיבוי כל ההתראות במכשיר הזה</button>`;
+  return `<section class="sec"><div class="sech">התראות לטלפון</div>${body}${PUSH.msg?`<div class="note">${esc(PUSH.msg)}</div>`:""}</section>`;
+}
+const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(b, c=>c.charCodeAt(0)); };
+async function pushSave(sub){
+  return sb.from("push_subs").upsert({endpoint: sub.endpoint, user_id: session.user.id, sub: sub.toJSON(), prefs: PUSH.prefs, updated_at: new Date().toISOString()});
+}
+async function pushOn(){
+  PUSH.busy = true; PUSH.msg = ""; view();
+  try {
+    if (await Notification.requestPermission() !== "granted") { PUSH.msg = "ההרשאה להתראות לא אושרה. אפשר לאשר אותה בהגדרות הדפדפן."; }
+    else { const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(AUTH.push)});
+      const r = await pushSave(sub); if (r.error) throw r.error; PUSH.on = true; PUSH.msg = "ההתראות הופעלו."; }
+  } catch(e) { PUSH.msg = "הפעלת ההתראות נכשלה. נסו שוב."; }
+  PUSH.busy = false; view();
+}
+async function pushOff(){
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (sub) { await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); } } catch(e) {}
+  PUSH.on = false; PUSH.msg = "ההתראות כובו במכשיר הזה."; view();
+}
+document.addEventListener("click", async e=>{
+  const t = e.target.closest("[data-push],[data-pushk]"); if (!t) return;
+  if (t.dataset.push === "on") pushOn();
+  else if (t.dataset.push === "off") pushOff();
+  else if (t.dataset.pushk) { const k = t.dataset.pushk; PUSH.prefs[k] = PUSH.prefs[k] === false; view();
+    try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await pushSave(sub); } catch(_) {} }
+});
 function plansView(){
   const cards = PLANS.map(p=>{ const cur = subRow && LEVEL===PLAN_LEVEL[p.k] && subRow.period===period;
     return `<div class="plan ${p.best?"best":""}">${p.best?'<span class="badge">הכי משתלם</span>':""}<div class="nm">${p.n}</div>

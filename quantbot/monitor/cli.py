@@ -234,6 +234,12 @@ def cmd_cloud_run(args) -> int:
             n = upload(sb, tier_files(build_parts(store, cfg), store.kv_get("cloud_next_run", {})))
             export_site(store, cfg, args.out, members=sb)
             print(f"members mode: {n} files uploaded to private storage; public site = app shell only")
+            try:                                 # push notifications for what this run found
+                from .push import run_push
+                from .payload import load_analyses
+                print(f"push: {run_push(store, sb, load_analyses()['analyses'])} notifications sent")
+            except Exception as exc:  # noqa: BLE001  (never fail the run over notifications)
+                print(f"push: failed ({type(exc).__name__})")
         else:
             export_site(store, cfg, args.out)
             print(f"public mode: site written to {args.out}")

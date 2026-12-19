@@ -1093,3 +1093,47 @@ class TestAnalyses(unittest.TestCase):
                 self.assertEqual([a["id"] for a in payload.load_analyses()["analyses"]], ["b", "a"])
             with mock.patch.object(payload, "ANALYSES_DIR", d / "missing"):
                 self.assertEqual(payload.load_analyses(), {"analyses": []})
+
+
+class TestPush(unittest.TestCase):
+    """Push: per plan and per switch, videos/analyses always, one message per category, gone devices removed."""
+    def setUp(self):
+        from quantbot.monitor import push, publish
+        self.p = push
+        self.st = MonitorStore(":memory:")
+        self.cfg = publish.SupabaseCfg("https://x.supabase.co", "anon", "service-secret")
+
+    def test_keys_are_stable_and_public(self):
+        a, b = self.p.vapid_public("k1"), self.p.vapid_public("k1")
+        self.assertEqual(a, b); self.assertNotEqual(a, self.p.vapid_public("k2")); self.assertEqual(len(a), 87)
+        self.assertEqual(self.cfg.public()["push"], self.p.vapid_public("service-secret"))
+        self.assertNotIn("service-secret", json.dumps(self.cfg.public()))
+
+    def test_send_rules(self):
+        st = self.st
+        self.p.run_push(st, self.cfg, [], rest=lambda *a: self.fail("first run sends nothing"))
+        since = st.kv_get("push_since")
+        st.db.execute("INSERT INTO alert_log (key,date,symbol,sector,type,severity,text,url,logged_at) VALUES "
+                      "('k1','2026-12-19','NVDA','','insider_buy','high','מנכ\"ל קנה',  '', '2999-01-01T00:00:00+00:00'),"
+                      "('k2','2026-12-19','AAPL','','options','medium','פעילות', '', '2999-01-01T00:00:00+00:00')")
+        st.db.commit()
+        analyses = [{"id": "a", "ts": "2999-01-01T00:00:00Z", "sym": "NBIS", "title": "פריצה"}]
+        subs = [{"endpoint": "e-pro", "user_id": "u1", "sub": {"endpoint": "e-pro"}, "prefs": {"insiders": False}},
+                {"endpoint": "e-ins", "user_id": "u2", "sub": {"endpoint": "e-ins"}, "prefs": {"analyses": False}},
+                {"endpoint": "e-gone", "user_id": "u3", "sub": {"endpoint": "e-gone"}, "prefs": {}}]
+        plans = [{"user_id": "u1", "plan": "pro", "status": "active", "current_period_end": "2999-01-01"},
+                 {"user_id": "u2", "plan": "insiders", "status": "active", "current_period_end": "2999-01-01"},
+                 {"user_id": "u3", "plan": "news", "status": "active", "current_period_end": "2999-01-01"}]
+        deleted, sent = [], []
+        def rest(url, key, path, method="GET"):
+            if method == "DELETE": deleted.append(path); return None
+            return subs if path.startswith("push_subs") else plans if path.startswith("subscriptions") else [{"user_id": "u1", "symbols": ["AAPL"]}]
+        def send(sub, msg, priv):
+            sent.append((sub["endpoint"], msg["tag"])); return 410 if sub["endpoint"] == "e-gone" else 201
+        st.kv_set("push_since", since)
+        self.p.run_push(st, self.cfg, analyses, rest=rest, send=send)
+        got = {e: sorted(t for x, t in sent if x == e) for e in ("e-pro", "e-ins", "e-gone")}
+        self.assertEqual(got["e-pro"], ["analyses", "watch"])          # insiders switched off; AAPL in portfolio
+        self.assertEqual(got["e-ins"], ["analyses", "insiders"])       # analyses cannot be switched off; no options on this plan
+        self.assertEqual(got["e-gone"], ["analyses"])
+        self.assertEqual(len(deleted), 1)
