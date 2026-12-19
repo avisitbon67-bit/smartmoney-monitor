@@ -182,7 +182,7 @@ def _send_fcm(token: str, payload: dict) -> int:
     raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
     if not raw:
         return 0                                  # store apps not set up yet: skip quietly
-    sa = json.loads(raw)
+    sa = json.loads(raw, strict=False)          # a key pasted from a phone may carry raw line breaks
     req = urllib.request.Request(f"https://fcm.googleapis.com/v1/projects/{sa['project_id']}/messages:send", method="POST",
                                  data=json.dumps(fcm_message(token, payload), ensure_ascii=False).encode(),
                                  headers={"Authorization": "Bearer " + _fcm_token(sa), "Content-Type": "application/json"})
