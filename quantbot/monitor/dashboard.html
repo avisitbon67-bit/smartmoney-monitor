@@ -1533,21 +1533,45 @@ function account(){
   const active = LEVEL > 0, end = subRow ? new Date(subRow.current_period_end) : null;
   return `${msgBox()?`<div style="padding:12px 18px 0">${msgBox()}</div>`:""}<div class="sec"><div class="sech">החשבון שלי</div><div class="acct">
       <div><span>שם</span>${esc(m.full_name||"")}</div><div><span>אימייל</span>${esc(u.email||"")}</div>
-      <div><span>מסלול</span>${OWNER ? '<b class="pos">בעלים – גישה מלאה</b>' : active && plan ? `<b class="pos">${esc(plan.n)}</b> · ${subRow.period==="yearly"?"שנתי":"חודשי"}` : '<span class="mute">אין מנוי פעיל</span>'}</div>
+      <div><span>מסלול</span>${OWNER ? '<b class="pos">בעלים – גישה מלאה</b>' : subRow && subRow.direct_debit_id === "tester" && active ? '<b class="pos">גישת בודק – פרו (בלי הקורס)</b>' : active && plan ? `<b class="pos">${esc(plan.n)}</b> · ${subRow.period==="yearly"?"שנתי":"חודשי"}` : '<span class="mute">אין מנוי פעיל</span>'}</div>
       <div><span>${subRow && subRow.period==="monthly" ? "חיוב הבא / בתוקף עד" : "בתוקף עד"}</span>${OWNER ? "ללא הגבלה" : end ? end.toLocaleDateString("he-IL") : "–"}</div></div>
     <div class="pills">${OWNER ? "" : `<button class="pill" data-goto="plans">${active ? "שינוי מסלול" : "בחירת מסלול"}</button>`}<button class="pill" id="logout">התנתקות</button></div>
     <div class="note">ביטול הוראת קבע חודשית: דרך הקבלה מ-Grow שנשלחה למייל, או בפנייה אלינו. הגישה נשארת עד סוף התקופה ששולמה.</div></div>
-    ${pushPanel()}${active ? "" : plansView()}`;
+    ${pushPanel()}${delPanel()}${active ? "" : plansView()}`;
+}
+/* ---------- account deletion (App Store / Google Play): two taps, then the login and its data are gone ---------- */
+let DEL = {step:0, busy:false, msg:""};
+function delPanel(){
+  if (!session || OWNER) return "";
+  const grow = subRow && subRow.status === "active" && subRow.period === "monthly" && subRow.direct_debit_id && subRow.direct_debit_id !== "tester";
+  const body = DEL.step === 0 ? `<button class="link" data-delacct="ask" style="color:var(--neg)">מחיקת החשבון</button>`
+    : `<p><b>למחוק את החשבון לצמיתות?</b> המחיקה כוללת את פרטי ההתחברות, המנוי, התיק שלי וההתראות לטלפון. אי אפשר לשחזר אותם אחרי המחיקה.</p>
+      ${grow ? `<p class="neg" style="font-weight:700">יש לך הוראת קבע פעילה ב-Grow, והמחיקה לא מבטלת אותה. קודם צריך לבטל אותה דרך הקבלה מ-Grow שנשלחה למייל, או בפנייה אלינו.</p>` : ""}
+      <div class="pills"><button class="pill" data-delacct="go" style="background:var(--neg);color:#fff" ${DEL.busy?"disabled":""}>${DEL.busy?"מוחק…":"כן, למחוק לצמיתות"}</button><button class="pill" data-delacct="no">ביטול</button></div>`;
+  return `<section class="sec"><div class="sech">מחיקת חשבון</div>${body}${DEL.msg?`<div class="msg err">${esc(DEL.msg)}</div>`:""}</section>`;
 }
 /* ---------- push notifications: one switch per category; videos and analyses always on ---------- */
 const PUSH_CATS = [["econ","יומן כלכלי: כחצי שעה לפני אירוע בהשפעה גבוהה",0,true],["videos","סרטונים חדשים",1,false],["analyses","ניתוחים חדשים",1,false],["news","חדשות",1,true],
   ["insiders","בעלי עניין",2,true],["watch","התיק שלי",2,true],["inst","מוסדיים",3,true],["options","אופציות חריגות",3,true],["reports","דוחות",3,true]];
 let PUSH = {on:false, prefs:{}, busy:false, msg:""};
-const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && AUTH && AUTH.push;
+/* inside the App Store / Google Play app (Capacitor shell): native push through Firebase Cloud Messaging */
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const FM = NATIVE ? (window.Capacitor.Plugins || {}).FirebaseMessaging : null;
+const fcmGet = () => { try { return localStorage.getItem("lord_fcm") || ""; } catch(e) { return ""; } };
+const fcmSet = v => { try { v ? localStorage.setItem("lord_fcm", v) : localStorage.removeItem("lord_fcm"); } catch(e) {} };
+const pushRow = (endpoint, subj) => sb.from("push_subs").upsert({endpoint, user_id: session.user.id, sub: subj, prefs: PUSH.prefs, updated_at: new Date().toISOString()});
+if (FM) FM.addListener("notificationActionPerformed", ev => {      // a tapped notification opens its section
+  const u = String(((ev && ev.notification && ev.notification.data) || {}).url || ""), h = u.split("#")[1] || "";
+  if (h && SECTIONS.some(([k])=>k===h)) { tab = h; if (D) { rail(); tabs(); mkt(); view(); } }
+});
+const pushOk = () => NATIVE ? !!(FM && AUTH) : "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && AUTH && AUTH.push;
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 async function pushLoad(){
   if (!pushOk() || !session) return;
+  if (NATIVE) { const tk = fcmGet(); if (!tk) return;
+    try { const r = await sb.from("push_subs").select("prefs").eq("endpoint", "fcm:" + tk).maybeSingle(); PUSH.on = !!r.data; PUSH.prefs = (r.data && r.data.prefs) || {}; } catch(e) {}
+    return; }
   try { const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 4000))]), sub = await reg.pushManager.getSubscription();
     PUSH.on = !!sub && Notification.permission === "granted";
     if (sub) { const r = await sb.from("push_subs").select("prefs").eq("endpoint", sub.endpoint).maybeSingle(); PUSH.prefs = (r.data && r.data.prefs) || {}; }
@@ -1570,10 +1594,18 @@ function pushPanel(){
 }
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(b, c=>c.charCodeAt(0)); };
 async function pushSave(sub){
-  return sb.from("push_subs").upsert({endpoint: sub.endpoint, user_id: session.user.id, sub: sub.toJSON(), prefs: PUSH.prefs, updated_at: new Date().toISOString()});
+  return pushRow(sub.endpoint, sub.toJSON());
+}
+async function pushOnNative(){
+  const perm = await FM.requestPermissions();
+  if (!perm || perm.receive !== "granted") { PUSH.msg = "ההרשאה להתראות לא אושרה. אפשר לאשר אותה בהגדרות הטלפון ← Lord's Alerts ← התראות."; return; }
+  const {token} = await FM.getToken(); if (!token) throw new Error("no token");
+  const r = await pushRow("fcm:" + token, {fcm: token, platform: window.Capacitor.getPlatform()}); if (r.error) throw r.error;
+  fcmSet(token); PUSH.on = true; PUSH.msg = "ההתראות הופעלו.";
 }
 async function pushOn(){
   PUSH.busy = true; PUSH.msg = ""; view();
+  if (NATIVE) { try { await pushOnNative(); } catch(e) { PUSH.msg = "הפעלת ההתראות נכשלה. נסו שוב."; } PUSH.busy = false; view(); return; }
   try {
     if (await Notification.requestPermission() !== "granted") { PUSH.msg = "ההרשאה להתראות לא אושרה. אפשר לאשר אותה בהגדרות הדפדפן."; }
     else { const reg = await navigator.serviceWorker.ready;
@@ -1583,6 +1615,9 @@ async function pushOn(){
   PUSH.busy = false; view();
 }
 async function pushOff(){
+  if (NATIVE) { const tk = fcmGet();
+    try { if (tk) await sb.from("push_subs").delete().eq("endpoint", "fcm:" + tk); await FM.deleteToken(); } catch(e) {}
+    fcmSet(""); PUSH.on = false; PUSH.msg = "ההתראות כובו במכשיר הזה."; view(); return; }
   try { const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 4000))]), sub = await reg.pushManager.getSubscription();
     if (sub) { await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); } } catch(e) {}
   PUSH.on = false; PUSH.msg = "ההתראות כובו במכשיר הזה."; view();
@@ -1592,6 +1627,7 @@ document.addEventListener("click", async e=>{
   if (t.dataset.push === "on") pushOn();
   else if (t.dataset.push === "off") pushOff();
   else if (t.dataset.pushk) { const k = t.dataset.pushk; PUSH.prefs[k] = PUSH.prefs[k] === false; view();
+    if (NATIVE) { const tk = fcmGet(); if (tk) try { await pushRow("fcm:" + tk, {fcm: tk, platform: window.Capacitor.getPlatform()}); } catch(_) {} return; }
     try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await pushSave(sub); } catch(_) {} }
 });
 function plansView(){
@@ -1980,6 +2016,19 @@ document.addEventListener("submit", async e => {
   if (f.id === "f-login" || f.id === "f-register") { afterLogin = true; if (session) loadMembers(); }
 });
 document.addEventListener("click", async e => { if (e.target.id === "logout" && sb) { await sb.auth.signOut(); tab = "account"; } });
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-delacct]"); if (!b || !sb || !session) return;
+  const k = b.dataset.delacct;
+  if (k === "ask") { DEL = {step:1, busy:false, msg:""}; view(); return; }
+  if (k === "no") { DEL = {step:0, busy:false, msg:""}; view(); return; }
+  if (k !== "go" || DEL.busy) return;
+  DEL.busy = true; view();
+  const r = await sb.rpc("delete_my_account");
+  if (r.error) { DEL = {step:1, busy:false, msg:"המחיקה לא הצליחה. נסו שוב, או כתבו לנו ונמחק ידנית."}; view(); return; }
+  DEL = {step:0, busy:false, msg:""};
+  try { await sb.auth.signOut(); } catch(err) {}
+  authMsg = ["ok","החשבון נמחק."]; tab = "account"; loadMembers();
+});
 document.addEventListener("change", e=>{ const s=e.target.dataset.sortsel; if (s){ const st=sortState[s]||{asc:false}; sortState[s]={i:+e.target.value,asc:st.asc}; view(); } });
 $("#qbtn").onclick = () => { const i=$("#q"); i.classList.toggle("open"); if (i.classList.contains("open")) { i.focus(); qRender(); loadSearch(); } else { i.value=""; q=""; $("#qres").hidden=true; view(); } };
 $("#q").setAttribute("placeholder", "שם או סימבול של מניה");
@@ -2032,7 +2081,7 @@ load();
 if (!EMBED) {
   setInterval(load, 120000);
   document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) load(); });
-  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if (!NATIVE && "serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 }
 </script>

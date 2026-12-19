@@ -1,0 +1,27 @@
+# App Store app. For now: checks that the iPhone app builds (simulator, unsigned), on GitHub's Mac, so no Mac is needed.
+# Signing and the upload to TestFlight are added once the Apple Developer account exists (docs/STORES.he.md).
+name: Build iPhone app
+on:
+  workflow_dispatch:
+  push:
+    paths: ["mobile/**", ".github/workflows/build-ios.yml"]
+permissions: {contents: read}
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: mobile/package-lock.json}
+      - name: Native project
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: mobile/prepare.sh ios
+      - name: Build for the simulator (unsigned)
+        working-directory: mobile/ios/App
+        run: |
+          if [ -d App.xcworkspace ]; then SRC="-workspace App.xcworkspace"; else SRC="-project App.xcodeproj"; fi
+          xcodebuild $SRC -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -25

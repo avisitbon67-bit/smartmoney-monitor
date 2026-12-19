@@ -1,0 +1,21 @@
+{
+  "name": "lords-alerts-mobile",
+  "private": true,
+  "description": "Lord's Alerts for the App Store and Google Play: a native shell around the app at GitHub Pages, with native push (Firebase Cloud Messaging on both platforms).",
+  "scripts": {
+    "sync": "cap sync",
+    "assets": "capacitor-assets generate --iconBackgroundColor '#0b1f4d' --splashBackgroundColor '#dae5f4'"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor-firebase/messaging": "8.7.0",
+    "firebase": "12.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "8.7.1"
+  }
+}

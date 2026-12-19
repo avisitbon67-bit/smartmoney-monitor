@@ -1193,3 +1193,66 @@ class TestEconCalendar(unittest.TestCase):
         self.assertIn("15:30", got[0][1]); self.assertIn("בעוד 25", got[0][1])
         self.assertEqual(econ.due_alerts(self.st, now=t), [])          # never twice
         self.assertEqual(econ.due_alerts(self.st, now=datetime(2026, 12, 18, 14, 50, tzinfo=timezone.utc)), [])  # medium: no push
+
+
+class TestGrantTesters(unittest.TestCase):
+    """Testers get Pro (not the course) by email; paying members and unregistered emails are left alone."""
+    def test_grant_and_revoke(self):
+        import importlib.util, sys
+        spec = importlib.util.spec_from_file_location("grant_testers", Path(__file__).resolve().parents[1] / "scripts" / "grant_testers.py")
+        gt = importlib.util.module_from_spec(spec); spec.loader.exec_module(gt)
+        self.assertEqual(gt.parse_emails("A@x.com, b@y.co\nnot-an-email a@x.com"), ["a@x.com", "b@y.co"])
+        calls = []
+        def call(method, path, body=None, headers=None):
+            calls.append((method, path, body))
+            if path.startswith("/auth/v1/admin/users"):
+                return {"users": [{"email": "a@x.com", "id": "u1"}, {"email": "pay@x.com", "id": "u2"}]}
+            if path.startswith("/rest/v1/subscriptions?select"):
+                return [{"user_id": "u2", "direct_debit_id": "dd-123", "status": "active"}]
+            return None
+        done, missing, paying = gt.run(["a@x.com", "pay@x.com", "new@x.com"], "grant", 30, call=call)
+        self.assertEqual((done, missing, paying), (["a@x.com"], ["new@x.com"], ["pay@x.com"]))
+        row = next(b for m, p, b in calls if m == "POST")[0]
+        self.assertEqual((row["user_id"], row["plan"], row["direct_debit_id"], row["status"]), ("u1", "pro", "tester", "active"))
+        self.assertFalse(any(m in ("POST", "PATCH") and "u2" in json.dumps(b or {}) + p for m, p, b in calls))   # the payer is untouched
+        calls.clear()
+        def call2(method, path, body=None, headers=None):
+            calls.append((method, path, body))
+            if path.startswith("/auth/v1/admin/users"):
+                return {"users": [{"email": "a@x.com", "id": "u1"}]}
+            if path.startswith("/rest/v1/subscriptions?select"):
+                return [{"user_id": "u1", "direct_debit_id": "tester", "status": "active"}]
+            return None
+        gt.run(["a@x.com"], "revoke", 0, call=call2)
+        patch = next((p, b) for m, p, b in calls if m == "PATCH")
+        self.assertIn("direct_debit_id=eq.tester", patch[0]); self.assertEqual(patch[1]["status"], "canceled")
+
+    def test_delete_account_sql_is_in_the_one_paste_setup(self):
+        root = Path(__file__).resolve().parents[1] / "supabase"
+        sql = (root / "setup_all.sql").read_text(encoding="utf-8")
+        self.assertIn("delete_my_account", sql)
+        self.assertIn("'owner'", sql.split("function public.delete_my_account")[1])           # the owner cannot delete itself
+        self.assertIn('sb.rpc("delete_my_account")', (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text(encoding="utf-8"))
+
+
+class TestStorePush(unittest.TestCase):
+    """Store apps: FCM token from the service account (signed JWT), message shape, routing by subscription kind."""
+    def test_fcm(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from quantbot.monitor import push
+        pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+        sa = {"client_email": "bot@p.iam.gserviceaccount.com", "private_key": pem, "project_id": "p", "token_uri": "https://oauth2.googleapis.com/token"}
+        sent = []
+        push._FCM.clear()
+        tok = push._fcm_token(sa, now=1000, post=lambda body: sent.append(body) or {"access_token": "AT", "expires_in": 3600})
+        self.assertEqual(tok, "AT"); self.assertIn(b"jwt-bearer", sent[0])
+        self.assertEqual(push._fcm_token(sa, now=1100, post=lambda b: self.fail("cached")), "AT")
+        m = push.fcm_message("T", {"title": "יומן כלכלי", "body": "בעוד 25 דק׳", "url": push.APP + "#econ", "tag": "econ"})["message"]
+        self.assertEqual((m["token"], m["data"]["url"].split("#")[1], m["notification"]["title"]), ("T", "econ", "יומן כלכלי"))
+        with mock.patch.object(push, "_send_fcm", return_value=200) as f:
+            self.assertEqual(push._send({"fcm": "T", "platform": "ios"}, {"title": "", "body": "", "url": "", "tag": "x"}, None), 200)
+            f.assert_called_once()
+        with mock.patch.dict(os.environ, {"FIREBASE_SERVICE_ACCOUNT": ""}):
+            self.assertEqual(push._send_fcm("T", {}), 0)              # not set up yet: nothing sent, nothing deleted

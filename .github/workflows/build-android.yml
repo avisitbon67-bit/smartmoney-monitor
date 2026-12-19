@@ -1,0 +1,49 @@
+# Google Play app. Builds every time something in mobile/ changes, or by hand: Actions > "Build Android app" > Run workflow.
+# Always: an APK to install directly on an Android phone (Artifacts at the bottom of the run page).
+# With the signing secrets (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD):
+# also the signed .aab that is uploaded to Google Play Console. Phone notifications need GOOGLE_SERVICES_JSON.
+name: Build Android app
+on:
+  workflow_dispatch:
+  push:
+    paths: ["mobile/**", ".github/workflows/build-android.yml"]
+permissions: {contents: read}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: mobile/package-lock.json}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "21"}
+      - name: Native project
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: mobile/prepare.sh android
+      - name: APK for direct install
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: "LordsAlerts-android-apk-${{ github.run_number }}", path: mobile/android/app/build/outputs/apk/debug/*.apk}
+      - name: Signed bundle for Google Play
+        id: aab
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        working-directory: mobile/android
+        run: |
+          if [ -z "$KS" ]; then echo "::notice::No signing key yet: only the APK was built (see docs/STORES.he.md)"; exit 0; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ./gradlew --no-daemon bundleRelease \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" -Pandroid.injected.signing.key.password="$KEY_PASS"
+          rm -f "$RUNNER_TEMP/upload.jks"
+          echo "built=1" >> "$GITHUB_OUTPUT"
+      - if: steps.aab.outputs.built == '1'
+        uses: actions/upload-artifact@v4
+        with: {name: "LordsAlerts-google-play-aab-${{ github.run_number }}", path: mobile/android/app/build/outputs/bundle/release/*.aab}
