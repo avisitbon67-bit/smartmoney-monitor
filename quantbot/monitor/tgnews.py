@@ -114,8 +114,9 @@ def summarise(post: dict, key: str) -> dict | None:
               '{"headline": "כותרת קצרה עד 70 תווים", "summary": "שניים-שלושה משפטים קצרים", '
               '"tickers": ["סימבולים של מניות אמריקאיות אם מוזכרות"], '
               '"figures": [{"v": "+4.2%", "l": "תיאור קצר של המספר", "d": "pos|neg|"}]} '
-              "עד 3 מספרים, רק כאלה שמופיעים בידיעה. בלי המלצות ובלי תחזיות משלך.\n\nהידיעה:\n" + post["text"][:3000])
-    body = json.dumps({"model": MODEL, "max_tokens": 600, "messages": [{"role": "user", "content": prompt}]}).encode()
+              "עד 3 מספרים, רק כאלה שמופיעים בידיעה. בלי המלצות ובלי תחזיות משלך. "
+              "בתוך הטקסט אל תשתמש במירכאות כפולות; לקיצורים כתוב גרשיים ״ (למשל נאסד״ק).\n\nהידיעה:\n" + post["text"][:3000])
+    body = json.dumps({"model": MODEL, "max_tokens": 1500, "messages": [{"role": "user", "content": prompt}]}).encode()
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
         "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
     try:
@@ -123,8 +124,15 @@ def summarise(post: dict, key: str) -> dict | None:
             js = json.loads(r.read())
         txt = "".join(b.get("text", "") for b in js.get("content", []) if b.get("type") == "text")
         m = re.search(r"\{.*\}", txt, re.S)
-        out = json.loads(m.group(0)) if m else None
-        return out if isinstance(out, dict) and out.get("headline") else None
+        raw = m.group(0) if m else ""
+        try:
+            out = json.loads(raw)
+        except ValueError:            # Hebrew abbreviations (נאסד"ק) put stray quotes inside strings
+            out = json.loads(re.sub(r'(?<=[\u0590-\u05FF])"(?=[\u0590-\u05FF])', "״", raw))
+        if isinstance(out, dict) and out.get("headline"):
+            return out
+        print(f"news summary unreadable ({js.get('stop_reason')}): {txt[:200]!r}", flush=True)
+        return None
     except urllib.error.HTTPError as exc:   # the reply body names the problem; it never holds the key
         print(f"news summary failed: HTTP {exc.code} {exc.read()[:300].decode('utf-8', 'replace')}", flush=True)
         return None
@@ -157,6 +165,8 @@ def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai
             row = {"headline": p["headline"], "summary": "", "tickers": json.dumps(tickers(p["text"])),
                    "figures": json.dumps(figures(p["text"])), "ai": 0}
         rows.append({"id": p["id"], "ts": p["ts"], "url": p["url"], "link": p["link"], **row})
+    print(f"news: {len(posts)} posts read, {len(rows)} stored, summaries {'on' if key else 'off'}, "
+          f"{sum(r['ai'] for r in rows)} summarised", flush=True)
     if rows:
         store.upsert("tg_news", ["id", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai"], rows)
         store.db.execute("DELETE FROM tg_news WHERE id NOT IN (SELECT id FROM tg_news ORDER BY id DESC LIMIT ?)", (KEEP,))
