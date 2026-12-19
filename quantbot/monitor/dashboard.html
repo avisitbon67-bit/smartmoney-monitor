@@ -408,6 +408,10 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .nfoot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto}
 .ntk{all:unset;cursor:pointer;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#eaf1ff;color:#0549de}
 .ntk:focus-visible{outline:3px solid #0959e8}
+.ecal{display:grid;gap:8px}
+.eday{padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #e3eaf6}
+.edh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}.edh span{color:var(--sub);font-size:12px}
+.esyms{display:flex;flex-wrap:wrap;gap:6px}
 .nsrc{margin-inline-start:auto;font-size:11.5px;color:var(--sub);text-decoration:none}
 .cplay{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:#fff;border:1px solid #e6edf8}
 .cplay:hover{border-color:#b9cde9}.cplay:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
@@ -1000,6 +1004,17 @@ async function news(){
   const tracked = s => !!(D && D.companies && D.companies[s]);
   const hm = ts => { const d = new Date(ts.endsWith("Z")||ts.includes("+")?ts:ts+"Z"); return isNaN(d) ? "" : d.toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jerusalem"}); };
   const n = more.news || 30;
+  const DOW = ["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ש׳"];
+  const ecal = x => {       // an earnings-calendar post: our own calendar of the tracked companies for that week
+    if (!/לוח\s+ה?דוחות/.test((x.h||"") + " " + (x.s||"")) || !x.ts) return "";
+    const d0 = x.ts.slice(0,10), d1 = new Date(Date.parse(d0) + 8*864e5).toISOString().slice(0,10);
+    const by = {};
+    for (const [s, d] of Object.entries((D && D.earnings_cal) || {})) if (d && d >= d0 && d <= d1) (by[d] = by[d] || []).push(s);
+    const days = Object.keys(by).sort();
+    if (!days.length) return "";
+    return `<div class="ecal">${days.map(d=>`<div class="eday"><div class="edh"><b>יום ${DOW[new Date(d+"T12:00:00Z").getUTCDay()]}</b><span class="num">${dm(d)}</span></div>
+      <div class="esyms">${by[d].sort().map(s=>`<button class="ntk" ${tracked(s)?`data-full="${esc(s)}"`:`data-wlite="${esc(s)}"`}>${esc(s)}</button>`).join("")}</div></div>`).join("")}</div>`;
+  };
   return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות</div>
     <div class="ngrid">${N.slice(0,n).map(x=>{ const f = (x.f||[]).filter(f=>f.v), tone = (f.find(f=>f.d)||{}).d || "";
       return `<article class="ncard ${tone?"t-"+tone:""}">
@@ -1007,6 +1022,7 @@ async function news(){
         <h3 class="nh">${esc(x.h)}</h3>
         ${f.length?`<div class="nfig">${f.map(v=>`<div class="nf ${v.d?"t-"+v.d:""}"><b class="num" dir="ltr">${esc(v.v)}</b>${v.l?`<span>${esc(v.l)}</span>`:""}</div>`).join("")}</div>`:""}
         ${x.s?`<p class="ns">${esc(x.s)}</p>`:""}
+        ${ecal(x)}
         <div class="nfoot">${(x.tk||[]).map(t=>`<button class="ntk" ${tracked(t)?`data-full="${esc(t)}"`:`data-wlite="${esc(t)}"`}>${esc(t)}</button>`).join("")}
           ${x.ai ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(x.src||src)} ↗</a>`}</div>
       </article>`; }).join("")}</div>

@@ -238,6 +238,8 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
          "summary": "האינפלציה השנתית עלתה מעט יותר מהצפוי, והתשואות על אגרות החוב עולות.", "tickers": "[]",
          "figures": '[{"v": "3.1%", "l": "אינפלציה שנתית", "d": ""}, {"v": "-0.8%", "l": "נאסד״ק בפתיחה", "d": "neg"}]',
          "url": "https://t.me/interactiveil", "link": "", "ai": 1},
+        {"id": 4, "ts": today.isoformat() + "T08:00:00", "headline": "לוח הדוחות הכספיים לשבוע הקרוב (demo)",
+         "summary": "החברות הגדולות שמפרסמות דוחות השבוע.", "tickers": "[]", "figures": "[]", "url": "https://t.me/interactiveil", "link": "", "ai": 1},
         {"id": 1, "ts": today.isoformat() + "T10:20:00", "headline": "ידיעת דוגמה בלי סיכום (demo)", "summary": "",
          "tickers": '["AAPL", "MSFT"]', "figures": '[{"v": "-2.3%", "l": "", "d": "neg"}]',
          "url": "https://t.me/interactiveil", "link": "", "ai": 0}])
