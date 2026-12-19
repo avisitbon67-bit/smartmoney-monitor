@@ -1497,7 +1497,8 @@ function econView(){
       <div class="ett"><b>${impBars(e.imp)}${esc(e.he || e.en)}</b>${e.he?`<small>${esc(e.en)}</small>`:""}</div>
       ${vals.length?`<div class="evals">${vals.map(([l,v])=>`<span>${l} <b class="num">${esc(v)}</b></span>`).join("")}</div>`:""}</div>`; };
   const shown = ecoDay === "all" ? days : [ecoDay];
-  const body = shown.map(d => { const R = L.filter(e=>dayOf(e.t)===d);
+  const over = !all.some(e => Date.parse(e.t) > now);   // the source publishes one week at a time; it moves on Sunday
+  const body = (over ? `<div class="empty">השבוע הזה הסתיים. האירועים של השבוע הבא יופיעו כאן אוטומטית ביום ראשון בבוקר.</div>` : "") + shown.map(d => { const R = L.filter(e=>dayOf(e.t)===d);
     return `<div class="eday2 ${d===today?"today":""}"><b>יום ${dow(d)}</b><span class="num">${dm(d)}</span></div>
       <div class="list">${R.map(row).join("") || '<div class="empty">אין אירועים בסינון הזה</div>'}</div>`; }).join("");
   const dayPills = [["all","כל השבוע"]].concat(days.map(d=>[d, "אבגדהוש"[new Date(d+"T12:00:00Z").getUTCDay()] + "׳ " + dm(d)]));
@@ -1924,7 +1925,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-eday],[data-eimp],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
