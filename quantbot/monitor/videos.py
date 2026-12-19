@@ -95,11 +95,15 @@ def refresh_token(store: MonitorStore, token: str, now: datetime | None = None, 
 def _fb_ig_user(store: MonitorStore, token: str, fetch=_get_json) -> str | None:
     """The Instagram professional account linked to the Facebook page (page token or user token)."""
     try:
-        js = fetch(f"{FB_API}/me?" + urllib.parse.urlencode({"fields": "instagram_business_account", "access_token": token}))
-        ig = (js.get("instagram_business_account") or {}).get("id")
-        if not ig:   # a user token: look through the user's pages
-            js = fetch(f"{FB_API}/me/accounts?" + urllib.parse.urlencode({"fields": "instagram_business_account", "access_token": token}))
-            ig = next((p["instagram_business_account"]["id"] for p in js.get("data", []) if p.get("instagram_business_account")), None)
+        f = "instagram_business_account{id,username}"
+        js = fetch(f"{FB_API}/me?" + urllib.parse.urlencode({"fields": f, "access_token": token}))
+        acc = js.get("instagram_business_account") or {}
+        if not acc.get("id"):   # a user token: look through the user's pages
+            js = fetch(f"{FB_API}/me/accounts?" + urllib.parse.urlencode({"fields": f, "access_token": token}))
+            acc = next((p["instagram_business_account"] for p in js.get("data", []) if p.get("instagram_business_account")), {})
+        ig = acc.get("id")
+        if acc.get("username"):
+            store.kv_set("ig_username", acc["username"])     # for the link to the profile in the app
     except Exception as exc:  # noqa: BLE001
         log.warning("instagram account lookup: %s", type(exc).__name__)
         return store.kv_get("ig_user_id")
