@@ -66,8 +66,10 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
         files["news/videos.json"] = parts["videos"]
     if "analyses" in parts:                              # the owner's analyses: 99 and up
         files["news/analyses.json"] = parts["analyses"]
-    if "course" in parts:                                # the course's public listing (no video IDs)
-        files["free/course.json"] = parts["course"]
+    if "course" in parts:                                # the course: the listing for all, the player links only for the owner
+        c = parts["course"]
+        files["free/course.json"] = {**c, "lessons": [{k: v for k, v in l.items() if k != "v"} for l in c.get("lessons") or []]}
+        files["owner/course.json"] = c                   # folder "owner": readable only by the owner account (RLS)
     if "search" in parts:                                # every listed symbol, for the search box
         files["free/search.json"] = parts["search"]
     for name, obj in parts.items():
