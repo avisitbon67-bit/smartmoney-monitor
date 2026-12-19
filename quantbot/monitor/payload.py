@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import math
 from collections import defaultdict
 from datetime import date, timedelta
@@ -233,6 +234,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     if (vp := build_video_part(store)):
         parts["videos"] = vp                     # the owner's Instagram videos
     from .course import build_course_part
+    parts["analyses"] = load_analyses()          # the owner's analyses (added from the in-app editor)
     from .tgnews import build_news_part
     parts["news"] = build_news_part(store)       # Telegram news as infographic cards
     parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
@@ -255,7 +257,18 @@ def live_quotes(store: MonitorStore, closes: dict) -> dict[str, dict]:
     return out
 
 
-TIKTOK = "lord_investing"          # the owner's TikTok username (without @); empty hides the TikTok link
+TIKTOK = "lord_investing"
+ANALYSES_DIR = Path(__file__).resolve().parents[2] / "content" / "analyses"
+
+
+def load_analyses() -> dict:
+    """The owner's analyses: content/analyses/index.json, written by the in-app editor through GitHub."""
+    try:
+        js = json.loads((ANALYSES_DIR / "index.json").read_text(encoding="utf-8"))
+        items = [a for a in js.get("analyses", []) if isinstance(a, dict) and a.get("id")]
+    except (OSError, ValueError):
+        items = []
+    return {"analyses": sorted(items, key=lambda a: a.get("ts", ""), reverse=True)}          # the owner's TikTok username (without @); empty hides the TikTok link
 
 
 def core_social(store: MonitorStore) -> dict:
@@ -273,6 +286,7 @@ def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
     out["search"] = parts.get("search")
     out["videos"] = parts.get("videos")
     out["course"] = parts.get("course")
+    out["analyses"] = (parts.get("analyses") or {}).get("analyses") or []
     out["news"] = (parts.get("news") or {}).get("news") or []
     out["wide"] = {k[5:]: v for k, v in parts.items() if k.startswith("wide/")}
     return out

@@ -1075,3 +1075,21 @@ class TestTradingILFilter(unittest.TestCase):
                        [{"id": 5, "ts": "2026-12-18T09:00:00", "headline": "ישן", "summary": "", "tickers": "[]", "figures": "[]",
                          "url": "https://t.me/interactiveil/5", "link": "", "ai": 0}])
         self.assertEqual(self.n.build_news_part(self.st)["news"][0]["id"], "interactiveil/5")
+
+
+class TestAnalyses(unittest.TestCase):
+    """The owner's analyses: read from content/analyses, newest first, images copied into the site."""
+    def test_load_and_export(self):
+        import tempfile
+        from pathlib import Path
+        from quantbot.monitor import payload
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "index.json").write_text(json.dumps({"analyses": [
+                {"id": "a", "ts": "2026-12-18T10:00:00Z", "sym": "TSLA", "img": "analyses/a.jpg"},
+                {"id": "b", "ts": "2026-12-19T10:00:00Z", "sym": "SPX", "img": "analyses/b.jpg"}, {"no": "id"}]}), encoding="utf-8")
+            (d / "a.jpg").write_bytes(b"jpg")
+            with mock.patch.object(payload, "ANALYSES_DIR", d):
+                self.assertEqual([a["id"] for a in payload.load_analyses()["analyses"]], ["b", "a"])
+            with mock.patch.object(payload, "ANALYSES_DIR", d / "missing"):
+                self.assertEqual(payload.load_analyses(), {"analyses": []})
