@@ -782,7 +782,7 @@ class TestWatchlist(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         for name in ("dashboard.html",):
             h = (root / "quantbot/monitor" / name).read_text()
-            for key in ('["watch","התיק שלי"]', "async function watch()", "data-wstar", "lord_watchlist", 'from("watchlists")', "watch:2"):
+            for key in ('["watch","התיק שלי"]', "async function watch()", "data-wstar", "lord_watchlist", 'from("watchlists")', "watch:0"):
                 self.assertIn(key, h, name)
         sql = (root / "supabase/migrations/20261218000000_watchlists.sql").read_text()
         self.assertIn("enable row level security", sql)
