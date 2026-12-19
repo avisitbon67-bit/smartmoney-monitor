@@ -30,7 +30,7 @@ TOTAL = 26
 PRICE = 4290
 # OPEN: lessons play for everyone who opens the app (the owner's choice while the app is not yet public).
 # Set to False before the launch: the player links then leave the public site and go only to buyers.
-OPEN = True
+OPEN = False
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS course_lessons (uri TEXT PRIMARY KEY, n INTEGER, title TEXT, dur INTEGER,
