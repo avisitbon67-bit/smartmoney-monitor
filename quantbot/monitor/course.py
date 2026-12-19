@@ -6,8 +6,9 @@ Every run (when VIMEO_TOKEN is set):
   the last lesson in the order of those file numbers;
 - keeps the list in the bot's database.
 
-The public part carries only lesson numbers, titles, lengths and whether each is ready. The Vimeo IDs
-stay in the bot's database: they go out only to buyers, once purchases are switched on. Nothing here
+The public part carries lesson numbers, titles, lengths and whether each is ready; the player links go
+in only while OPEN is set (the owner's preview before launch). Otherwise they stay in the bot's database
+and go out only to buyers, once purchases are switched on. Nothing here
 logs IDs or links, since Actions logs are public.
 """
 from __future__ import annotations
@@ -27,15 +28,21 @@ FOLDER = "קורס האפליקציה"
 DOMAINS = ("avisitbon67-bit.github.io",)
 TOTAL = 26
 PRICE = 4290
+# OPEN: lessons play for everyone who opens the app (the owner's choice while the app is not yet public).
+# Set to False before the launch: the player links then leave the public site and go only to buyers.
+OPEN = True
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS course_lessons (uri TEXT PRIMARY KEY, n INTEGER, title TEXT, dur INTEGER,
-  ready INTEGER, locked INTEGER);
+  ready INTEGER, locked INTEGER, embed TEXT);
 """
 
 
 def ensure_schema(store: MonitorStore) -> None:
     store.db.executescript(SCHEMA)
+    cols = {r[1] for r in store.db.execute("PRAGMA table_info(course_lessons)")}
+    if "embed" not in cols:                       # databases made before the player links were kept
+        store.db.execute("ALTER TABLE course_lessons ADD COLUMN embed TEXT")
 
 
 def _call(method: str, path: str, body: dict | None = None, token: str = "") -> dict:
@@ -74,7 +81,7 @@ def job_course(store: MonitorStore, cfg=None, call=_call) -> int:
     if not folder:
         log.warning("course: Vimeo folder not found")
         return 0
-    vids, url = [], folder["uri"] + "/videos?per_page=100&fields=uri,name,duration,status,privacy.view,privacy.embed"
+    vids, url = [], folder["uri"] + "/videos?per_page=100&fields=uri,name,duration,status,player_embed_url,privacy.view,privacy.embed"
     while url:
         js = req("GET", url)
         vids += js.get("data", [])
@@ -95,17 +102,23 @@ def job_course(store: MonitorStore, cfg=None, call=_call) -> int:
                     req("PUT", f"{v['uri']}/privacy/domains/{d}")
         title = patch.get("name") or v.get("name") or ""
         rows.append({"uri": v["uri"], "n": lesson_no(title) or 0, "title": title, "dur": int(v.get("duration") or 0),
-                     "ready": int(v.get("status") == "available"), "locked": 1})
+                     "ready": int(v.get("status") == "available"), "locked": 1,
+                     "embed": v.get("player_embed_url") or ""})
     store.db.execute("DELETE FROM course_lessons")
     if rows:
-        store.upsert("course_lessons", ["uri", "n", "title", "dur", "ready", "locked"], rows)
+        store.upsert("course_lessons", ["uri", "n", "title", "dur", "ready", "locked", "embed"], rows)
     store.db.commit()
     return len(rows)
 
 
 def build_course_part(store: MonitorStore) -> dict:
-    """Public: what the course holds. No Vimeo IDs."""
+    """Public: what the course holds. Player links only while OPEN (otherwise no Vimeo IDs at all)."""
     ensure_schema(store)
-    les = store.rows("SELECT n, title, dur, ready FROM course_lessons ORDER BY n, title")
-    return {"price": PRICE, "total": TOTAL, "open": False,
-            "lessons": [{"n": r["n"], "t": r["title"], "d": r["dur"], "r": bool(r["ready"])} for r in les]}
+    les = store.rows("SELECT n, title, dur, ready, embed FROM course_lessons ORDER BY n, title")
+    out = []
+    for r in les:
+        row = {"n": r["n"], "t": r["title"], "d": r["dur"], "r": bool(r["ready"])}
+        if OPEN and r["ready"] and r["embed"]:
+            row["v"] = r["embed"]
+        out.append(row)
+    return {"price": PRICE, "total": TOTAL, "open": OPEN, "lessons": out}

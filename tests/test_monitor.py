@@ -965,8 +965,8 @@ class TestCourse(unittest.TestCase):
                 return {"data": [{"uri": "/users/1/projects/9", "name": "קורס האפליקציה"}]}
             if path.startswith("/users/1/projects/9/videos"):
                 return {"data": [
-                    {"uri": "/videos/111", "name": "1000507414", "duration": 1491, "status": "available", "privacy": {"view": "anybody", "embed": "public"}},
-                    {"uri": "/videos/222", "name": "שיעור 1", "duration": 1045, "status": "available", "privacy": {"view": "disable", "embed": "whitelist"}},
+                    {"uri": "/videos/111", "name": "1000507414", "duration": 1491, "status": "available", "player_embed_url": "https://player.vimeo.com/video/111", "privacy": {"view": "anybody", "embed": "public"}},
+                    {"uri": "/videos/222", "name": "שיעור 1", "duration": 1045, "status": "available", "player_embed_url": "https://player.vimeo.com/video/222", "privacy": {"view": "disable", "embed": "whitelist"}},
                     {"uri": "/videos/333", "name": "1000507415", "duration": 0, "status": "uploading", "privacy": {"view": "disable", "embed": "whitelist"}}]}
             return {}
         with mock.patch.dict(os.environ, {"VIMEO_TOKEN": "t"}):
@@ -976,10 +976,14 @@ class TestCourse(unittest.TestCase):
         self.assertEqual(patches["/videos/333"], {"name": "שיעור 3"})
         self.assertNotIn("/videos/222", patches)                                  # already locked and named
         self.assertIn(("PUT", "/videos/111/privacy/domains/avisitbon67-bit.github.io", None), calls)
-        part = self.c.build_course_part(self.st)
+        with mock.patch.object(self.c, "OPEN", False):
+            part = self.c.build_course_part(self.st)
         self.assertEqual([(l["n"], l["r"]) for l in part["lessons"]], [(1, True), (2, True), (3, False)])
-        self.assertNotIn("/videos/", json.dumps(part))
+        self.assertNotIn("/videos/", json.dumps(part)); self.assertNotIn("player.vimeo", json.dumps(part))
         self.assertFalse(part["open"])
+        with mock.patch.object(self.c, "OPEN", True):
+            part = self.c.build_course_part(self.st)
+        self.assertEqual([l.get("v") for l in part["lessons"]], ["https://player.vimeo.com/video/222", "https://player.vimeo.com/video/111", None])
 
     def test_no_token_does_nothing(self):
         with mock.patch.dict(os.environ, {"VIMEO_TOKEN": ""}):
