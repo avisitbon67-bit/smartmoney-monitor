@@ -291,12 +291,19 @@ INDICES = [("^DJI", "דאו ג'ונס 30", "US30"), ("^GSPC", "S&P 500", "US500"
            ("^NDX", 'נאסד"ק 100', "NDX"), ("^RUT", "ראסל 2000", "US2000"), ("^VIX", "S&P 500 VIX", "VIX")]
 FUTURES = [("YM=F", "דאו ג'ונס 30", "US30"), ("ES=F", "S&P 500", "US500"), ("NQ=F", 'נאסד"ק 100', "USTECH"),
            ("RTY=F", "ראסל 2000", "US2000"), ("VX=F", "S&P 500 VIX", "VX"), ("EMD=F", "S&P MidCap 400", "DM")]
+# forex, commodities and crypto (Yahoo; forex and crypto trade around the clock), free like the indices
+FOREX = [("ILS=X", "דולר / שקל", "USD/ILS"), ("EURILS=X", "יורו / שקל", "EUR/ILS"), ("EURUSD=X", "יורו / דולר", "EUR/USD"),
+         ("GBPUSD=X", "ליש\"ט / דולר", "GBP/USD"), ("JPY=X", "דולר / ין", "USD/JPY"), ("DX-Y.NYB", "מדד הדולר", "DXY")]
+COMMODITIES = [("GC=F", "זהב", "GOLD"), ("SI=F", "כסף", "SILVER"), ("CL=F", "נפט WTI", "WTI"), ("BZ=F", "נפט ברנט", "BRENT"),
+               ("NG=F", "גז טבעי", "NATGAS"), ("HG=F", "נחושת", "COPPER")]
+CRYPTO = [("BTC-USD", "ביטקוין", "BTC"), ("ETH-USD", "את'ריום", "ETH"), ("SOL-USD", "סולנה", "SOL"), ("XRP-USD", "ריפל", "XRP"),
+          ("BNB-USD", "BNB", "BNB"), ("DOGE-USD", "דוג'קוין", "DOGE")]
 
 
 def job_indices(store: MonitorStore, cfg: MonitorConfig, provider=None) -> int:
     """Last value, previous close and date of every index and future (futures trade almost around the clock)."""
     provider = provider or YFinancePrices()
-    got = provider.last_two([s for s, _, _ in INDICES + FUTURES])
+    got = provider.last_two([s for s, _, _ in INDICES + FUTURES + FOREX + COMMODITIES + CRYPTO])
     store.kv_set("indices", {s: list(v) for s, v in got.items()})
     return len(got)
 

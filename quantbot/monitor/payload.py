@@ -260,7 +260,7 @@ def optflow_block(options: list, companies: dict) -> dict:
 
 def indices_block(store: MonitorStore) -> dict:
     """{"idx": [...], "fut": [...]}: name, code, value, change and date of each index and future we have."""
-    from .collectors import FUTURES, INDICES
+    from .collectors import COMMODITIES, CRYPTO, FOREX, FUTURES, INDICES
     got = store.kv_get("indices", {}) or {}
 
     def rows(lst):
@@ -273,7 +273,7 @@ def indices_block(store: MonitorStore) -> dict:
             out.append({"s": sym, "n": name, "c": code, "v": close, "d": day,
                         "ch": None if prev in (None, 0) else close - prev, "pc": None if prev in (None, 0) else close / prev - 1})
         return out
-    return {"idx": rows(INDICES), "fut": rows(FUTURES)}
+    return {"idx": rows(INDICES), "fut": rows(FUTURES), "fx": rows(FOREX), "cmd": rows(COMMODITIES), "cry": rows(CRYPTO)}
 
 
 def live_quotes(store: MonitorStore, closes: dict) -> dict[str, dict]:
