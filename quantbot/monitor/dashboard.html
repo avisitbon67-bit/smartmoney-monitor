@@ -682,7 +682,8 @@ function pollSub(n = 0){
 /* ---------- frame ---------- */
 const PRIMARY = 4;   // on narrow screens (folded phone) the first 4 sections sit in the bottom bar, the rest under "עוד"
 function rail(){
-  const lock = k => GATE && LEVEL < NEED[k] ? '<span class="lock" aria-label="נעול">🔒</span>' : "";
+  const lock = k => GATE && LEVEL < NEED[k] ? '<span class="lock" aria-label="נעול">🔒</span>'
+    : (OWNER && PREVIEW_LOCKS && NEED[k] > 0 ? '<span class="lock" aria-label="פתוח אצלך, נעול למי שאין לו מנוי">🔓</span>' : "");   // the owner sees which sections are paid
   const btn = ([k,l], i) => `<button data-tab="${k}" class="${k===tab?"on":""} ${i>=PRIMARY?"x2":""}" aria-current="${k===tab}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span><span class="lb">${l}</span>${lock(k)}</button>`;
   const inSec = SECTIONS.findIndex(([k])=>k===tab) >= PRIMARY;
   $("#rail").innerHTML = SECTIONS.map(btn).join("") +
