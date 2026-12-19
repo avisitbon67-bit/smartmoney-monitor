@@ -540,7 +540,7 @@ async function part(name){
     if (name === "search") return EMBED.search || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
-  try { const r = await fetch(url); if (!r.ok) return null; P[name] = await r.json(); return P[name]; } catch(e) { return null; }
+  try { const r = await fetch(url, {cache:"no-cache"}); if (!r.ok) return null; P[name] = await r.json();   /* revalidate: GitHub Pages caches files for 10 minutes */ return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
 const partLevel = n => n === "search" || n === "course" ? 0 : n === "news" || n === "videos" ? 1 : n === "insiders" ? 2 : 3;
