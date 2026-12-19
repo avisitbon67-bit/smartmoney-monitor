@@ -24,6 +24,9 @@ url, done = folder["uri"] + "/videos?per_page=100&fields=uri,name,privacy.view,p
 while url:
     js = call("GET", url)
     for v in js["data"]:
+        pv = v.get("privacy") or {}
+        if pv.get("view") == "disable" and pv.get("embed") == "whitelist":
+            continue                                   # already locked
         call("PATCH", v["uri"], {"privacy": {"view": "disable", "embed": "whitelist"}})
         for d in DOMAINS:
             call("PUT", f"{v['uri']}/privacy/domains/{d}")

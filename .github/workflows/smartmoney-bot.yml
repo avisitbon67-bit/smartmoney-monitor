@@ -91,6 +91,14 @@ jobs:
             rm -f "$f"
           fi
 
+      - name: Lock new course videos on Vimeo (app only)
+        if: always()
+        continue-on-error: true
+        env:
+          VIMEO_TOKEN: ${{ secrets.VIMEO_TOKEN }}
+        run: |
+          if [ -n "$VIMEO_TOKEN" ]; then python scripts/vimeo_lock.py; fi
+
       - name: Save the bot's database
         if: always()
         uses: actions/cache/save@v4
