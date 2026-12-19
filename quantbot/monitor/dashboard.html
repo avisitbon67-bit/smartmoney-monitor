@@ -519,7 +519,12 @@ const DATA_URL = MODE === "static" ? "data.json" : "api/data";
 const UI = /*__UI__*/"";                        // this page's version; data.json carries the latest one
 const AUTH = /*__AUTH__*/null;                  // members mode: {url, anon} of the Supabase project
 const MEMBERS = MODE === "members" && !!AUTH;
-let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : 3, authView = "login", authMsg = null, period = "monthly", afterLogin = false;
+/* GATE: sections lock by plan. With members mode the server enforces it; before that the locks are shown in the
+   app only (PREVIEW_LOCKS), and the owner's device (the analyses editor key) sees everything. */
+const PREVIEW_LOCKS = true;
+const OWNER = (()=>{ try { return !!localStorage.getItem("lord_owner_gh"); } catch(e) { return false; } })();
+const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
+let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
 const NEED = {overview:0, watch:2, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
@@ -677,7 +682,7 @@ function pollSub(n = 0){
 /* ---------- frame ---------- */
 const PRIMARY = 4;   // on narrow screens (folded phone) the first 4 sections sit in the bottom bar, the rest under "עוד"
 function rail(){
-  const lock = k => MEMBERS && LEVEL < NEED[k] ? '<span class="lock" aria-label="נעול">🔒</span>' : "";
+  const lock = k => GATE && LEVEL < NEED[k] ? '<span class="lock" aria-label="נעול">🔒</span>' : "";
   const btn = ([k,l], i) => `<button data-tab="${k}" class="${k===tab?"on":""} ${i>=PRIMARY?"x2":""}" aria-current="${k===tab}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span><span class="lb">${l}</span>${lock(k)}</button>`;
   const inSec = SECTIONS.findIndex(([k])=>k===tab) >= PRIMARY;
   $("#rail").innerHTML = SECTIONS.map(btn).join("") +
@@ -721,7 +726,7 @@ async function view(){
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
               terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView}[tab];
-  const html = (MEMBERS && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn();
+  const html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn();
   if (t === tab) $("#view").innerHTML = html;
 }
 function pills(arr, key, cur){ return `<div class="pills">${arr.map(([k,l])=>`<button class="pill ${cur===k?"on":""}" data-${key}="${k}">${l}</button>`).join("")}</div>`; }
@@ -750,7 +755,7 @@ const symTd = s => `<td class="sym" data-sym="${esc(s)}">${esc(s)}</td>`;
 
 /* ---------- 1. overview ---------- */
 function overview(){
-  if (MEMBERS && LEVEL < 3) return overviewLite();
+  if (GATE && LEVEL < 3) return overviewLite();
   const m = D.market || {}, syms = Object.keys(D.companies).filter(inScope);
   const since7 = new Date(Date.now()-7*864e5).toISOString().slice(0,10);
   const in14 = new Date(Date.now()+14*864e5).toISOString().slice(0,10);
@@ -999,6 +1004,8 @@ function track(){
 
 /* ---------- members screens ---------- */
 function paywall(lvl){
+  if (!MEMBERS) return `<div class="wall"><div class="ic">🔒</div><h2>המדור הזה במסלול ${NEED_PLAN[lvl]}</h2>
+    <p>ההרשמה למנויים נפתחת בקרוב.</p></div>`;
   return `<div class="wall"><div class="ic">🔒</div><h2>המדור הזה במסלול ${NEED_PLAN[lvl]}</h2>
     <p>${session ? "שדרג את המנוי כדי לפתוח אותו." : "התחבר או הירשם, ובחר מסלול שכולל את המדור."}</p>
     <button class="cta" data-goto="${session ? "plans" : "account"}" style="max-width:280px;margin:18px auto 0">${session ? "למסלולים" : "התחברות / הרשמה"}</button></div>`;
@@ -1178,7 +1185,7 @@ async function edDelete(id){
 }
 document.addEventListener("click", async e=>{
   const t = e.target.closest("[data-edtok],[data-edpub],[data-eddl],[data-atype],[data-anl],[data-adel]"); if (!t) return;
-  if (t.dataset.edtok) { const v = ($("#edtok").value||"").trim(); if (!v) return; try { localStorage.setItem(OWNER_KEY, v); } catch(_) {} view(); }
+  if (t.dataset.edtok) { const v = ($("#edtok").value||"").trim(); if (!v) return; try { localStorage.setItem(OWNER_KEY, v); } catch(_) {} location.reload(); }
   else if (t.dataset.edpub) edPublish();
   else if (t.dataset.eddl) { const cv = $("#edcv"); await drawAnalysis(cv); const a = document.createElement("a"); a.download = `${ED.sym||"analysis"}.jpg`; a.href = cv.toDataURL("image/jpeg", 0.92); a.click(); }
   else if (t.dataset.atype) { anlType = t.dataset.atype; view(); }
@@ -1269,8 +1276,8 @@ async function course(){
     </section>
     <section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.course}</svg>השיעורים<span class="r">${L.length ? `${ready} מתוך ${total} זמינים${mins?` · ${mins} דק׳`:""}` : ""}</span></div>
       ${L.length ? `<ol class="clist">${L.map((l,i)=>{ const inner = `<span class="cn num">${l.n||"–"}</span>
-        <span class="ct">${esc(l.t)}</span><span class="cd num">${l.r ? mmss(l.d||0) : "בהעלאה"}</span>${l.v ? play : lock}`;
-        return l.v ? `<li><button class="crow cplay" data-les="${i}">${inner}</button></li>` : `<li class="crow${l.r?"":" up"}">${inner}</li>`; }).join("")}</ol>`
+        <span class="ct">${esc(l.t)}</span><span class="cd num">${l.r ? mmss(l.d||0) : "בהעלאה"}</span>${l.v && OWNER ? play : lock}`;
+        return l.v && OWNER ? `<li><button class="crow cplay" data-les="${i}">${inner}</button></li>` : `<li class="crow${l.r?"":" up"}">${inner}</li>`; }).join("")}</ol>`
       : `<div class="empty">השיעורים יופיעו כאן בקרוב.</div>`}
     </section>`;
 }
@@ -1488,7 +1495,7 @@ async function watch(){
     .concat(rep.map(r=>({d:r.filing_date, s:r.symbol, c:"fund", t:({earnings:"הודעת תוצאות (8-K)",quarterly:"דוח רבעוני 10-Q",annual:"דוח שנתי 10-K"})[r.kind]||r.form, k:""})))
     .filter(e=>e.d).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const wl = WL.filter(s=>!D.companies[s]);
-  const wd = {}; if (wl.length && !(MEMBERS && LEVEL < 3)) { if (!SRCH) await loadSearch(); for (const s of wl) wd[s] = await wideData(s); }
+  const wd = {}; if (wl.length && !(GATE && LEVEL < 3)) { if (!SRCH) await loadSearch(); for (const s of wl) wd[s] = await wideData(s); }
   for (const s of wl) { const w = wd[s]; if (!w) continue;
     w.ins.forEach(r=>ev.push({d:r.filing_date, s, c:"insiders", t:`${r.owner}: ${r.code==="P"?"קנייה":"מכירה"} ${usd(r.value)}`, k:r.code==="P"?"pos":"neg", lite:1}));
     w.hold.forEach(h=>ev.push({d:h.filing_date, s, c:"inst", t:`${h.form} · ${h.holder||"מחזיק"}${h.pct!=null?` ${h.pct.toFixed(1)}%`:""}`, k:"", lite:1}));
@@ -1508,7 +1515,7 @@ async function watch(){
       <div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div></section>
     <section class="sec"><div class="sech">עדכונים על התיק<span class="r">מהחדש לישן</span></div>
       <div class="list">${feed || '<div class="empty">אין עדכונים על המניות בתיק בתקופה.</div>'}</div>${ev.length>n?`<button class="more" data-more="wfeed">עוד עדכונים ▾</button>`:""}
-      ${MEMBERS && LEVEL < 3 ? `<div class="note">מחירים, מוסדיים ואופציות נכללים במסלול פרו.</div>` : ""}</section>
+      ${GATE && LEVEL < 3 ? `<div class="note">מחירים, מוסדיים ואופציות נכללים במסלול פרו.</div>` : ""}</section>
     <div class="foot">התיק נשמר במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. זה כלי מעקב בלבד, לא המלצה.</div>`;
 }
 /* light profile: any NYSE/Nasdaq stock outside full tracking (daily price, insiders, 13D/G, reports) */
@@ -1522,7 +1529,7 @@ async function liteProfile(sym){
   dr.innerHTML = head + '<div class="empty">טוען…</div>';
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:sym}, ""); }
   dr.scrollTop = 0;
-  if (MEMBERS && LEVEL < 3) { dr.innerHTML = head + paywall(3); return; }
+  if (GATE && LEVEL < 3) { dr.innerHTML = head + paywall(3); return; }
   if (!SRCH) { await loadSearch(); }
   const w = await wideData(sym), nm2 = wideName(sym);
   const ch = w.px ? w.px[1] : null;
@@ -1553,7 +1560,7 @@ function sheetShell(sym, title, body){
   const c = D.companies[sym] || {};
   return `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     <div><h2>${esc(sym)} <span class="sub" style="font-size:15px;font-weight:400">· ${esc(title)}</span></h2><div class="sub" style="font-size:13px">${esc(c.title||"")} · ${esc(secName(c.sector))}</div></div></div>${body}
-    ${(!MEMBERS || LEVEL >= 3) ? `<button class="more" data-full="${esc(sym)}">לפרופיל המלא של ${esc(sym)} ›</button>` : ""}<div style="height:40px"></div>`;
+    ${(!GATE || LEVEL >= 3) ? `<button class="more" data-full="${esc(sym)}">לפרופיל המלא של ${esc(sym)} ›</button>` : ""}<div style="height:40px"></div>`;
 }
 function alertCard(a){
   if (!a) return "";
@@ -1637,7 +1644,7 @@ async function focusSheet(sym, ctx, alert){
   dr.innerHTML = sheetShell(sym, FOCUS[ctx] || "התראה", alertCard(alert) + '<div class="empty">טוען…</div>');
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:sym}, ""); }
   dr.scrollTop = 0;
-  const locked = MEMBERS && LEVEL < (NEED[ctx] ?? 3);
+  const locked = GATE && LEVEL < (NEED[ctx] ?? 3);
   const body = locked ? paywall(NEED[ctx] ?? 3) : await focusBody(sym, ctx);
   dr.innerHTML = sheetShell(sym, FOCUS[ctx] || "התראה", alertCard(alert) + body);
 }
@@ -1649,7 +1656,7 @@ async function fullProfile(sym){
   DRSYM = sym;
   const c = D.companies[sym]; if(!c) return;
   const dr = $("#drawer");
-  if (MEMBERS && LEVEL < 3) {
+  if (GATE && LEVEL < 3) {
     const [pi] = LEVEL >= 2 ? await need("insiders") : [null];
     const ins = pi ? pi.insiders.filter(r=>r.symbol===sym && (r.code==="P"||r.code==="S")) : [];
     dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
