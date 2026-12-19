@@ -48,6 +48,8 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
     base = {k: core.get(k) for k in BASE_KEYS}
     market_syms = {"SPY", "^VIX", "QQQ"} | {s.get("etf") for s in (core.get("market") or {}).get("sectors", [])}
     base["quotes"] = {k: v for k, v in (core.get("quotes") or {}).items() if k in market_syms}
+    # "התיק שלי" is free: last close and day change of every listed company (no scores, no indicators)
+    base["px1"] = {s: {k: t.get(k) for k in ("close", "ret_1d", "date")} for s, t in (core.get("tech") or {}).items()}
     scores = core.get("scores") or {}
     files = {
         "free/base.json": base,
