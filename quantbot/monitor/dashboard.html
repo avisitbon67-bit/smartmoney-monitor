@@ -536,7 +536,7 @@ const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_met
 let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:2, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -648,6 +648,7 @@ async function initAuth(){
     const changed = (s && s.user && s.user.id) !== (session && session.user && session.user.id);
     session = s;
     if (ev === "PASSWORD_RECOVERY") { authView = "newpass"; tab = "account"; }
+    if (changed && ev === "SIGNED_IN") afterLogin = true;
     if (changed || ev === "PASSWORD_RECOVERY") { for (const k in P) delete P[k]; (changed && ev === "SIGNED_IN" ? freshRole() : Promise.resolve()).then(loadMembers); }
   });
   session = (await sb.auth.getSession()).data.session;
@@ -670,7 +671,7 @@ async function loadMembers(){
     await initAuth();
     subRow = null; LEVEL = 0; OWNER = isOwnerAcct(session);
     if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = OWNER ? 3 : levelOf(subRow); await wlPull(); await pushLoad(); }
-    if (afterLogin && session) { afterLogin = false; tab = LEVEL ? "overview" : "plans"; }
+    if (afterLogin && session) { afterLogin = false; tab = LEVEL || OWNER ? "overview" : "plans"; }
     const base = await sget("free/base.json");
     if (!base) throw new Error("no data");
     if (UI && base.ui_version && base.ui_version !== UI) {
@@ -1557,7 +1558,7 @@ async function watch(){
   const fun = pn ? (pn.funds||[]).filter(f=>S.has(f.symbol) && f.kind!=="hold" && f.kind!=="first_report") : [];
   const rep = pr ? pr.reports.filter(r=>S.has(r.symbol)) : [];
   const opt = (D.options||[]).filter(o=>S.has(o.symbol) && o.n_flagged > 0);
-  const card = s => { const c = D.companies[s], t=(D.tech||{})[s]||{}, x=lq(s,t.close,t.ret_1d,t.date), sc=(D.scores[s]||{}).total;
+  const card = s => { const c = D.companies[s], t=(D.tech||{})[s]||(D.px1||{})[s]||{}, x=lq(s,t.close,t.ret_1d,t.date), sc=(D.scores[s]||{}).total;
     const b = ins.filter(r=>r.symbol===s && r.code==="P" && (r.filing_date||"")>=since).length, sl = ins.filter(r=>r.symbol===s && r.code==="S" && (r.filing_date||"")>=since).length;
     const h = hol.filter(r=>r.symbol===s && (r.filing_date||"")>=since).length + fun.filter(r=>r.symbol===s).length;
     const o = opt.find(r=>r.symbol===s), rp = rep.filter(r=>r.symbol===s && (r.filing_date||"")>=since).length;
@@ -1595,7 +1596,7 @@ async function watch(){
       <div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div></section>
     <section class="sec"><div class="sech">עדכונים על התיק<span class="r">מהחדש לישן</span></div>
       <div class="list">${feed || '<div class="empty">אין עדכונים על המניות בתיק בתקופה.</div>'}</div>${ev.length>n?`<button class="more" data-more="wfeed">עוד עדכונים ▾</button>`:""}
-      ${GATE && LEVEL < 3 ? `<div class="note">מחירים, מוסדיים ואופציות נכללים במסלול פרו.</div>` : ""}</section>
+      ${GATE && LEVEL < 3 ? `<div class="note">${LEVEL < 2 ? "פעילות בעלי עניין על המניות שלך נכללת במסלול בעלי עניין; " : ""}מוסדיים, אופציות ודוחות על המניות שלך נכללים במסלול פרו.</div>` : ""}</section>
     <div class="foot">התיק נשמר במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. זה כלי מעקב בלבד, לא המלצה.</div>`;
 }
 /* light profile: any NYSE/Nasdaq stock outside full tracking (daily price, insiders, 13D/G, reports) */
