@@ -495,6 +495,22 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 .clk{width:16px;height:16px;flex:none;fill:none;stroke:#8a6a2a;stroke-width:2}
 .vplayer{max-width:480px;margin:0 auto;border-radius:20px;overflow:hidden;border:1.5px solid #fff;box-shadow:var(--shadow);background:#fff}
 .vplayer iframe{display:block;width:100%;height:min(78vh,760px);border:0}
+/* computer screens: the rail becomes a sidebar with every section listed (icon and name in a row), the content gets a comfortable width */
+@media (min-width:1180px){
+  :root{--railw:224px;--pad:32px}
+  .wrap{max-width:calc(1380px + var(--railw));padding-inline-start:calc(var(--railw) + 44px)}
+  .rail{top:16px;bottom:16px;right:16px;padding:10px;gap:3px;justify-content:flex-start}
+  .rail button{flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:6px 14px;font-size:15px;text-align:start}
+  .rail button svg{width:22px;height:22px}
+  .rail button .lb{flex:1}
+  .rail .lock{position:static;font-size:12px;order:3}
+  .rail::before{content:"";display:block;height:4px}
+  .sec,.panel{padding:24px}
+  .ovtop.ovlite{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  .stage{max-width:680px}
+  .drawer{inset-inline-start:calc(var(--railw) + 40px)}
+}
+@media (min-width:1180px) and (max-height:760px){ .rail button{min-height:40px;font-size:14px} }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
