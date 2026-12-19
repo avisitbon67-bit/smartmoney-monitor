@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 SUBJECT = "mailto:avisitbon67@gmail.com"
 # category: (plan level needed, can the member switch it off, title)
 CATS = {
+    "econ":     (0, True, "יומן כלכלי"),
     "videos":   (1, False, "סרטון חדש"),
     "analyses": (1, False, "ניתוח חדש"),
     "news":     (1, True, "חדשות"),
@@ -38,7 +39,7 @@ CATS = {
     "options":  (3, True, "אופציות חריגות"),
     "reports":  (3, True, "דוחות"),
 }
-TAB = {"videos": "videos", "analyses": "analyses", "news": "news", "insiders": "insiders", "watch": "watch",
+TAB = {"econ": "econ", "videos": "videos", "analyses": "analyses", "news": "news", "insiders": "insiders", "watch": "watch",
        "inst": "inst", "options": "options", "reports": "fund"}
 APP = "https://avisitbon67-bit.github.io/smartmoney-monitor/"
 PLAN_LEVEL = {"news": 1, "insiders": 2, "pro": 3}
@@ -93,6 +94,11 @@ def collect(store: MonitorStore, since: str, analyses: list[dict]) -> dict:
             out["news"].append(("", n["headline"], ""))
     except Exception:  # noqa: BLE001
         pass
+    try:
+        from .econ import due_alerts
+        out["econ"] = due_alerts(store)
+    except Exception:  # noqa: BLE001
+        pass
     for a in analyses:
         if (a.get("ts") or "") > since:
             out["analyses"].append((a.get("sym", ""), a.get("title") or a.get("text", "")[:100], a.get("sym", "")))
@@ -110,6 +116,8 @@ def message(cat: str, items: list) -> dict:
         syms = [s for s, _, _ in items if s]
         head = f"{title}: {len(items)} חדשים"
         text = " · ".join(dict.fromkeys(syms))[:120] if syms else items[0][1]
+        if cat == "econ":
+            head, text = f"{title}: {len(items)} אירועים בקרוב", " · ".join(b for _, b, _ in items)
     return {"title": head, "body": (text or "")[:180], "url": APP + "#" + TAB[cat], "tag": cat}
 
 
