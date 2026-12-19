@@ -113,8 +113,8 @@ def summarise(post: dict, key: str) -> dict | None:
               "החזר JSON בלבד, בלי טקסט נוסף, במבנה: "
               '{"headline": "כותרת קצרה עד 70 תווים", "summary": "שניים-שלושה משפטים קצרים", '
               '"tickers": ["סימבולים של מניות אמריקאיות אם מוזכרות"], '
-              '"figures": [{"v": "+4.2%", "l": "תיאור קצר של המספר", "d": "pos|neg|"}]} '
-              "עד 3 מספרים, רק כאלה שמופיעים בידיעה. בלי המלצות ובלי תחזיות משלך. "
+              '"figures": [{"v": "+4.2%", "l": "תיאור של עד 30 תווים", "d": "pos|neg|"}]} '
+              "עד 3 מספרים, רק כאלה שמופיעים בידיעה. בלי המלצות ובלי תחזיות משלך. אם בידיעה יש רק כותרת, סכם אותה בלי לציין שחסר מידע. "
               "בתוך הטקסט אל תשתמש במירכאות כפולות; לקיצורים כתוב גרשיים ״ (למשל נאסד״ק).\n\nהידיעה:\n" + post["text"][:3000])
     body = json.dumps({"model": MODEL, "max_tokens": 1500, "messages": [{"role": "user", "content": prompt}]}).encode()
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
@@ -159,7 +159,7 @@ def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai
         if s:
             row = {"headline": str(s.get("headline"))[:120], "summary": str(s.get("summary") or "")[:600],
                    "tickers": json.dumps([t for t in s.get("tickers") or [] if re.fullmatch(r"[A-Z]{1,5}", str(t))][:6]),
-                   "figures": json.dumps([{"v": str(f.get("v"))[:16], "l": str(f.get("l") or "")[:40], "d": f.get("d") if f.get("d") in ("pos", "neg") else ""}
+                   "figures": json.dumps([{"v": str(f.get("v"))[:16], "l": str(f.get("l") or "")[:60], "d": f.get("d") if f.get("d") in ("pos", "neg") else ""}
                                           for f in (s.get("figures") or [])[:3] if isinstance(f, dict) and f.get("v")]), "ai": 1}
         else:
             row = {"headline": p["headline"], "summary": "", "tickers": json.dumps(tickers(p["text"])),
