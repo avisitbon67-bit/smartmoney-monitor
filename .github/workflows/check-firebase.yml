@@ -17,7 +17,7 @@ jobs:
           from quantbot.monitor import push
           raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
           if not raw: sys.exit("FIREBASE_SERVICE_ACCOUNT secret is missing")
-          try: sa = json.loads(raw, strict=False)
+          try: sa = push.load_sa(raw)
           except ValueError as e:
               print(f"length {len(raw)}, starts with {{: {raw[:1]=='{'}, ends with }}: {raw[-1:]=='}'}, has private_key: {'private_key' in raw}, has client_email: {'client_email' in raw}")
               print(f"parse error at character {e.pos} of {len(raw)}")

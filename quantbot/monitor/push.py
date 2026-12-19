@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import logging
 import urllib.error
 import urllib.parse
@@ -143,6 +144,22 @@ def levels(subs: list[dict], today: str) -> dict:
 _FCM: dict = {}
 
 
+def load_sa(raw: str) -> dict:
+    """The service-account key, repaired if it was pasted from a phone: stray line breaks inside the values
+    (an editor that wraps long lines) are removed and the private key is rebuilt as clean PEM."""
+    sa = json.loads(raw, strict=False)
+    for k, v in list(sa.items()):
+        if isinstance(v, str) and k != "private_key":
+            sa[k] = re.sub(r"\s+", "", v)
+    pk = sa.get("private_key", "")
+    m = re.search(r"-----BEGIN\s*([A-Z\s]+?)\s*-----(.*?)-----END", pk, re.S)
+    if m:
+        label = " ".join(m.group(1).split())
+        body = re.sub(r"\s+|\\n", "", m.group(2))
+        sa["private_key"] = f"-----BEGIN {label}-----\n" + "\n".join(body[i:i + 64] for i in range(0, len(body), 64)) + f"\n-----END {label}-----\n"
+    return sa
+
+
 def _fcm_token(sa: dict, now: int | None = None, post=None) -> str:
     """OAuth access token for FCM from the service-account key (FIREBASE_SERVICE_ACCOUNT secret), cached ~50 min."""
     import time
@@ -182,7 +199,7 @@ def _send_fcm(token: str, payload: dict) -> int:
     raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
     if not raw:
         return 0                                  # store apps not set up yet: skip quietly
-    sa = json.loads(raw, strict=False)          # a key pasted from a phone may carry raw line breaks
+    sa = load_sa(raw)                           # a key pasted from a phone may carry stray line breaks
     req = urllib.request.Request(f"https://fcm.googleapis.com/v1/projects/{sa['project_id']}/messages:send", method="POST",
                                  data=json.dumps(fcm_message(token, payload), ensure_ascii=False).encode(),
                                  headers={"Authorization": "Bearer " + _fcm_token(sa), "Content-Type": "application/json"})
