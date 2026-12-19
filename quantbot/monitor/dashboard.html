@@ -1000,7 +1000,7 @@ async function news(){
   const tracked = s => !!(D && D.companies && D.companies[s]);
   const hm = ts => { const d = new Date(ts.endsWith("Z")||ts.includes("+")?ts:ts+"Z"); return isNaN(d) ? "" : d.toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jerusalem"}); };
   const n = more.news || 30;
-  return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות<span class="r">מקור: ${esc(src)}</span></div>
+  return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות</div>
     <div class="ngrid">${N.slice(0,n).map(x=>{ const f = (x.f||[]).filter(f=>f.v), tone = (f.find(f=>f.d)||{}).d || "";
       return `<article class="ncard ${tone?"t-"+tone:""}">
         <div class="ntop"><span class="nbrand">LORD'S ALERTS · חדשות</span><span class="ntm num">${hm(x.ts)}</span></div>
@@ -1008,7 +1008,7 @@ async function news(){
         ${f.length?`<div class="nfig">${f.map(v=>`<div class="nf ${v.d?"t-"+v.d:""}"><b class="num" dir="ltr">${esc(v.v)}</b>${v.l?`<span>${esc(v.l)}</span>`:""}</div>`).join("")}</div>`:""}
         ${x.s?`<p class="ns">${esc(x.s)}</p>`:""}
         <div class="nfoot">${(x.tk||[]).map(t=>`<button class="ntk" ${tracked(t)?`data-full="${esc(t)}"`:`data-wlite="${esc(t)}"`}>${esc(t)}</button>`).join("")}
-          <a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(src)} ↗</a></div>
+          ${x.ai ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(src)} ↗</a>`}</div>
       </article>`; }).join("")}</div>
     ${N.length > n ? `<button class="more" data-more="news">עוד ידיעות ▾</button>` : ""}</section>`;
 }
