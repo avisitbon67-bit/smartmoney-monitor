@@ -226,6 +226,13 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
     store.upsert("wide_hold", ["accession", "ticker", "form", "filing_date", "holder", "pct", "shares", "url"], whold)
     store.upsert("wide_rep", ["accession", "ticker", "form", "filing_date", "url"], wrep)
 
+    # the course (made-up lessons; demo only)
+    from .course import ensure_schema as _cs
+    _cs(store)
+    store.upsert("course_lessons", ["uri", "n", "title", "dur", "ready", "locked"],
+                 [{"uri": f"/videos/demo{i}", "n": i, "title": f"שיעור {i}", "dur": 900 + 97 * i, "ready": int(i < 18), "locked": 1}
+                  for i in range(1, 20)])
+
     # the owner's videos (made-up captions; the links are placeholders)
     from .videos import ensure_schema as _vs
     _vs(store)

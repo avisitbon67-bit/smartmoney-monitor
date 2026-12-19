@@ -408,13 +408,13 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos"])
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos"])  # every run
+                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course"])
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course"])  # every run
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
-        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos"])   # 15/30-minute jobs only
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos"])
+        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course"])   # 15/30-minute jobs only
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos", "course"])
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos"})
+        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
@@ -944,3 +944,44 @@ class TestVideos(unittest.TestCase):
         with mock.patch.dict(os.environ, {"IG_ACCESS_TOKEN": "EAAuser"}):
             self.assertEqual(self.v.job_videos(self.st, fetch=fetch), 0)
         self.assertEqual(self.st.kv_get("ig_user_id"), "77")
+
+
+class TestCourse(unittest.TestCase):
+    """The course folder on Vimeo: new uploads locked to the app and named; the public part has no IDs."""
+    def setUp(self):
+        from quantbot.monitor import course
+        self.c = course
+        self.st = MonitorStore(":memory:")
+
+    def test_names_number_up_after_the_last_lesson_in_file_order(self):
+        self.assertEqual(self.c.plan_names(["שיעור 1", "1000507415", "1000507413", "שיעור 2", "x"]),
+                         {"1000507413": "שיעור 3", "1000507415": "שיעור 4"})
+
+    def test_job_locks_names_and_publishes_without_ids(self):
+        calls = []
+        def call(method, path, body=None, token=""):
+            calls.append((method, path, body))
+            if path.startswith("/me/projects?"):
+                return {"data": [{"uri": "/users/1/projects/9", "name": "קורס האפליקציה"}]}
+            if path.startswith("/users/1/projects/9/videos"):
+                return {"data": [
+                    {"uri": "/videos/111", "name": "1000507414", "duration": 1491, "status": "available", "privacy": {"view": "anybody", "embed": "public"}},
+                    {"uri": "/videos/222", "name": "שיעור 1", "duration": 1045, "status": "available", "privacy": {"view": "disable", "embed": "whitelist"}},
+                    {"uri": "/videos/333", "name": "1000507415", "duration": 0, "status": "uploading", "privacy": {"view": "disable", "embed": "whitelist"}}]}
+            return {}
+        with mock.patch.dict(os.environ, {"VIMEO_TOKEN": "t"}):
+            self.assertEqual(self.c.job_course(self.st, call=call), 3)
+        patches = {p: b for m, p, b in calls if m == "PATCH"}
+        self.assertEqual(patches["/videos/111"], {"privacy": {"view": "disable", "embed": "whitelist"}, "name": "שיעור 2"})
+        self.assertEqual(patches["/videos/333"], {"name": "שיעור 3"})
+        self.assertNotIn("/videos/222", patches)                                  # already locked and named
+        self.assertIn(("PUT", "/videos/111/privacy/domains/avisitbon67-bit.github.io", None), calls)
+        part = self.c.build_course_part(self.st)
+        self.assertEqual([(l["n"], l["r"]) for l in part["lessons"]], [(1, True), (2, True), (3, False)])
+        self.assertNotIn("/videos/", json.dumps(part))
+        self.assertFalse(part["open"])
+
+    def test_no_token_does_nothing(self):
+        with mock.patch.dict(os.environ, {"VIMEO_TOKEN": ""}):
+            self.assertEqual(self.c.job_course(self.st), 0)
+        self.assertEqual(self.c.build_course_part(self.st)["lessons"], [])

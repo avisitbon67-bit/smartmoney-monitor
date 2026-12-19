@@ -374,6 +374,24 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .vcap{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .vdt{font-size:11.5px;color:var(--sub);align-self:flex-start}
 .vcard:focus-visible .vth{outline:3px solid #0959e8;outline-offset:2px}
+.chero{background:linear-gradient(160deg,#ffffffee,#eef4ffd9);text-align:center}
+.ckick{font-size:11px;letter-spacing:.18em;color:#8a6a2a;font-weight:700}
+.ctitle{margin:6px 0 4px;font-size:clamp(20px,5vw,26px);font-family:var(--serif,inherit)}
+.clead{margin:0 auto;max-width:560px;color:var(--sub);font-size:14px;line-height:1.6}
+.cstats{display:flex;justify-content:center;gap:10px;margin:14px 0;flex-wrap:wrap}
+.cstats span{display:flex;flex-direction:column;align-items:center;min-width:82px;padding:8px 10px;border-radius:14px;background:#fff;border:1px solid #e3eaf6;font-size:12px;color:var(--sub)}
+.cstats b{font-size:18px;color:var(--ink)}
+.cbuy{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;margin-top:4px}
+.cprice{display:flex;align-items:baseline;gap:4px}.cprice b{font-size:30px}.cprice span{font-size:18px;font-weight:700}.cprice small{color:var(--sub);font-size:12px;margin-inline-start:4px}
+.cbtn{padding:12px 22px;border-radius:14px;border:0;font-weight:700;font-size:15px;background:linear-gradient(180deg,#e9c77b,#c99a3e);color:#3b2a06;opacity:.75;cursor:not-allowed}
+.cfine{margin:12px auto 0;max-width:560px;font-size:11.5px;color:var(--sub)}
+.clist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.crow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:#fff;border:1px solid #e6edf8}
+.crow .cn{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;background:#eef3fc;color:#0549de;font-weight:700;font-size:13px}
+.crow .ct{flex:1;min-width:0;font-weight:600;font-size:14px}
+.crow .cd{color:var(--sub);font-size:12.5px}
+.crow.up{opacity:.6}
+.clk{width:16px;height:16px;flex:none;fill:none;stroke:#8a6a2a;stroke-width:2}
 .vplayer{max-width:480px;margin:0 auto;border-radius:20px;overflow:hidden;border:1.5px solid #fff;box-shadow:var(--shadow);background:#fff}
 .vplayer iframe{display:block;width:100%;height:min(78vh,760px);border:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -418,7 +436,7 @@ const UI = /*__UI__*/"";                        // this page's version; data.jso
 const AUTH = /*__AUTH__*/null;                  // members mode: {url, anon} of the Supabase project
 const MEMBERS = MODE === "members" && !!AUTH;
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : 3, authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:2, videos:1, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:2, videos:1, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -442,8 +460,9 @@ const IC = {
   track:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12l7-7"/>',
   more:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   news:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h6"/>',
+  course:'<path d="M3 8.5 12 4l9 4.5-9 4.5z"/><path d="M7 10.5V15c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.5M21 8.5V14"/>',
   account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
-const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["videos","סרטונים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["news","חדשות"]]
+const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["videos","סרטונים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["course","הקורס"],["news","חדשות"]]
   .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
@@ -500,7 +519,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n === "news" ? "news/news.json" : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
+const MPATH = n => n === "news" ? "news/news.json" : n === "course" ? "free/course.json" : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
 async function sget(path){
   const {data, error} = await sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
   if (error || !data) return null;
@@ -510,13 +529,13 @@ async function part(name){
   if (P[name]) return P[name];
   if (MEMBERS) { if (LEVEL < partLevel(name)) return null; const j = await sget(MPATH(name)); if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
-    if (name === "search") return EMBED.search || null; if (name === "videos") return EMBED.videos || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    if (name === "search") return EMBED.search || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url); if (!r.ok) return null; P[name] = await r.json(); return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "search" ? 0 : n === "news" || n === "videos" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "search" || n === "course" ? 0 : n === "news" || n === "videos" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -602,7 +621,7 @@ function render(){
 }
 async function view(){
   const t = tab;
-  const fn = {overview, watch, videos, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView}[tab];
+  const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView}[tab];
   const html = (MEMBERS && LEVEL < NEED[tab]) ? paywall(NEED[tab]) : await fn();
   if (t === tab) $("#view").innerHTML = html;
 }
@@ -884,6 +903,28 @@ function paywall(lvl){
   return `<div class="wall"><div class="ic">🔒</div><h2>המדור הזה במסלול ${NEED_PLAN[lvl]}</h2>
     <p>${session ? "שדרג את המנוי כדי לפתוח אותו." : "התחבר או הירשם, ובחר מסלול שכולל את המדור."}</p>
     <button class="cta" data-goto="${session ? "plans" : "account"}" style="max-width:280px;margin:18px auto 0">${session ? "למסלולים" : "התחברות / הרשמה"}</button></div>`;
+}
+/* ---------- the digital course: syllabus, price and lessons (playback opens to buyers once purchases are on) ---------- */
+const mmss = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+async function course(){
+  const [c] = await need("course");
+  const L = (c && c.lessons) || [], total = (c && c.total) || 26, price = (c && c.price) || 4290;
+  const ready = L.filter(l=>l.r).length, mins = Math.round(L.reduce((a,l)=>a+(l.d||0),0)/60);
+  const lock = '<svg viewBox="0 0 24 24" class="clk"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  return `<section class="sec chero">
+      <div class="ckick">LORD'S TRADE · קורס דיגיטלי</div>
+      <h2 class="ctitle">הקורס המלא, בתוך האפליקציה</h2>
+      <p class="clead">${total} שיעורים מוקלטים על שיטה אחת לקריאת גרף, למניות ולמטבעות וירטואליים. לומדים בקצב שלכם, מכל מקום, עם גישה לתמיד.</p>
+      <div class="cstats"><span><b class="num">${total}</b>שיעורים</span><span><b class="num">9</b>נושאים</span><span><b>לתמיד</b>גישה</span></div>
+      <div class="cbuy"><div class="cprice"><b class="num">${price.toLocaleString("he-IL")}</b><span>₪</span><small>כולל מע״מ</small></div>
+        <button class="btn cbtn" disabled>הרכישה נפתחת בקרוב</button></div>
+      <p class="cfine">הקורס לימודי בלבד ואינו ייעוץ השקעות או המלצה. מסחר בשוק ההון ובמטבעות וירטואליים כרוך בסיכון להפסד.</p>
+    </section>
+    <section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.course}</svg>השיעורים<span class="r">${L.length ? `${ready} מתוך ${total} זמינים${mins?` · ${mins} דק׳`:""}` : ""}</span></div>
+      ${L.length ? `<ol class="clist">${L.map(l=>`<li class="crow${l.r?"":" up"}"><span class="cn num">${l.n||"–"}</span>
+        <span class="ct">${esc(l.t)}</span><span class="cd num">${l.r ? mmss(l.d||0) : "בהעלאה"}</span>${lock}</li>`).join("")}</ol>`
+      : `<div class="empty">השיעורים יופיעו כאן בקרוב.</div>`}
+    </section>`;
 }
 /* ---------- videos: the owner's Instagram videos, played inside the app ---------- */
 let VIDS = [];
