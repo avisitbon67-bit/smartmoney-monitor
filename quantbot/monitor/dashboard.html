@@ -1132,7 +1132,7 @@ function moreSheet(lock){
   const qhtml = quick.length ? `<div class="mxt">גישה מהירה</div><div class="mxq">${quick.map(k => `<button data-tab="${k}" role="menuitem" class="${k===tab?"on":""}">${ic(IC[k])}<span class="lb">${label(k)}</span>${lock(k)}${cv}</button>`).join("")}</div>` : "";
   const ghtml = groups.filter(([,ks]) => ks.length).map(([t,ks]) => `<div class="mxt">${t}</div><div class="mxg">${ks.map(row).join("")}</div>`).join("");
   const acct = [have.has("account") ? row("account") : "",
-    MEMBERS && !OWNER ? `<button data-goto="plans" role="menuitem">${ic(MX_IC.plans)}<span class="lb">מסלולים ומחירים</span>${cv}</button>` : "",
+    MEMBERS ? `<button data-goto="plans" role="menuitem">${ic(MX_IC.plans)}<span class="lb">מסלולים ומחירים</span>${cv}</button>` : "",
     `<button data-tour="1" role="menuitem">${ic(MX_IC.tour)}<span class="lb">סיור באפליקציה</span>${cv}</button>`,
     have.has("more") ? row("more") : ""].join("");
   return `<div class="sheet-in" role="menu" aria-label="עוד">${head}${promo}${qhtml}${ghtml}<div class="mxt">חשבון ועזרה</div><div class="mxg">${acct}</div></div>`;
