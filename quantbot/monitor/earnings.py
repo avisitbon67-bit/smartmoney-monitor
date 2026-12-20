@@ -66,33 +66,39 @@ def release_text(client, cik: int, accession: str, primary: str) -> tuple[str, s
     return strip_html(client._get(base + doc))[:14000], base + doc
 
 
+FIELDS = {"h": "כותרת קצרה, עד 80 תווים", "rev": "ההכנסות ברבעון, למשל $12.3B", "rev_yoy": "שינוי ההכנסות לעומת הרבעון המקביל אשתקד באחוזים, למשל +15% (חשב מהמספרים שבהודעה אם צריך)",
+          "eps": "רווח למניה, למשל $1.23", "eps_note": "מותאם או GAAP", "guide": "תחזית החברה לתקופה הבאה, עד 120 תווים, או ריק",
+          "tone": "pos אם התוצאות השתפרו לעומת אשתקד, neg אם הורעו, אחרת ריק"}
+
+
 def summarise(symbol: str, name: str, text: str, key: str) -> dict | None:
+    """One forced tool call, so the answer is always valid JSON (Hebrew quotes like מנכ"ל can't break it)."""
+    props = {k: {"type": "string", "description": d} for k, d in FIELDS.items()}
+    props["pts"] = {"type": "array", "items": {"type": "string"}, "description": "עד 3 נקודות עיקריות קצרות"}
+    tool = {"name": "earnings_summary", "description": "סיכום הודעת התוצאות",
+            "input_schema": {"type": "object", "properties": props, "required": ["h", "rev", "eps", "pts"]}}
     prompt = ("לפניך הודעת תוצאות רבעוניות של חברה אמריקאית. סכם אותה בעברית, במילים שלך (אל תעתיק משפטים). "
-              "השתמש רק במספרים שמופיעים בהודעה. בלי המלצות, בלי תחזיות משלך ובלי מילים כמו 'כדאי'. "
-              "החזר JSON בלבד במבנה: "
-              '{"h": "כותרת קצרה עד 80 תווים", "rev": "ההכנסות, למשל $12.3B", "rev_yoy": "שינוי שנתי בהכנסות, למשל +15%", '
-              '"eps": "רווח למניה, למשל $1.23", "eps_note": "מותאם או GAAP", "guide": "התחזית לרבעון או לשנה הבאים בקצרה, עד 120 תווים, או ריק", '
-              '"pts": ["עד 3 נקודות עיקריות קצרות"], "tone": "pos|neg| לפי התוצאות לעומת השנה שעברה"} '
-              "שדה שאין לו מידע בהודעה – השאר ריק. בתוך הטקסט אל תשתמש במירכאות כפולות; לקיצורים כתוב גרשיים ״.\n\n"
+              "השתמש רק במספרים שמופיעים בהודעה או שמחושבים ישירות מהם. בלי המלצות, בלי תחזיות משלך ובלי מילים כמו 'כדאי'. "
+              "שדה שאין לו מידע – השאר ריק.\n\n"
               f"החברה: {name} ({symbol})\n\nההודעה:\n{text}")
-    body = json.dumps({"model": MODEL, "max_tokens": 1200, "messages": [{"role": "user", "content": prompt}]}).encode()
-    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
-        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=90) as r:  # noqa: S310
-            js = json.loads(r.read())
-        txt = "".join(b.get("text", "") for b in js.get("content", []) if b.get("type") == "text")
-        m = re.search(r"\{.*\}", txt, re.S)
-        out = json.loads(m.group(0)) if m else None
-        if not isinstance(out, dict) or not out.get("h"):
-            return None
-        keep = {k: str(out.get(k) or "")[:160] for k in ("h", "rev", "rev_yoy", "eps", "eps_note", "guide", "tone")}
-        keep["pts"] = [str(p)[:160] for p in (out.get("pts") or [])][:3]
-        return keep
-    except urllib.error.HTTPError as exc:
-        print(f"earnings summary failed: HTTP {exc.code}", flush=True)
-    except Exception as exc:  # noqa: BLE001  (never echo the request: it carries the key)
-        print(f"earnings summary failed: {type(exc).__name__}", flush=True)
+    body = json.dumps({"model": MODEL, "max_tokens": 1500, "tools": [tool], "tool_choice": {"type": "tool", "name": "earnings_summary"},
+                       "messages": [{"role": "user", "content": prompt}]}).encode()
+    for attempt in range(2):
+        req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
+            "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:  # noqa: S310
+                js = json.loads(r.read())
+            out = next((b.get("input") for b in js.get("content", []) if b.get("type") == "tool_use"), None)
+            if isinstance(out, dict) and out.get("h"):
+                keep = {k: str(out.get(k) or "")[:160] for k in FIELDS}
+                keep["pts"] = [str(p)[:160] for p in (out.get("pts") or [])][:3]
+                return keep
+            print(f"earnings summary {symbol}: empty answer ({js.get('stop_reason')})", flush=True)
+        except urllib.error.HTTPError as exc:
+            print(f"earnings summary {symbol} failed: HTTP {exc.code}", flush=True)
+        except Exception as exc:  # noqa: BLE001  (never echo the request: it carries the key)
+            print(f"earnings summary {symbol} failed: {type(exc).__name__}", flush=True)
     return None
 
 
