@@ -44,7 +44,7 @@ self.addEventListener("push", e => {
   try { m = e.data ? e.data.json() : {}; } catch (_) { m = {title: "Lord's Alerts", body: e.data ? e.data.text() : ""}; }
   e.waitUntil(self.registration.showNotification(m.title || "Lord's Alerts", {
     body: m.body || "", tag: m.tag || undefined, dir: "rtl", lang: "he",
-    icon: u("static/icon-192.png"), badge: u("static/icon-192.png"), data: {url: m.url || BASE.href}}));
+    icon: u("static/icon-192.png"), badge: u("static/badge-96.png"), data: {url: m.url || BASE.href}}));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
