@@ -233,6 +233,8 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
                             "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200]}
     from .wide import build_wide_parts
     parts.update(build_wide_parts(store))       # search index of every listed stock + light data by letter
+    # last price and day change of every listed stock, free (a free account's portfolio shows price and % only)
+    parts["wpx"] = {sym: v[:2] for k, w in parts.items() if k.startswith("wide/") for sym, v in (w.get("px") or {}).items()}
     from .videos import build_video_part
     if (vp := build_video_part(store)):
         parts["videos"] = vp                     # the owner's Instagram videos
@@ -263,6 +265,7 @@ def indices_block(store: MonitorStore) -> dict:
     """{"idx": [...], "fut": [...]}: name, code, value, change and date of each index and future we have."""
     from .collectors import COMMODITIES, CRYPTO, FOREX, FUTURES, INDICES
     got = store.kv_get("indices", {}) or {}
+    spark = store.kv_get("spark", {}) or {}
 
     def rows(lst):
         out = []
@@ -271,8 +274,11 @@ def indices_block(store: MonitorStore) -> dict:
             if not v or v[0] is None:
                 continue
             close, prev, day = v
-            out.append({"s": sym, "n": name, "c": code, "v": close, "d": day,
-                        "ch": None if prev in (None, 0) else close - prev, "pc": None if prev in (None, 0) else close / prev - 1})
+            r = {"s": sym, "n": name, "c": code, "v": close, "d": day,
+                 "ch": None if prev in (None, 0) else close - prev, "pc": None if prev in (None, 0) else close / prev - 1}
+            if spark.get(sym):
+                r["sp"] = spark[sym]
+            out.append(r)
         return out
     return {"idx": rows(INDICES), "fut": rows(FUTURES), "fx": rows(FOREX), "cmd": rows(COMMODITIES), "cry": rows(CRYPTO)}
 
@@ -324,6 +330,8 @@ def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
     out["course"] = parts.get("course")
     out["analyses"] = (parts.get("analyses") or {}).get("analyses") or []
     out["news"] = (parts.get("news") or {}).get("news") or []
+    out["wpx"] = parts.get("wpx") or {}
+    out["heads"] = [{"h": n.get("h"), "ts": n.get("ts")} for n in out["news"][:2]]
     out["wide"] = {k[5:]: v for k, v in parts.items() if k.startswith("wide/")}
     return out
 

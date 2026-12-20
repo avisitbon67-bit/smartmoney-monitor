@@ -81,6 +81,32 @@ class YFinancePrices:
                     out[s] = (float(c.iloc[-1]), pd.Timestamp(c.index[-1]).isoformat())
         return out
 
+    def intraday(self, symbols: list[str], points: int = 48) -> dict[str, list[float]]:
+        """The latest session's 15-minute closes per symbol, thinned to at most ``points`` values (mini charts on the home screen)."""
+        import yfinance as yf  # lazy
+
+        out: dict[str, list[float]] = {}
+        df = yf.download(symbols, period="5d", interval="15m", group_by="ticker", threads=True, progress=False,
+                         prepost=False, auto_adjust=False)
+        for s in symbols:
+            try:
+                d = df[s] if isinstance(df.columns, pd.MultiIndex) else df
+                c = d["Close"].dropna()
+            except KeyError:
+                continue
+            if not len(c):
+                continue
+            day = pd.Timestamp(c.index[-1]).date()
+            last = c[[pd.Timestamp(i).date() == day for i in c.index]]
+            if len(last) < 6:                         # a session that just opened: the last few hours instead
+                last = c.iloc[-32:]
+            vals = [float(v) for v in last]
+            if len(vals) > points:
+                step = (len(vals) - 1) / (points - 1)
+                vals = [vals[round(i * step)] for i in range(points)]
+            out[s] = [float(f"{v:.5g}") for v in vals]
+        return out
+
     def estimates(self, symbol: str) -> dict:
         """Analysts' consensus (Yahoo): EPS and revenue for the quarter being reported (0q), the next quarter (+1q)
         and the current fiscal year (0y). Taken before the report, since Yahoo rolls 0q forward right after it."""

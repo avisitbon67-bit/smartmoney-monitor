@@ -306,4 +306,14 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
                "ILS=X": 3.2145, "EURILS=X": 3.7680, "EURUSD=X": 1.1722, "GBPUSD=X": 1.3418, "JPY=X": 154.32, "DX-Y.NYB": 98.45,
                "GC=F": 4385.2, "SI=F": 61.84, "CL=F": 63.12, "BZ=F": 66.85, "NG=F": 3.912, "HG=F": 5.384,
                "BTC-USD": 104250, "ETH-USD": 3825.4, "SOL-USD": 188.6, "XRP-USD": 2.3815, "BNB-USD": 902.3, "DOGE-USD": 0.2214}
-    store.kv_set("indices", {s: [v, v / (1 + rnd.uniform(-0.025, 0.025)), d0] for s, v in demo_px.items()})
+    ind = {s: [v, v / (1 + rnd.uniform(-0.025, 0.025)), d0] for s, v in demo_px.items()}
+    store.kv_set("indices", ind)
+    spark = {}
+    for s in ("^GSPC", "^NDX", "^DJI", "^RUT", "^VIX", "ILS=X", "GC=F", "CL=F", "BTC-USD", "ES=F", "NQ=F", "YM=F", "RTY=F"):
+        v, prev, _ = ind[s]
+        walk = [prev]
+        for _ in range(39):
+            walk.append(walk[-1] * (1 + rnd.gauss(0, 0.0016)))
+        drift = (v - walk[-1]) / 39                  # the line ends at the last value
+        spark[s] = [float(f"{w + drift * i:.5g}") for i, w in enumerate(walk)]
+    store.kv_set("spark", spark)

@@ -55,6 +55,8 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
                      "sell": sum((v or {}).get("sell") or 0 for v in isum.values())}
     # "התיק שלי" is free: last close and day change of every listed company (no scores, no indicators)
     base["px1"] = {s: {k: t.get(k) for k in ("close", "ret_1d", "date")} for s, t in (core.get("tech") or {}).items()}
+    # a taste of the news for free accounts: the two latest headlines and their time (no body, no figures)
+    base["heads"] = [{"h": n.get("h"), "ts": n.get("ts")} for n in ((parts.get("news") or {}).get("news") or [])[:2]]
     scores = core.get("scores") or {}
     files = {
         "free/base.json": base,
@@ -79,6 +81,8 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
         files["owner/course.json"] = c                   # folder "owner": readable only by the owner account (RLS)
     if "search" in parts:                                # every listed symbol, for the search box
         files["free/search.json"] = parts["search"]
+    if "wpx" in parts:                                   # price and day change of every listed stock (free portfolio)
+        files["free/wpx.json"] = parts["wpx"]
     for name, obj in parts.items():
         if name.startswith("px/") or name.startswith("wide/"):
             files[f"pro/{name}.json"] = obj
