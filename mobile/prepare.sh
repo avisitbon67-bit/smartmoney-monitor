@@ -9,6 +9,9 @@ npx cap add "$P"
 npx capacitor-assets generate --"$P" --iconBackgroundColor '#b4c5dd' --splashBackgroundColor '#dae5f4'
 if [ "$P" = android ]; then
   sed -i "s/versionCode 1$/versionCode ${VC}/; s/versionName \"1.0\"/versionName \"${VN}\"/" android/app/build.gradle
+  # the status-bar icon of a notification: white silhouette of the logo on transparent (Android shows a white square otherwise)
+  mkdir -p android/app/src/main/res/drawable && cp ../quantbot/monitor/static/badge-96.png android/app/src/main/res/drawable/ic_stat_notify.png
+  perl -0pi -e 's|(<application[^>]*>)|$1\n        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="\@drawable/ic_stat_notify" />|' android/app/src/main/AndroidManifest.xml
   [ -n "${GOOGLE_SERVICES_JSON:-}" ] && printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json || echo "::warning::no GOOGLE_SERVICES_JSON secret: the app builds, but phone notifications stay off"
 else
   [ -n "${GOOGLE_SERVICE_INFO_PLIST:-}" ] && printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > ios/App/App/GoogleService-Info.plist || echo "::warning::no GOOGLE_SERVICE_INFO_PLIST secret: the app builds, but phone notifications stay off"

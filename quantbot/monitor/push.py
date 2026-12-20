@@ -208,7 +208,7 @@ def fcm_message(token: str, payload: dict) -> dict:
     return {"message": {"token": token,
                         "notification": {"title": payload["title"], "body": payload["body"]},
                         "data": {"url": payload["url"], "tag": payload["tag"]},
-                        "android": {"notification": {"tag": payload["tag"]}},
+                        "android": {"notification": {"tag": payload["tag"], "icon": "ic_stat_notify"}},
                         "apns": {"payload": {"aps": {"thread-id": payload["tag"], "sound": "default"}}}}}
 
 
