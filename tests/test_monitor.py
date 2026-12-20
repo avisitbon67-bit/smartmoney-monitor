@@ -1293,3 +1293,20 @@ class TestUploadRetry(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 publish.upload(cfg, {"a.json": {}}, session=bad)
             self.assertEqual(bad.n, 4)
+
+
+class TestNewsAiCalls(unittest.TestCase):
+    """The AI calls of the news job build their request without errors (a missing name once stopped all news)."""
+    def test_requests_build(self):
+        from quantbot.monitor import tgnews as n
+        reply = json.dumps({"content": [{"type": "text", "text": '{"headline": "כותרת", "summary": "תקציר", "tickers": [], "figures": [], "features": []}'}]}).encode()
+        class R:
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def read(s): return reply
+        sent = []
+        with mock.patch.object(n.urllib.request, "urlopen", lambda req, timeout=0: sent.append(json.loads(req.data)) or R()):
+            out = n.summarise({"text": "אנבידיה עלתה 5%", "url": ""}, "k", True)
+            n.classify_features([{"key": "a/1", "headline": "h", "summary": ""}], "k")
+        self.assertEqual(out["headline"], "כותרת")
+        self.assertEqual({b["model"] for b in sent}, {n.MODEL})

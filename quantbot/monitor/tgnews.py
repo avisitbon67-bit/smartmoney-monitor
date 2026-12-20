@@ -32,6 +32,7 @@ CHANNELS = (("interactiveil", "אינטראקטיב ישראל", False), ("Tradi
 KEEP = 200
 RULES = 2          # bump when the news check changes: posts of the checked channels are judged again
 FEATURE_RULES = 3  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
+MODEL = "claude-haiku-5-5"
 FEATURE_TEXT = ('כתבה שלא מציגים היא כתבת מגזין כללית שלא קשורה לחברה, נייר ערך או אירוע מסוים: מגמות ארוכות טווח בחברה או בכלכלה, '
                 'התנהגות של משקיעים או מנהלים באופן כללי, הסברים ולימוד, טורי דעה כלליים. '
                 'דוגמאות: "מה מנהלים יודעים על בכירים שמוכרים לפני נפילות", "הגל הדמוגרפי מגיע עכשיו לכלכלה האמריקאית". '
