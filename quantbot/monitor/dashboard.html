@@ -122,13 +122,35 @@ select.pill{appearance:none;-webkit-appearance:none;padding-inline-end:14px}
   .a11yfab{bottom:calc(82px + env(safe-area-inset-bottom))!important}
 }
 .lock{position:absolute;top:2px;inset-inline-end:8px;font-size:10px}
-.sheet{position:fixed;inset:0;z-index:45;background:#1a2b4c55;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:flex-end}
-.sheet-in{width:100%;border-radius:22px 22px 0 0;border:1px solid #fff;background:linear-gradient(155deg,#fbfdff,#e0eaf9);box-shadow:0 -10px 40px #142f5d33;padding:10px 10px calc(96px + env(safe-area-inset-bottom));animation:up var(--t-move) ease}
-.sheet-h{color:var(--sub);font-size:12px;padding:6px 12px 8px;letter-spacing:.3px}
-.sheet button{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;padding:13px 14px;border-radius:14px;font-size:15.5px;font-weight:600;color:var(--ink)}
-.sheet button.on{color:#fff;background:var(--activeg);box-shadow:var(--activesh)}
+.sheet{position:fixed;inset:0;z-index:45;background:#1a2b4c55;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:stretch}
+/* "עוד" = a full page in the Investing layout: user header, quick-access cards, grouped lists (our light glass colours) */
+.sheet-in{width:100%;height:100%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:linear-gradient(170deg,#f6f9fe,#dfe8f6);padding:calc(14px + env(safe-area-inset-top)) 16px calc(var(--navh,72px) + 26px + env(safe-area-inset-bottom));animation:up var(--t-move) ease}
 .sheet svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.sheet .lock{position:static;margin-inline-start:auto}
+.sheet .lock{position:static;font-size:12px}
+.mxh{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.sheet .mxu{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:12px}
+.mxav{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:19px;font-weight:800;background:var(--activeg);box-shadow:var(--activesh)}
+.mxu b{display:block;font-size:18px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mxu small{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
+.sheet .mxi{all:unset;cursor:pointer;flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid #fff;background:var(--glass);box-shadow:var(--shadow);color:var(--icon)}
+.sheet .mxpro{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;margin-bottom:18px;border-radius:18px;border:1px solid #fff;
+  background:linear-gradient(120deg,#0b1f4a,#163a7d);box-shadow:0 10px 26px #142f5d40;color:#fff}
+.mxpro b{font-size:16px;font-weight:800}.mxpro span{flex:none;padding:9px 16px;border-radius:999px;background:#f0782f;color:#fff;font-weight:800;font-size:13.5px}
+.mxt{color:var(--sub);font-size:13px;font-weight:700;margin:4px 4px 10px}
+.mxq{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
+.sheet .mxq button{all:unset;cursor:pointer;box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:104px;padding:14px;border-radius:18px;border:1px solid #fff;background:var(--glass);box-shadow:var(--shadow);color:var(--ink)}
+.mxq .ic{color:#0549de}.mxq .ic svg{width:26px;height:26px}
+.mxq .lb{font-size:16px;font-weight:800}
+.mxq .cv{position:absolute;top:14px;left:12px;color:var(--sub)}.mxq .cv svg{width:18px;height:18px}
+.mxq .lock{position:absolute;top:auto;bottom:14px;left:14px}
+.mxq button.on{color:#fff;background:var(--activeg);box-shadow:var(--activesh)}.mxq button.on .ic,.mxq button.on .cv{color:#fff}
+.mxg{margin-bottom:20px;border-radius:18px;border:1px solid #fff;background:var(--glass);box-shadow:var(--shadow);padding:2px 14px}
+.sheet .mxg button{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:12px 2px;font-size:16px;font-weight:600;color:var(--ink);border-bottom:1px solid #b9cbe466}
+.sheet .mxg button:last-child{border-bottom:0}
+.mxg .ic{color:var(--icon)}
+.mxg .lb{flex:1}
+.mxg .cv{color:var(--sub);display:grid}.mxg .cv svg{width:18px;height:18px}
+.sheet .mxg button.on{color:#0549de;font-weight:800}.mxg button.on .ic{color:#0549de}
 @keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
 
 /* ---------- panels ---------- */
@@ -1070,7 +1092,46 @@ function rail(){
   const inSec = SECTIONS.findIndex(([k])=>k===tab) >= PRIMARY;
   $("#rail").innerHTML = SECTIONS.map(btn).join("") +
     `<button class="menu ${inSec?"on":""}" data-sheet="1" aria-haspopup="true"><span class="ic"><svg viewBox="0 0 24 24">${IC.more}</svg></span><span class="lb">עוד</span></button>`;
-  $("#sheet").innerHTML = `<div class="sheet-in" role="menu"><div class="sheet-h">עוד מדורים</div>${SECTIONS.slice(2,PRIMARY).concat(SECTIONS.slice(PRIMARY)).map(([k,l])=>`<button data-tab="${k}" role="menuitem" class="${k===tab?"on":""}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span><span>${k==="more"?"סטטוס הבוט":l}</span>${lock(k)}</button>`).join("")}</div>`;
+  $("#sheet").innerHTML = moreSheet(lock);
+}
+const MX_IC = {
+  chev:'<path d="M15 6l-6 6 6 6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  plans:'<path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"/>',
+  tour:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  bot:'<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01" stroke-width="2.2"/>'};
+/* the "עוד" page: header with the user, quick-access cards, then the rest of the sections in groups */
+function moreSheet(lock){
+  const have = new Map(SECTIONS.map(([k,l]) => [k,l]));
+  const used = new Set(["overview","watch"]);
+  const ic = (svg) => `<span class="ic"><svg viewBox="0 0 24 24">${svg}</svg></span>`;
+  const cv = `<span class="cv"><svg viewBox="0 0 24 24">${MX_IC.chev}</svg></span>`;
+  const label = k => k === "more" ? "סטטוס הבוט" : have.get(k);
+  const row = k => { used.add(k); return `<button data-tab="${k}" role="menuitem" class="${k===tab?"on":""}">${ic(k==="more"?MX_IC.bot:IC[k])}<span class="lb">${label(k)}</span>${lock(k)}${cv}</button>`; };
+  const pick = ks => ks.filter(k => have.has(k));
+  const quick = pick(["econ","calc","analyses","course"]);
+  const groups = [["עדכונים",["news","videos","earn"]],["הכסף החכם",["insiders","inst","options"]],["ניתוח מניות",["tech","fund","track"]]]
+    .map(([t,ks]) => [t, pick(ks)]);
+  quick.forEach(k => used.add(k)); groups.forEach(([,ks]) => ks.forEach(k => used.add(k)));
+  const rest = SECTIONS.map(([k]) => k).filter(k => !used.has(k) && k !== "account" && k !== "more");   // a new section never gets lost
+  if (rest.length) groups.push(["עוד מדורים", rest]);
+  const u = MEMBERS && session ? session.user : null, md = (u && u.user_metadata) || {};
+  const name = u ? (md.full_name || (u.email||"").split("@")[0]) : MEMBERS ? "אורח" : "Lord's Alerts";
+  const planTxt = OWNER ? "בעלים – גישה מלאה" : !MEMBERS ? "" : !u ? "התחברות או הרשמה בחינם"
+    : LEVEL >= 3 ? "מסלול פרו" : LEVEL === 2 ? "מסלול בעלי עניין" : LEVEL === 1 ? "מסלול חדשות" : "חשבון חינמי";
+  const head = `<div class="mxh">${MEMBERS ? `<button class="mxu" data-tab="account"><span class="mxav">${u ? esc((name||"?").trim().charAt(0).toUpperCase()) : `<svg viewBox="0 0 24 24">${IC.account}</svg>`}</span><span style="min-width:0"><b>${esc(name)}</b><small>${esc(planTxt)}</small></span></button>`
+      : `<div class="mxu"><span class="mxav">L</span><span><b>${esc(name)}</b></span></div>`}
+    ${MEMBERS ? `<button class="mxi" data-tab="account" aria-label="חשבון והגדרות"><svg viewBox="0 0 24 24">${MX_IC.gear}</svg></button>` : ""}
+    <button class="mxi" data-sheet="1" aria-label="סגירה"><svg viewBox="0 0 24 24">${MX_IC.x}</svg></button></div>`;
+  const promo = MEMBERS && !OWNER && LEVEL < 3 ? `<button class="mxpro" data-goto="plans"><b>${LEVEL ? "שדרוג לפרו – הכול פתוח" : "כל הכסף החכם במקום אחד"}</b><span>${LEVEL ? "לשדרוג" : "למסלולים"}</span></button>` : "";
+  const qhtml = quick.length ? `<div class="mxt">גישה מהירה</div><div class="mxq">${quick.map(k => `<button data-tab="${k}" role="menuitem" class="${k===tab?"on":""}">${ic(IC[k])}<span class="lb">${label(k)}</span>${lock(k)}${cv}</button>`).join("")}</div>` : "";
+  const ghtml = groups.filter(([,ks]) => ks.length).map(([t,ks]) => `<div class="mxt">${t}</div><div class="mxg">${ks.map(row).join("")}</div>`).join("");
+  const acct = [have.has("account") ? row("account") : "",
+    MEMBERS && !OWNER ? `<button data-goto="plans" role="menuitem">${ic(MX_IC.plans)}<span class="lb">מסלולים ומחירים</span>${cv}</button>` : "",
+    `<button data-tour="1" role="menuitem">${ic(MX_IC.tour)}<span class="lb">סיור באפליקציה</span>${cv}</button>`,
+    have.has("more") ? row("more") : ""].join("");
+  return `<div class="sheet-in" role="menu" aria-label="עוד">${head}${promo}${qhtml}${ghtml}<div class="mxt">חשבון ועזרה</div><div class="mxg">${acct}</div></div>`;
 }
 const SOC_IC = {
   instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/>',
@@ -3133,7 +3194,7 @@ document.addEventListener("click", e=>{
   if (e.target.closest("[data-close]")) { closeDrawer(); return; }
   if (e.target.closest("[data-sheet]")) { $("#sheet").hidden = !$("#sheet").hidden; return; }
   if (e.target.id === "sheet") { $("#sheet").hidden = true; return; }
-  if (e.target.closest("[data-tab]")) $("#sheet").hidden = true;    // any section button (bottom bar too) closes the "more" menu
+  if (e.target.closest("[data-tab],#sheet [data-goto],#sheet [data-tour]")) $("#sheet").hidden = true;    // any section button (bottom bar too) closes the "more" menu
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
