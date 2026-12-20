@@ -2376,7 +2376,9 @@ async function pfDemo(){
       <div class="s"><span class="num">${fmtQ(x.q)} × ${px2(x.p)}</span> · ${dt.toLocaleDateString("he-IL", {day:"numeric", month:"numeric"})} ${hhmm(dt, "Asia/Jerusalem")}</div></div>
       <div class="v"><div class="a num">${d$(x.q * x.p)}</div>${x.r != null ? `<div class="b num ${cls(x.r)}">${d$(x.r, 1)}</div>` : ""}</div></div>`; }).join("");
   const real = d.tr.filter(x => x.r != null).reduce((a, x) => a + x.r, 0);
-  return `${fired}<div class="pfsum" aria-label="סיכום תיק הדמה"><div class="pfsh"><span>תיק דמה · כסף וירטואלי</span>${pfCur()}</div>
+  const guest = MEMBERS && !session ? `<div class="lockmini" style="margin-bottom:14px"><span class="ic" aria-hidden="true">🔔</span><div><b>Stop Loss ו-Take Profit גם כשהאפליקציה סגורה</b>
+    <span>הירשמו בחינם, והבוט יבדוק אותם כל 5 דקות וישלח התראה לטלפון. בלי הרשמה הם נבדקים רק כשהאפליקציה פתוחה. התיק שכבר בניתם יישמר בחשבון.</span></div><button class="cta sm" data-goto="account">הרשמה</button></div>` : "";
+  return `${fired}${guest}<div class="pfsum" aria-label="סיכום תיק הדמה"><div class="pfsh"><span>תיק דמה · כסף וירטואלי</span>${pfCur()}</div>
       <div class="pftot num">${money(st.tot)}</div>
       <div class="pfkpi">${pfKpi("רווח/הפסד מההתחלה", pl, pl / d.start, 1)}${pfKpi("שינוי היום", st.day, st.tot - st.day ? st.day / (st.tot - st.day) : null, 2)}
         <div><span>מזומן פנוי</span><b class="num ${pfFree(d) < 0 ? "neg" : ""}">${money(pfFree(d))}</b></div></div>
@@ -2429,7 +2431,7 @@ function pmDraw(){
     const risk = !closing ? `<div class="pmrisk"><div><label class="fld"><span>Stop Loss ($) · לא חובה</span><input id="pmsl" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepSL)}" placeholder="${ps ? (ps * (1 - dir * 0.05)).toFixed(2) : ""}"></label>
         <div class="pmq">${[-5,-10].map(k => k * dir).map(k => `<button class="pill" data-pmrk="sl" data-pmr="${k}"><span class="num">${k > 0 ? "+" : ""}${k}%</span></button>`).join("")}<button class="pill" data-pmrk="sl" data-pmr="0">ללא</button></div></div>
       <div><label class="fld"><span>Take Profit ($) · לא חובה</span><input id="pmtp" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepTP)}" placeholder="${ps ? (ps * (1 + dir * 0.1)).toFixed(2) : ""}"></label>
-        <div class="pmq">${[10,20].map(k => k * dir).map(k => `<button class="pill" data-pmrk="tp" data-pmr="${k}"><span class="num">${k > 0 ? "+" : ""}${k}%</span></button>`).join("")}<button class="pill" data-pmrk="tp" data-pmr="0">ללא</button></div></div></div>` : "";
+        <div class="pmq">${[10,20].map(k => k * dir).map(k => `<button class="pill" data-pmrk="tp" data-pmr="${k}"><span class="num">${k > 0 ? "+" : ""}${k}%</span></button>`).join("")}<button class="pill" data-pmrk="tp" data-pmr="0">ללא</button></div></div></div>${MEMBERS && !session ? `<div class="mute" style="font-size:12.5px;margin:-4px 0 12px">בלי הרשמה, Stop Loss ו-Take Profit נבדקים רק כשהאפליקציה פתוחה. <button class="link" data-goto="account">הרשמה בחינם</button> כדי שייבדקו גם כשהיא סגורה, עם התראה לטלפון.</div>` : ""}` : "";
     const sLbl = have > 0 ? "מכירה" : "מכירה / שורט", bLbl = have < 0 ? "קנייה / כיסוי" : "קנייה";
     body = `<h3>תיק דמה · ${({B: have < 0 ? "כיסוי שורט" : "קנייה", S: have > 0 ? "מכירה" : "שורט (מכירה בחסר)", R:"Stop Loss ו-Take Profit"})[PM.d]}</h3><div class="sub">מזומן פנוי <b class="num">${d$(pfFree(d))}</b> · כסף וירטואלי</div>
       <div class="seg">${[["B",bLbl],["S",sLbl]].concat(op ? [["R","SL / TP"]] : []).map(([k, l]) => `<button data-pmd="${k}" class="${PM.d === k ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -2511,7 +2513,7 @@ function pmSave(){
 }
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-pfv],[data-pfc],[data-pfedit],[data-pftrade],[data-pfreset],[data-pfrow],[data-pmclose],[data-pmsave],[data-pmdel],[data-pmmode],[data-pmd],[data-pmk],[data-pmnow],[data-pmrk]");
-  if (!t) { if (e.target.id === "pfm") pmClose(); return; }
+  if (!t) { if (e.target.id === "pfm") pmClose(); else if (e.target.closest("#pfm [data-goto]")) pmClose(); return; }
   e.stopPropagation(); e.preventDefault();
   const ds = t.dataset;
   if (ds.pfv) { PFV = ds.pfv; lsSet("lord_pfv", PFV); view(); }
