@@ -1,0 +1,17 @@
+name: Earnings summary sample
+on:
+  push:
+    branches: [earn-sample]
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements-cloud.txt
+      - run: python scripts/earn_sample.py MU FDX NKE ACN GIS
+        env:
+          PYTHONPATH: .
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
