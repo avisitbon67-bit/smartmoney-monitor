@@ -275,6 +275,8 @@ def cmd_demo(args) -> int:
     cfg = _cfg(args)
     store = MonitorStore(":memory:")
     build_demo(store, cfg, seed=args.seed)
+    from .demo import build_demo_ai
+    build_demo_ai(store, cfg, seed=args.seed)
     post_run(store, cfg)                       # logs the (made-up) alerts so the track-record tab has content
     Path(args.out).write_text(render_html(build_payload(store, cfg, demo=True)), encoding="utf-8")
     print(f"wrote {args.out} (MADE-UP demo data)")

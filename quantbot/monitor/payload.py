@@ -9,6 +9,7 @@
 ``build_payload`` merges everything into one dict (single-file export, tests)."""
 from __future__ import annotations
 
+import logging
 import json
 from pathlib import Path
 import math
@@ -16,8 +17,8 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 import pandas as pd
-
 from ..smartmoney import role_of
+log = logging.getLogger(__name__)
 from .econ import econ_block
 from .earnings import earn_block
 from .config import MonitorConfig
@@ -29,6 +30,8 @@ from .prices import SECTOR_ETF, market_regime, tech_score, technicals
 from .scoring import composite, enrich_insiders, insider_scores, institutional_score, options_component
 from .trackrecord import evaluate
 from .universe import SECTOR_NAMES_HE
+
+log = logging.getLogger(__name__)
 
 ROLE_HE = {"ceo": "מנכ\"ל", "cfo": "סמנכ\"ל כספים", "officer": "נושא משרה", "director": "דירקטור",
            "ten_pct": "בעל 10%+", "other": "אחר"}
@@ -213,6 +216,12 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
             "optflow": optflow_block(options, comps),
             "settings": {"insider_days": cfg.insider_days, "holders_days": cfg.holders_days,
                          "options_provider": cfg.options.provider}}
+    from .ideas import ai_block                          # "ה-AI קונה": model portfolio, screens, focus, analysts
+    try:
+        core["ai"], core["ai_lite"] = ai_block(core, store)
+    except Exception as exc:  # noqa: BLE001  (never lose the panel over this section)
+        log.warning("ai block: %s", exc)
+        core["ai"], core["ai_lite"] = {}, {}
     full = {**core, "insiders": insiders, "holders": holders, "funds": funds, "reports": reports}
     core["alerts"] = build_alerts(full, cfg, today)
     core["track"] = evaluate(store, closes) if with_track else None
