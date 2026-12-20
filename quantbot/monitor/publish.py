@@ -10,6 +10,7 @@ database (supabase/migrations/*_subscriptions.sql), not by the page.
 from __future__ import annotations
 
 import json
+from time import sleep
 import logging
 import os
 from dataclasses import dataclass
@@ -95,7 +96,17 @@ def upload(cfg: SupabaseCfg, files: dict[str, dict], session=None) -> int:
     n = 0
     for path, obj in files.items():
         body = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        r = session.post(f"{cfg.url}/storage/v1/object/{BUCKET}/{path}", data=body, headers=headers, timeout=60)
+        for attempt in range(4):   # Supabase answers 5xx now and then for a moment: wait and try again
+            try:
+                r = session.post(f"{cfg.url}/storage/v1/object/{BUCKET}/{path}", data=body, headers=headers, timeout=60)
+            except Exception as exc:  # noqa: BLE001  (connection reset, timeout)
+                if attempt == 3:
+                    raise RuntimeError(f"upload {path}: {type(exc).__name__}") from None
+                sleep(5 * (attempt + 1))
+                continue
+            if r.status_code < 500 or attempt == 3:
+                break
+            sleep(5 * (attempt + 1))
         if r.status_code >= 300:
             raise RuntimeError(f"upload {path}: HTTP {r.status_code} {r.text[:200]}")
         n += 1
