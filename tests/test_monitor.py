@@ -1275,3 +1275,21 @@ class TestNewsFeatures(unittest.TestCase):
         self.assertEqual(calls, [2])
         self.assertEqual([x["id"] for x in n.build_news_part(st)["news"]], ["a/2"])
         self.assertEqual(n.recheck_features(MonitorStore(":memory:"), "", cls), 0)   # no key: nothing checked
+
+
+class TestUploadRetry(unittest.TestCase):
+    """A passing 503 from Supabase storage is retried; a lasting one still fails the run."""
+    def test_retry(self):
+        from quantbot.monitor import publish
+        class R:
+            def __init__(s, c): s.status_code = c; s.text = ""
+        class S:
+            def __init__(s, codes): s.codes = list(codes); s.n = 0
+            def post(s, *a, **k): s.n += 1; return R(s.codes.pop(0))
+        cfg = publish.SupabaseCfg(url="https://x", anon_key="a", service_key="k") if hasattr(publish, "SupabaseCfg") else None
+        with mock.patch.object(publish, "sleep", lambda s: None):
+            ok = S([503, 503, 200]); self.assertEqual(publish.upload(cfg, {"a.json": {}}, session=ok), 1); self.assertEqual(ok.n, 3)
+            bad = S([503, 503, 503, 503])
+            with self.assertRaises(RuntimeError):
+                publish.upload(cfg, {"a.json": {}}, session=bad)
+            self.assertEqual(bad.n, 4)
