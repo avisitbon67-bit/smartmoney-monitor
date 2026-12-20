@@ -31,7 +31,7 @@ jobs:
           version: latest
       - name: Deploy
         if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase functions deploy chart --project-ref "$REF" --no-verify-jwt
+        run: supabase functions deploy chart --project-ref "$REF" --no-verify-jwt --yes
       - name: Check
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: |
