@@ -885,11 +885,12 @@ class TestVideos(unittest.TestCase):
 
     def test_videos_only_with_embed_links(self):
         rows = self.v.parse_media([
-            {"id": "1", "media_type": "VIDEO", "permalink": "https://www.instagram.com/reel/AbC-1_x/", "caption": "שוק", "timestamp": "2026-12-18T10:00:00+0000", "thumbnail_url": "https://t/1.jpg"},
+            {"id": "1", "media_type": "VIDEO", "permalink": "https://www.instagram.com/reel/AbC-1_x/", "caption": "שוק", "timestamp": "2026-12-18T10:00:00+0000", "thumbnail_url": "https://t/1.jpg", "media_url": "https://v/1.mp4"},
             {"id": "2", "media_type": "IMAGE", "permalink": "https://www.instagram.com/p/XYZ/"},
             {"id": "3", "media_type": "VIDEO", "permalink": "https://www.instagram.com/lord/p/Q1w2/"}])
         self.assertEqual([r["embed"] for r in rows], ["https://www.instagram.com/reel/AbC-1_x/embed/", "https://www.instagram.com/p/Q1w2/embed/"])
         self.assertEqual(rows[0]["ts"], "2026-12-18T10:00:00")
+        self.assertEqual((rows[0]["src"], rows[1]["src"]), ("https://v/1.mp4", ""))   # the file plays full screen; no file: embed
 
     def test_no_token_does_nothing(self):
         with mock.patch.dict(os.environ, {"IG_ACCESS_TOKEN": ""}):
