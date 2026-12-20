@@ -2407,7 +2407,7 @@ const spSec = (title, body, ctx, sym) => `<div class="sech">${title}${ctx ? `<bu
 async function spMore(sym){
   const c = D.companies[sym], lv = GATE ? LEVEL : 3, out = [];
   const kv = arr => `<div class="kv">${arr.map(([l,v])=>`<div><span>${l}</span><span class="num">${v}</span></div>`).join("")}</div>`;
-  const locks = {2: [], 3: []};
+  const locks = {1: [], 2: [], 3: []};
   // news (news plan): headlines that name the ticker
   if (lv >= 1) { const [pn] = await need("news"); const re = new RegExp("(^|[^A-Z])" + sym.replace(/[-^]/g, "\\$&") + "([^A-Z]|$)");
     const N = ((pn && pn.news) || []).filter(n => (n.tk || []).includes(sym) || re.test(n.h || "") || re.test(n.s || "")).slice(0, 4);
@@ -2415,6 +2415,7 @@ async function spMore(sym){
     const [pa] = await need("analyses"); const A = ((pa && pa.analyses) || []); if (A.length && !ANL.length) ANL = A;
     const mine = A.filter(a => a.sym === sym).slice(0, 4);
     if (mine.length) out.push(spSec("ניתוחים של Lord", `<div class="list">${mine.map(a => `<button class="row" data-anl="${ANL.indexOf(a)}"><div class="nm"><div class="t" style="font-size:15px">${esc(a.title || a.sym)}</div><div class="s">${dm((a.ts||"").slice(0,10))}</div></div><div class="v"><div class="b" style="color:var(--info)">לניתוח ›</div></div></button>`).join("")}</div>`)); }
+  else locks[1].push("חדשות על המניה וניתוחים של Lord");
   if (!c) {   // a stock in the light scan: insiders, 13D/G and reports (pro)
     if (lv < 3) locks[3].push("עסקאות בעלי עניין, חציית 5% (13D/G) ודוחות");
     else { if (!SRCH) await loadSearch(); const w = await wideData(sym);
@@ -2452,7 +2453,7 @@ async function spMore(sym){
       if (al.length) out.push(spSec("התראות על המניה", `<div class="list">${al.map(a=>`<div class="row" style="cursor:default"><div class="nm"><div class="s wrapt" style="color:var(--text)">${esc(a.text)}</div></div><div class="v"><div class="b"><span class="dot ${a.severity}"></span></div><div class="b mute num">${dm(a.date)}</div></div></div>`).join("")}</div>`));
     } else locks[3].push("ציון משולב, מוסדיים (13F ו-13D/G), אופציות חריגות, טכני, פונדמנטלי, דוחות והתראות");
   }
-  const lk = [2, 3].filter(l => locks[l].length).map(l => `<div class="lockmini"><span class="ic" aria-hidden="true">🔒</span><div><b>${locks[l].join("; ")}</b><span>במסלול ${NEED_PLAN[l]}</span></div>${MEMBERS ? `<button class="wbtn" data-goto="${session ? "plans" : "account"}">${session ? "למסלולים" : "הרשמה"}</button>` : ""}</div>`).join("");
+  const lk = [1, 2, 3].filter(l => locks[l].length).map(l => `<div class="lockmini"><span class="ic" aria-hidden="true">🔒</span><div><b>${locks[l].join("; ")}</b><span>במסלול ${NEED_PLAN[l]}</span></div>${MEMBERS ? `<button class="wbtn" data-goto="${session ? "plans" : "account"}">${session ? "למסלולים" : "הרשמה"}</button>` : ""}</div>`).join("");
   return out.join("") + (lk ? `<div class="sech">עוד על ${esc(sym)}</div><div class="splocks">${lk}</div>` : "");
 }
 async function stockPage(sym, keepRange){
