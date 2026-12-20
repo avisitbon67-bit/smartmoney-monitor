@@ -3066,7 +3066,46 @@ const TOUR = [
   {s:["#q","#qbtn"], t:"חיפוש מניה", p:"מקלידים סימול או שם חברה ומגיעים לעמוד המניה: גרף, מרחק מהשיא, והתראת מחיר לטלפון כשהמניה מגיעה למחיר שבחרתם."},
   {s:['#rail [data-tab="watch"]'], t:"התיק שלי", p:"המניות שסימנתם בכוכב, עם רווח והפסד. יש גם תיק דמה של 100,000$ לתרגול, בלי סיכון."},
   {s:['#rail [data-tab="account"]','#rail .menu'], t:"חשבון והתראות", p:"במסך ״חשבון״ מפעילים התראות לטלפון ובוחרים אילו לקבל. שאר המדורים, כמו יומן כלכלי וניתוחים, נמצאים ב״עוד״.", last:true}];
+/* plan tours: what each plan opens, shown once after the plan becomes active (levels already seen are skipped) */
+const PLAN_TOUR = {
+  1:[{tab:"news", t:"חדשות מלאות", p:"כל הידיעות, עם הפרטים והמספרים, בלי כתבות מגזין. ידיעה על מניה שבתיק שלכם מודגשת."},
+     {tab:"videos", t:"סרטונים", p:"סרטוני הניתוח של אבי. לחיצה על סרטון מנגנת אותו, ואפשר לעבור למסך מלא."},
+     {tab:"analyses", t:"ניתוחים", p:"ניתוחים גרפיים על מניות, עם רמות כניסה, יעד ועצירה כפי שסומנו בגרף."}],
+  2:[{tab:"insiders", t:"בעלי עניין", p:"קניות ומכירות של מנהלים ודירקטורים בחברה שלהם (Form 4), סיכום לפי חברה וציון. קנייה של מנכ״ל או קנייה של כמה מנהלים יחד היא סימן שכדאי לשים לב אליו."}],
+  3:[{tab:"overview", s:['section[aria-label="מרכז התראות"]'], t:"מרכז התראות", p:"כל ההתראות של הכסף החכם במקום אחד, עם חשיבות לכל אחת. מתחת: דירוג החברות לפי הציון המשולב ומפת חום."},
+     {tab:"inst", t:"מוסדיים", p:"קרנות גדולות שמגדילות או מקטינות החזקות (13F), ודיווחים על מעבר של 5% (13D/13G)."},
+     {tab:"options", t:"אופציות חריגות", p:"עסקאות אופציות גדולות מהרגיל, עם בדיקה למחרת אם הפוזיציה נשארה פתוחה."},
+     {tab:"tech", t:"טכני ופונדמנטלי", p:"מגמה, חוזק יחסי ו-RSI לכל מניה. בלשונית ״פונדמנטלי״: מרווחים, תזרים ומכפילים מול הסקטור."},
+     {tab:"earn", t:"דוחות", p:"החברות שמדווחות השבוע. כמה דקות אחרי הדוח מופיע סיכום בעברית: הכנסות, רווח ותחזית מול הצפי."},
+     {tab:"track", t:"ביצועים", p:"מה קרה למניות אחרי כל סוג התראה. כך רואים אילו סימנים עבדו בפועל."}]};
+const PLAN_KEY = lv => "lord_tour_p" + lv;
+const seenP = lv => { try { return !!localStorage.getItem(PLAN_KEY(lv)); } catch(e) { return true; } };
+function planSteps(force){
+  const out = [];
+  for (let lv = 1; lv <= LEVEL; lv++) if (force || !seenP(lv)) out.push(...PLAN_TOUR[lv]);
+  if (!out.length) return null;
+  const nm = NEED_PLAN[LEVEL] || "";
+  out.unshift({tab:"overview", t:`המסלול ${nm} פעיל`, p:"סיור קצר על מה שנפתח לכם במסלול. אפשר לדלג בכל רגע, ולחזור אליו מהקישור ״סיור באפליקציה״ בתחתית המסך."});
+  out[out.length - 1] = Object.assign({}, out[out.length - 1], {last:true});
+  return out;
+}
 let TR = null;
+async function tabTo(t){ if (tab === t) return; tab = t; rail(); tabs(); mkt(); await view(); }
+function planStart(force){
+  if (TR || !D || OWNER || !(LEVEL > 0)) return;
+  const steps = planSteps(force); if (!steps) return;
+  closeDrawer(); a11yPanel(false); $("#sheet").hidden = true;
+  tourOpen(steps, "plan", false);
+}
+function tourOpen(steps, kind, force){
+  const ov = document.createElement("div"); ov.className = "tourov";
+  ov.innerHTML = '<div class="tourhole none"></div>';
+  const b = document.createElement("div"); b.className = "tourbub"; b.setAttribute("role","dialog"); b.setAttribute("aria-modal","true"); b.setAttribute("aria-labelledby","tourh");
+  document.body.append(ov, b);
+  TR = {i:0, steps, ov, b, hole: ov.firstChild, prev: document.activeElement, kind, force};
+  addEventListener("resize", tourPlace); addEventListener("scroll", tourPlace, {passive:true});
+  tourShow();
+}
 function tourStart(force){
   if (TR) return;
   if (!force) { try { if (localStorage.getItem(TOUR_KEY)) return; } catch(e) { return; } }
@@ -3075,28 +3114,28 @@ function tourStart(force){
   setTimeout(() => {
     const steps = TOUR.filter(st => !st.s || pick(st.s));
     if (steps.length < 3) return;
-    const ov = document.createElement("div"); ov.className = "tourov";
-    ov.innerHTML = '<div class="tourhole none"></div>';
-    const b = document.createElement("div"); b.className = "tourbub"; b.setAttribute("role","dialog"); b.setAttribute("aria-modal","true"); b.setAttribute("aria-labelledby","tourh");
-    document.body.append(ov, b);
-    TR = {i:0, steps, ov, b, hole: ov.firstChild, prev: document.activeElement};
-    addEventListener("resize", tourPlace); addEventListener("scroll", tourPlace, {passive:true});
-    tourShow();
+    tourOpen(steps, "base", force);
   }, force ? 60 : 0);
 }
 function tourEnd(){
   if (!TR) return;
-  try { localStorage.setItem(TOUR_KEY, new Date().toISOString()); } catch(e) {}
+  const {kind, force} = TR, now = new Date().toISOString();
+  try { if (kind === "base") localStorage.setItem(TOUR_KEY, now); else for (let lv = 1; lv <= LEVEL; lv++) localStorage.setItem(PLAN_KEY(lv), now); } catch(e) {}
   removeEventListener("resize", tourPlace); removeEventListener("scroll", tourPlace);
-  TR.ov.remove(); TR.b.remove(); const p = TR.prev; TR = null; window.scrollTo(0,0); if (p && p.focus) try { p.focus({preventScroll:true}); } catch(e) {}
+  TR.ov.remove(); TR.b.remove(); const p = TR.prev; TR = null;
+  if (kind === "plan" && tab !== "overview") tabTo("overview");
+  window.scrollTo(0,0); if (p && p.focus) try { p.focus({preventScroll:true}); } catch(e) {}
+  if (kind === "base") setTimeout(() => planStart(force), 400);       // a subscriber: the plan's tour follows the general one
 }
-function tourShow(){
+async function tourShow(){
   const {i, steps, b} = TR, st = steps[i], n = steps.length, last = i === n - 1;
-  b.innerHTML = `<div class="${st.s ? "" : "tourwel"}">${st.s ? "" : '<img src="static/mark.png" alt="">'}<h3 id="tourh">${st.t}</h3><p>${st.p}</p></div>
+  if (st.tab && st.tab !== tab) { b.style.opacity = "0"; await tabTo(st.tab); window.scrollTo({top:0, behavior:"instant"}); b.style.opacity = ""; if (!TR || TR.i !== i) return; }
+  const wel = !st.s && !(st.tab && st.tab !== "overview");
+  b.innerHTML = `<div class="${wel ? "tourwel" : ""}">${wel ? '<img src="static/mark.png" alt="">' : ""}<h3 id="tourh">${st.t}</h3><p>${st.p}</p></div>
     <div class="tourft"><span class="tourdots" aria-label="צעד ${i+1} מתוך ${n}">${steps.map((_,k)=>`<i class="${k===i?"on":""}"></i>`).join("")}</span>
     ${last ? "" : '<button class="tourskip" data-tourx="skip">דלג</button>'}${i ? '<button class="tourbtn bk" data-tourx="back">הקודם</button>' : ""}
     <button class="tourbtn go" data-tourx="next">${last ? "סיום" : i ? "הבא" : "בואו נתחיל"}</button></div>`;
-  const el = st.s && pick(st.s);
+  const el = tourEl(st);
   if (el && el.closest("header")) window.scrollTo({top: 0, behavior: "instant"});           // the search box sits in the header
   else if (el && !el.closest("#rail")) {
     const r = el.getBoundingClientRect(), room = innerHeight - 230;
@@ -3106,9 +3145,11 @@ function tourShow(){
   tourPlace();
   b.querySelector('[data-tourx="next"]').focus({preventScroll:true});
 }
+/* a plan step that names a section spotlights its content: the first panel or list on the screen */
+const tourEl = st => st.s ? pick(st.s) : st.tab && st.tab !== "overview" ? pick(["#view .sec","#view .tw","#view .list","#view > *"]) : null;
 function tourPlace(){
   if (!TR) return;
-  const st = TR.steps[TR.i], el = st.s && pick(st.s), h = TR.hole, b = TR.b, bw = b.offsetWidth, bh = b.offsetHeight, W = innerWidth, H = innerHeight, m = 12, pad = 6;
+  const st = TR.steps[TR.i], el = tourEl(st), h = TR.hole, b = TR.b, bw = b.offsetWidth, bh = b.offsetHeight, W = innerWidth, H = innerHeight, m = 12, pad = 6;
   if (!el) { h.className = "tourhole none"; b.style.left = (W - bw) / 2 + "px"; b.style.top = Math.max(m, (H - bh) / 2) + "px"; return; }
   const r = el.getBoundingClientRect(), top = Math.max(r.top - pad, 4), bot = Math.min(r.bottom + pad, H - 4);
   h.className = "tourhole"; Object.assign(h.style, {left: r.left - pad + "px", top: top + "px", width: r.width + 2*pad + "px", height: Math.max(0, bot - top) + "px"});
@@ -3139,6 +3180,13 @@ if (!location.hash && !/[?&]paid=/.test(location.search)) {
     if (D && !document.getElementById("splash") && document.querySelector("#clockbar")) { clearInterval(iv); setTimeout(() => tourStart(false), 700); }
   }, 300);
 }
+/* a plan became active (or a subscriber opens the app before seeing its tour): on the overview, when nothing else is open */
+setInterval(() => {
+  if (TR || !D || OWNER || !(LEVEL > 0) || tab !== "overview" || location.hash || document.getElementById("splash")) return;
+  try { if (!localStorage.getItem(TOUR_KEY)) return; } catch(e) { return; }       // the general tour comes first
+  if ($("#drawer").classList.contains("open") || !$("#a11yp").hidden || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) return;
+  planStart(false);
+}, 1500);
 load();
 if (!EMBED) {
   setInterval(load, 120000);
