@@ -111,6 +111,16 @@ select.pill{appearance:none;-webkit-appearance:none;padding-inline-end:14px}
 .rail button .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .rail button.on{color:#fff;background:var(--activeg);box-shadow:var(--activesh)}.rail button.on svg{stroke:#fff}
 .rail button.x2{display:none}.rail .menu{display:flex}
+/* the links (accessibility, terms, tour) close every page: on a short page they still sit at the bottom of the screen */
+.wrap{min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column}
+.wrap>main{flex:none}.wrap>.legal{margin-top:auto}
+/* phone: the bottom bar sits on the bottom edge of the screen (under it, the home-indicator area) */
+@media (max-width:619px){
+  .rail{bottom:0;left:0;right:0;border-radius:20px 20px 0 0;border-bottom:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  .wrap{padding-bottom:calc(var(--navh) + 4px + env(safe-area-inset-bottom))}
+  .legal{padding-bottom:10px!important}
+  .a11yfab{bottom:calc(82px + env(safe-area-inset-bottom))!important}
+}
 .lock{position:absolute;top:2px;inset-inline-end:8px;font-size:10px}
 .sheet{position:fixed;inset:0;z-index:45;background:#1a2b4c55;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:flex-end}
 .sheet-in{width:100%;border-radius:22px 22px 0 0;border:1px solid #fff;background:linear-gradient(155deg,#fbfdff,#e0eaf9);box-shadow:0 -10px 40px #142f5d33;padding:10px 10px calc(96px + env(safe-area-inset-bottom));animation:up var(--t-move) ease}
