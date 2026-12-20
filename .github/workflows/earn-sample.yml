@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -r requirements-cloud.txt
-      - run: python scripts/earn_sample.py MU FDX NKE ACN GIS
+      - run: python scripts/earn_sample.py NKE MU
         env:
           PYTHONPATH: .
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
