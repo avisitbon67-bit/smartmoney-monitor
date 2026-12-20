@@ -1291,6 +1291,51 @@ class TestPriceAlerts(unittest.TestCase):
         self.assertEqual(n, 0)
 
 
+class TestDemoStops(unittest.TestCase):
+    """Practice portfolio: stop loss / take profit close the whole position (long and short), saved and pushed once."""
+    def setUp(self):
+        from quantbot.monitor import push, publish
+        self.p = push
+        self.cfg = publish.SupabaseCfg("https://x.supabase.co", "anon", "service-secret")
+
+    def test_rules(self):
+        pf = {"u": 1, "demo": {"cash": 1000.0, "pos": {
+            "AAPL": {"q": 10, "p": 200, "sl": 190, "tp": 230},     # long, 189 <= 190: stop loss
+            "NVDA": {"q": -5, "p": 150, "sl": 160, "tp": 120},     # short, 119 <= 120: take profit, covered
+            "MSFT": {"q": 2, "p": 400, "sl": 380},                 # 390: waits
+            "TSLA": {"q": 1, "p": 300}}, "tr": []}}                # no stops: never touched
+        fired = self.p.demo_stops(pf, {"AAPL": 189.0, "NVDA": 119.0, "MSFT": 390.0, "TSLA": 1.0}, 99)
+        self.assertEqual([(x["s"], x["w"], x["d"]) for x in fired], [("AAPL", "SL", "S"), ("NVDA", "TP", "B")])
+        self.assertEqual(fired[0]["r"], -110.0); self.assertEqual(fired[1]["r"], 155.0); self.assertEqual(fired[1]["k"], "BC")
+        self.assertEqual(sorted(pf["demo"]["pos"]), ["MSFT", "TSLA"])
+        self.assertEqual(pf["demo"]["cash"], round(1000 + 10 * 189 - 5 * 119, 2))
+        self.assertEqual(pf["u"], 99); self.assertEqual(len(pf["demo"]["tr"]), 2)
+
+    def test_run(self):
+        rows = [{"user_id": "u1", "updated_at": "2026-12-20T20:00:00+00:00",
+                 "portfolio": {"demo": {"cash": 0, "pos": {"AAPL": {"q": 1, "p": 200, "tp": 210}}, "tr": []}}},
+                {"user_id": "u2", "updated_at": "x", "portfolio": {"demo": {"pos": {"AAPL": {"q": 1, "p": 200}}}}},
+                {"user_id": "u3", "updated_at": "x", "portfolio": None}]
+        subs = [{"endpoint": "a", "user_id": "u1", "sub": {"endpoint": "a"}, "prefs": {}}]
+        patched, sent = [], []
+        def rest(url, key, path, method="GET", data=None):
+            if method == "PATCH": patched.append((path, data)); return None
+            if path.startswith("watchlists"): return rows
+            if path.startswith("push_subs"): self.assertIn("user_id=in.(u1)", path); return subs
+            self.fail(path)
+        n = self.p.run_demo_stops(self.cfg, rest=rest, send=lambda sub, m, k: sent.append(m) or 201, quotes=lambda s: {"AAPL": 211.0})
+        self.assertEqual(n, 1)
+        self.assertEqual(len(patched), 1)
+        self.assertIn("user_id=eq.u1", patched[0][0]); self.assertIn("updated_at=eq.2026-12-20T20%3A00%3A00%2B00%3A00", patched[0][0])
+        self.assertEqual(patched[0][1]["portfolio"]["demo"]["pos"], {})
+        self.assertIn("Take Profit", sent[0]["title"]); self.assertTrue(sent[0]["url"].endswith("#s=AAPL"))
+
+    def test_nothing_to_watch(self):
+        n = self.p.run_demo_stops(self.cfg, rest=lambda *a, **k: [{"user_id": "u", "portfolio": {"demo": {"pos": {}}}}],
+                                  quotes=lambda s: self.fail("no quotes needed"))
+        self.assertEqual(n, 0)
+
+
 class TestStorePush(unittest.TestCase):
     """Store apps: FCM token from the service account (signed JWT), message shape, routing by subscription kind."""
     def test_fcm(self):
