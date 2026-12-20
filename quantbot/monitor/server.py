@@ -111,7 +111,7 @@ class Scheduler:
                  "news": lambda: TN.job_tgnews(store, self.cfg),
                  "indices": lambda: C.job_indices(store, self.cfg, self.price_provider),
                  "econ": lambda: EC.job_econ(store, self.cfg),
-                 "earn": lambda: ER.job_earn(store, client, self.cfg),
+                 "earn": lambda: ER.job_earn(store, client, self.cfg, est=self.price_provider),
                  "reports": lambda: C.job_reports(client, store, self.cfg)}[job]()
             store.job_end(job, True, n, f"{n} new rows")
         except Exception as exc:  # noqa: BLE001 - a failing job must not kill the bot

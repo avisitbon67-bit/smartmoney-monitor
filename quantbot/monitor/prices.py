@@ -81,6 +81,39 @@ class YFinancePrices:
                     out[s] = (float(c.iloc[-1]), pd.Timestamp(c.index[-1]).isoformat())
         return out
 
+    def estimates(self, symbol: str) -> dict:
+        """Analysts' consensus (Yahoo): EPS and revenue for the quarter being reported (0q), the next quarter (+1q)
+        and the current fiscal year (0y). Taken before the report, since Yahoo rolls 0q forward right after it."""
+        import yfinance as yf  # lazy
+
+        t, out = yf.Ticker(symbol), {}
+        for attr, pre in (("earnings_estimate", "eps"), ("revenue_estimate", "rev")):
+            try:
+                df = getattr(t, attr)
+            except Exception:  # noqa: BLE001
+                continue
+            if df is None or getattr(df, "empty", True) or "avg" not in df.columns:
+                continue
+            for per, suf in (("0q", ""), ("+1q", "_next"), ("0y", "_year")):
+                if per in df.index and pd.notna(df.loc[per, "avg"]):
+                    out[pre + suf] = float(df.loc[per, "avg"])
+        return out
+
+    def eps_estimate_reported(self, symbol: str, day: str) -> float | None:
+        """The EPS consensus of a report that is already out (Yahoo keeps it in earnings_dates)."""
+        import yfinance as yf  # lazy
+
+        try:
+            df = yf.Ticker(symbol).get_earnings_dates(limit=8)
+        except Exception:  # noqa: BLE001
+            return None
+        if df is None or df.empty or "EPS Estimate" not in df.columns:
+            return None
+        for ts, r in df.iterrows():
+            if abs((pd.Timestamp(ts).tz_localize(None).normalize() - pd.Timestamp(day)).days) <= 3 and pd.notna(r["EPS Estimate"]):
+                return float(r["EPS Estimate"])
+        return None
+
     def calendar(self, symbol: str) -> str | None:
         """Next earnings date (YYYY-MM-DD) or None."""
         import yfinance as yf  # lazy

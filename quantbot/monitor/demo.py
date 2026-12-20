@@ -286,15 +286,17 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
     mon_e = t_et + timedelta(days=(7 - t_et.weekday()) % 7 if t_et.weekday() >= 5 else -t_et.weekday())
     demo_sum = {"h": "הכנסות שיא ברבעון, החברה העלתה את התחזית לשנה (demo)", "rev": "$24.6B", "rev_yoy": "+12%",
                 "eps": "$2.18", "eps_note": "מותאם", "guide": "הכנסות של $25.5B–$26.0B ברבעון הבא (demo)",
-                "pts": ["צמיחה במגזר הענן (demo)", "שולי רווח גולמי של 46% (demo)", "רכישה חוזרת של מניות בהיקף $10B (demo)"], "tone": "pos"}
+                "pts": ["צמיחה במגזר הענן (demo)", "שולי רווח גולמי של 46% (demo)", "רכישה חוזרת של מניות בהיקף $10B (demo)"], "tone": "pos",
+                "rev_usd": 24.6e9, "eps_adj": 2.18, "g_period": "q", "g_rev_lo": 25.5e9, "g_rev_hi": 26.0e9}
+    demo_est = {"rev": 24.1e9, "eps": 2.19, "rev_next": 25.4e9}
     rows = []
     for i, sym in enumerate(syms):
         d = mon_e + timedelta(days=(i % 5) + (7 if i >= 20 else 0))
         done = d < t_et or (d == t_et and i % 2 == 0)
         rows.append((sym, d.isoformat(), f"demo-{i}" if done else None, "https://www.sec.gov/" if done else None,
                      d.isoformat() if done else None, json.dumps(demo_sum, ensure_ascii=False) if done and i % 3 else None,
-                     d.isoformat() + "T21:00:00Z" if done else None))
-    store.db.executemany("INSERT OR REPLACE INTO earn_events VALUES (?,?,?,?,?,?,?)", rows)
+                     d.isoformat() + "T21:00:00Z" if done else None, json.dumps(demo_est), None))
+    store.db.executemany("INSERT OR REPLACE INTO earn_events VALUES (?,?,?,?,?,?,?,?,?)", rows)
     store.db.commit()
 
     # indices, futures, forex, commodities and crypto (made-up values; demo only)
