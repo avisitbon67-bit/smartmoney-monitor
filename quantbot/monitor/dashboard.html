@@ -2,6 +2,11 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
+<!-- start the connections the app needs while the page is still loading -->
+<link rel="preconnect" href="https://xzdgzpgijnvzygcmsjly.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js">
+<link rel="dns-prefetch" href="https://www.instagram.com">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e6eef9">
 <meta name="color-scheme" content="light only">
@@ -417,6 +422,9 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .vcard{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}
 .vth{position:relative;display:block;aspect-ratio:9/16;border-radius:16px;overflow:hidden;border:1.5px solid #fff;box-shadow:var(--shadow);
   background:linear-gradient(150deg,#dbe6f6,#b9cde9) center/cover no-repeat}
+.vth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* phone: three videos to a row */
+@media (max-width:619px){ .vgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .vth{border-radius:12px} .vplay svg{width:30px;height:30px} .vcap{font-size:11.5px;-webkit-line-clamp:2} .vdt{font-size:10.5px} }
 .vplay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,transparent 55%,#0b143066)}
 .vplay svg{width:44px;height:44px;fill:#fff;filter:drop-shadow(0 2px 6px #0007);opacity:.92}
 .vcap{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -701,14 +709,31 @@ async function load(){
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
 const MPATH = n => n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
-async function sget(path){
+/* data files are kept on this device (per account) and shown at once; the fresh copy follows in the background */
+const DC = "lord-data-v1";
+let CUID = "anon";
+const ckey = p => "https://lord.cache/" + CUID + "/" + p;
+async function cgetT(p){ try { if (!("caches" in window)) return null; const r = await (await caches.open(DC)).match(ckey(p)); return r ? await r.text() : null; } catch(e) { return null; } }
+function cputT(p, t){ try { if ("caches" in window) caches.open(DC).then(c => c.put(ckey(p), new Response(t, {headers:{"content-type":"application/json"}}))).catch(()=>{}); } catch(e) {} }
+function cclear(){ try { if ("caches" in window) caches.delete(DC); } catch(e) {} try { for (const k of Object.keys(localStorage)) if (k.startsWith("lord_sub_")) localStorage.removeItem(k); } catch(e) {} }
+async function sgetT(path){
   const {data, error} = await sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
   if (error || !data) return null;
-  return JSON.parse(await data.text());
+  return await data.text();
+}
+async function sget(path){ const t = await sgetT(path); if (t) cputT(path, t); return t ? JSON.parse(t) : null; }
+/* cached copy now (if any); when the fresh one differs, onFresh(fresh) */
+async function sgetFast(path, onFresh){
+  const c = await cgetT(path);
+  const f = sgetT(path).then(t => { if (!t) return null; cputT(path, t); if (c !== null && t !== c && onFresh) onFresh(JSON.parse(t)); return t; }).catch(() => null);
+  if (c !== null) { try { return JSON.parse(c); } catch(e) {} }
+  const t = await f; return t ? JSON.parse(t) : null;
 }
 async function part(name){
   if (P[name]) return P[name];
-  if (MEMBERS) { if (LEVEL < partLevel(name)) return null; const j = await sget(MPATH(name)); if (j) P[name] = j; return j; }
+  if (MEMBERS) { if (LEVEL < partLevel(name)) return null;
+    const j = await sgetFast(MPATH(name), fresh => { P[name] = fresh; const t = tab; setTimeout(() => { if (t === tab && D) view(); }, 0); });
+    if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
     if (name === "search") return EMBED.search || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
@@ -725,22 +750,24 @@ async function initAuth(){
   await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
   sb = window.supabase.createClient(AUTH.url, AUTH.anon, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
   sb.auth.onAuthStateChange((ev, s) => {
+    if (ev === "INITIAL_SESSION") { session = s; return; }      // start-up: loadMembers is already running
     const changed = (s && s.user && s.user.id) !== (session && session.user && session.user.id);
     session = s;
     if (ev === "PASSWORD_RECOVERY") { authView = "newpass"; tab = "account"; }
     if (changed && ev === "SIGNED_IN") afterLogin = true;
-    if (changed || ev === "PASSWORD_RECOVERY") { for (const k in P) delete P[k]; (changed && ev === "SIGNED_IN" ? freshRole() : Promise.resolve()).then(loadMembers); }
+    if (changed || ev === "PASSWORD_RECOVERY") { for (const k in P) delete P[k]; if (changed) cclear(); (changed && ev === "SIGNED_IN" ? freshRole() : Promise.resolve()).then(loadMembers); }
   });
   session = (await sb.auth.getSession()).data.session;
-  await freshRole();
+  freshRole().then(ch => { if (ch) { for (const k in P) delete P[k]; loadMembers(); } });
 }
 /* the role can change after sign-in (owner workflow): ask the server, and refresh the token once so storage rules see it */
 async function freshRole(){
   if (!session) return;
   try { const u = (await sb.auth.getUser()).data.user;
     if (u && (u.app_metadata||{}).role !== (session.user.app_metadata||{}).role) {
-      const r = await sb.auth.refreshSession(); if (r.data && r.data.session) session = r.data.session; }
+      const r = await sb.auth.refreshSession(); if (r.data && r.data.session) { session = r.data.session; return true; } }
   } catch(e) {}
+  return false;
 }
 function levelOf(row){
   if (!row || row.status !== "active") return 0;
@@ -750,17 +777,38 @@ async function loadMembers(){
   try {
     await initAuth();
     subRow = null; LEVEL = 0; OWNER = isOwnerAcct(session);
-    if (session) { const r = await sb.from("subscriptions").select("*").maybeSingle(); subRow = r.data || null; LEVEL = OWNER ? 3 : levelOf(subRow); await wlPull(); await pushLoad(); }
-    if (afterLogin && session) { afterLogin = false; tab = LEVEL || OWNER ? "overview" : "plans"; }
-    const base = await sget("free/base.json");
-    if (!base) throw new Error("no data");
-    if (UI && base.ui_version && base.ui_version !== UI) {
-      let tried = ""; try { tried = sessionStorage.getItem("ui_reload") || ""; } catch(e) {}
-      if (tried !== base.ui_version) { try { sessionStorage.setItem("ui_reload", base.ui_version); } catch(e) {}
-        location.replace(location.pathname + "?v=" + base.ui_version); return; }
+    CUID = session ? session.user.id : "anon";
+    const skey = "lord_sub_" + CUID;
+    if (session) {          // the plan: last known one at once, the server's answer right after (it decides)
+      try { subRow = JSON.parse(localStorage.getItem(skey) || "null"); } catch(e) {}
+      LEVEL = OWNER ? 3 : levelOf(subRow);
+      const fresh = sb.from("subscriptions").select("*").maybeSingle().then(r => {
+        const row = r.data || null; try { localStorage.setItem(skey, JSON.stringify(row)); } catch(e) {}
+        const lv = OWNER ? 3 : levelOf(row); subRow = row;
+        if (lv !== LEVEL) { LEVEL = lv; for (const k in P) delete P[k]; loadMembers(); }
+      }).catch(() => {});
+      if (!subRow && !OWNER) { await fresh; }
+      wlPull().then(() => { if (tab === "watch" && D) view(); });
+      pushLoad().then(() => { if (tab === "account" && D) view(); });
     }
-    const core = LEVEL >= 3 ? await sget("pro/core.json") : null;
-    D = Object.assign({scores:{}, tech:{}, fundamentals:{}, options:[], alerts:[], insider_summary:{}, earnings_cal:{}, sector_medians:{}}, base, core || {});
+    if (afterLogin && session) { afterLogin = false; tab = LEVEL || OWNER ? "overview" : "plans"; }
+    const uiCheck = b => {
+      if (!(UI && b && b.ui_version && b.ui_version !== UI)) return false;
+      let tried = ""; try { tried = sessionStorage.getItem("ui_reload") || ""; } catch(e) {}
+      if (tried === b.ui_version) return false;
+      try { sessionStorage.setItem("ui_reload", b.ui_version); } catch(e) {}
+      location.replace(location.pathname + "?v=" + b.ui_version); return true;
+    };
+    const merge = (b, c) => { D = Object.assign({scores:{}, tech:{}, fundamentals:{}, options:[], alerts:[], insider_summary:{}, earnings_cal:{}, sector_medians:{}}, b, c || {}); };
+    let cb = null, cc = null;
+    const upd = () => { if (cb) { merge(cb, cc); render(); } };
+    const [base, core] = await Promise.all([
+      sgetFast("free/base.json", b => { if (uiCheck(b)) return; cb = b; upd(); }),
+      LEVEL >= 3 ? sgetFast("pro/core.json", c => { cc = c; upd(); }) : Promise.resolve(null)]);
+    if (!base) throw new Error("no data");
+    if (uiCheck(base)) return;
+    cb = cb || base; cc = cc || core;           // a fresh copy may already have arrived
+    merge(cb, cc);
     $("#loginbtn").hidden = !!session;
     $("#state").classList.remove("off");
     const qs = new URLSearchParams(location.search);
@@ -1462,7 +1510,7 @@ async function videos(){
   const n = more.vids || 24;
   return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.videos}</svg>סרטונים<span class="r">${VIDS.length} סרטונים</span></div>
     <div class="vgrid">${VIDS.slice(0, n).map((v,i)=>`<button class="vcard" data-vid="${i}" aria-label="${esc((v.caption||"סרטון").slice(0,80))}">
-      <span class="vth" ${v.thumb?`style="background-image:url('${esc(v.thumb)}')"`:""}><span class="vplay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>
+      <span class="vth">${v.thumb?`<img src="${esc(v.thumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:""}<span class="vplay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>
       <span class="vcap">${esc((v.caption||"").split("\n")[0].slice(0,110)) || "סרטון"}</span><span class="vdt num">${v.ts?dm(v.ts.slice(0,10)):""}</span></button>`).join("")}</div>
     ${VIDS.length > n ? `<button class="more" data-more="vids">עוד סרטונים ▾</button>` : ""}</section>`;
 }
@@ -2052,7 +2100,7 @@ document.addEventListener("submit", async e => {
   authMsg = null;
   if (f.id === "f-login" || f.id === "f-register") { afterLogin = true; if (session) loadMembers(); }
 });
-document.addEventListener("click", async e => { if (e.target.id === "logout" && sb) { await sb.auth.signOut(); tab = "account"; } });
+document.addEventListener("click", async e => { if (e.target.id === "logout" && sb) { cclear(); await sb.auth.signOut(); tab = "account"; } });
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-delacct]"); if (!b || !sb || !session) return;
   const k = b.dataset.delacct;
