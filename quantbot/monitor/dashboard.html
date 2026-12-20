@@ -826,6 +826,39 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 .tourbtn:focus-visible,.tourskip:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
 .tourwel{text-align:center}.tourwel img{width:54px;height:auto;margin:2px auto 8px;display:block;filter:drop-shadow(0 4px 8px #6b4e0f44)}
 @media (prefers-reduced-motion:reduce){.tourhole,.tourbub{transition:none}}html.a11y-still .tourhole,html.a11y-still .tourbub{transition:none}
+/* ---------- ה-AI קונה: model portfolio, stock in focus, screens, events, analysts ---------- */
+.aih{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.aih .big{font-size:40px;font-weight:800;letter-spacing:-1.2px;line-height:1}
+.aih .vs{font-size:13.5px;color:var(--sub);line-height:1.5}.aih .vs b{color:var(--ink,#0f172a)}
+.aibadge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:#5b21b6;background:#efe9ff;border:1px solid #d9ccff;border-radius:999px;padding:2px 9px}
+.aichart{width:100%;height:auto;display:block;margin:8px 0 4px;overflow:visible}
+.aichart .g{stroke:#c9d6ea;stroke-width:1;stroke-dasharray:3 4}
+.aichart text{font-size:11px;fill:#6b7a93}
+.ailg{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-bottom:10px}.ailg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:5px}
+.aistats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}
+.aistats div{background:#ffffffa8;border:1px solid #fff;border-radius:12px;padding:9px 10px}.aistats small{display:block;font-size:11.5px;color:var(--sub)}.aistats b{font-size:17px}
+.aisub{font-size:15px;font-weight:700;margin:14px 0 4px;display:flex;align-items:center;gap:8px}.aisub .r{margin-inline-start:auto;font-size:12px;color:var(--sub);font-weight:600}
+.aiwhy{font-size:12.5px;color:#334155;line-height:1.5;margin-top:3px;white-space:normal}
+.aiside{font-size:11px;font-weight:800;border-radius:6px;padding:1px 7px;margin-inline-end:6px}.aiside.buy{background:#dff6ea;color:#087a52}.aiside.sell{background:#fde7eb;color:#b2253b}
+.aiblur{filter:blur(5px);pointer-events:none;user-select:none}
+.aihow{margin-top:12px;font-size:12.5px;color:var(--sub);line-height:1.65}.aihow summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:32px;display:flex;align-items:center}
+.aihow ul{margin:4px 0 0;padding-inline-start:18px}
+.aifo{display:flex;gap:12px;align-items:flex-start}.aifo .av{width:48px;height:48px;font-size:12px}
+.aifo h3{margin:0;font-size:20px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.aifo h3 small{font-size:13px;color:var(--sub);font-weight:500}
+.aifo p{margin:6px 0 8px;font-size:14px;line-height:1.6}
+.aitags{display:flex;flex-wrap:wrap;gap:6px}.aitags span{font-size:11.5px;font-weight:600;color:#0549de;background:#eaf1ff;border:1px solid #cfe0ff;border-radius:999px;padding:2px 9px}
+.aiscr{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 6px;margin-inline:-2px}
+.aiscr>div{flex:0 0 min(84%,320px);scroll-snap-align:start;background:#ffffffb3;border:1px solid #fff;border-radius:16px;padding:12px 12px 6px;box-shadow:0 6px 18px -12px #1f6fff55}
+.aiscr h4{margin:0;font-size:16px}.aiscr p{margin:2px 0 6px;font-size:12px;color:var(--sub);line-height:1.45;min-height:34px}
+.aiscr .row{padding:8px 0}.aiscr .row:last-child{border-bottom:0}
+.aiscr .lk{font-size:12.5px;color:var(--sub);padding:10px 0;display:flex;align-items:center;gap:6px;border-top:1px dashed #c3d2e8}
+.aiscr .lk button{margin-inline-start:auto}
+.aiev{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px}
+.aiev button{flex:0 0 170px;text-align:start;background:#ffffffb3;border:1px solid #fff;border-radius:14px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer;min-height:96px;display:flex;flex-direction:column;gap:4px}
+.aiev small{font-size:11.5px;color:var(--sub)}.aiev b{font-size:14px;line-height:1.35}
+.aiev .k{font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 7px;align-self:flex-start}.aiev .k.e{background:#eef2ff;color:#3730a3}.aiev .k.r{background:#fff4e5;color:#b45309}
+.airat .ch{font-size:12.5px;color:#334155}
+@media (min-width:920px){.aiscr>div{flex-basis:300px}.aigrid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}.aigrid>.sec{margin:0}}
 </style>
 </head>
 <body>
@@ -879,7 +912,7 @@ const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_met
 let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -906,10 +939,11 @@ const IC = {
   analyses:'<path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/><circle cx="19" cy="8" r="1.4"/>',
   earn:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 17v-3M12 17v-6M15 17v-4"/>',
   econ:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="M7 14h2M11 14h2M15 14h2M7 17.5h2M11 17.5h2"/>',
+  ai:'<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
   calc:'<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4"/>',
   course:'<path d="M3 8.5 12 4l9 4.5-9 4.5z"/><path d="M7 10.5V15c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.5M21 8.5V14"/>',
   account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
-const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["news","חדשות"],["videos","סרטונים"],["econ","יומן כלכלי"],["calc","מחשבונים"],["analyses","ניתוחים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["earn","דוחות"],["track","ביצועים"],["course","הקורס"]]
+const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["ai","ה-AI קונה"],["news","חדשות"],["videos","סרטונים"],["econ","יומן כלכלי"],["calc","מחשבונים"],["analyses","ניתוחים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["earn","דוחות"],["track","ביצועים"],["course","הקורס"]]
   .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
@@ -1114,8 +1148,8 @@ function moreSheet(lock){
   const label = k => k === "more" ? "סטטוס הבוט" : have.get(k);
   const row = k => { used.add(k); return `<button data-tab="${k}" role="menuitem" class="${k===tab?"on":""}">${ic(k==="more"?MX_IC.bot:IC[k])}<span class="lb">${label(k)}</span>${lock(k)}${cv}</button>`; };
   const pick = ks => ks.filter(k => have.has(k));
-  const quick = pick(["econ","calc","analyses","course"]);
-  const groups = [["עדכונים",["news","videos","earn"]],["הכסף החכם",["insiders","inst","options"]],["ניתוח מניות",["tech","fund","track"]]]
+  const quick = pick(["ai","econ","calc","course"]);
+  const groups = [["עדכונים",["news","videos","analyses","earn"]],["הכסף החכם",["insiders","inst","options"]],["ניתוח מניות",["tech","fund","track"]]]
     .map(([t,ks]) => [t, pick(ks)]);
   quick.forEach(k => used.add(k)); groups.forEach(([,ks]) => ks.forEach(k => used.add(k)));
   const rest = SECTIONS.map(([k]) => k).filter(k => !used.has(k) && k !== "account" && k !== "more");   // a new section never gets lost
@@ -1142,7 +1176,7 @@ const SOC_IC = {
   tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'};
 function tabs(){
   const el = $("#tabs");
-  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn") { el.hidden = true; return; }   // legal pages: no chips
+  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai") { el.hidden = true; return; }   // legal pages: no chips
   if (tab === "videos") {        // the videos section: the owner's social profiles instead of the sector chips
     const so = (D && D.social) || {};
     const links = [["instagram","Instagram", so.instagram && `https://www.instagram.com/${so.instagram}/`],
@@ -1178,7 +1212,7 @@ function render(){
 async function view(){
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
-              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView}[tab];
+              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView}[tab];
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
@@ -2146,6 +2180,84 @@ function econView(){
     ${body}
     <div class="note">מקור: ${esc(E.source||"Forex Factory")}, עדכון אחרון ${E.fetched?new Date(E.fetched).toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}. מידת ההשפעה היא הערכה של המקור. המידע לצורך מעקב בלבד ואינו המלצה.</div></section>`;
 }
+/* ---------- ה-AI קונה: free taste (ai_lite), all of it in pro (ai). Not investment advice. ---------- */
+let aiScr = null, aiRat = "up";
+const AI_START = 100000;
+function aiChart(nav){
+  const P = (nav || []).filter(r => r[1] != null);
+  if (P.length < 2) return `<div class="empty">הגרף יופיע אחרי כמה ימי מסחר.</div>`;
+  const W = 600, H = 170, pad = 6, vals = P.flatMap(r => [r[1], r[2]]).filter(v => v != null);
+  let lo = Math.min(...vals, AI_START), hi = Math.max(...vals, AI_START); const sp = (hi - lo) || 1; lo -= sp * .08; hi += sp * .08;
+  const x = i => pad + i * (W - 2 * pad) / (P.length - 1), y = v => H - 18 - (v - lo) / (hi - lo) * (H - 30);
+  const line = k => P.map((r,i) => r[k] == null ? "" : `${i && P[i-1][k] != null ? "L" : "M"}${x(i).toFixed(1)},${y(r[k]).toFixed(1)}`).join("");
+  const up = P[P.length-1][1] >= AI_START, col = up ? "#0a8f5c" : "#d2475d";
+  const area = `M${x(0)},${H-18}` + P.map((r,i)=>`L${x(i).toFixed(1)},${y(r[1]).toFixed(1)}`).join("") + `L${x(P.length-1)},${H-18}Z`;
+  const yb = y(AI_START).toFixed(1);
+  return `<svg class="aichart" viewBox="0 0 ${W} ${H}" role="img" aria-label="ביצועי תיק ה-AI מול S&P 500">
+    <defs><linearGradient id="aig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    <line class="g" x1="0" x2="${W}" y1="${yb}" y2="${yb}"/>
+    <path d="${area}" fill="url(#aig)"/><path d="${line(2)}" fill="none" stroke="#8a97ad" stroke-width="2" stroke-dasharray="5 4"/>
+    <path d="${line(1)}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round"/>
+    <text x="2" y="${H-3}" text-anchor="start" direction="ltr">${dm(P[0][0])}</text><text x="${W-2}" y="${H-3}" text-anchor="end" direction="ltr">${dm(P[P.length-1][0])}</text></svg>`;
+}
+const aiLock = (what) => MEMBERS ? `<div class="lk">🔒 ${what}<button class="cta sm" data-goto="${session ? "plans" : "account"}">${session ? "לפרו" : "הרשמה"}</button></div>` : `<div class="lk">🔒 ${what} – במסלול פרו</div>`;
+const aiVal = (f, v) => f === "usd" ? `<span class="num pos">${usd(v)}</span>` : f === "sc" ? `<span class="num ${cls(v)}">${(v>0?"+":"")+v.toFixed(2)}</span>` : `<span class="num ${cls(v)}">${pct(v,1)}</span>`;
+function aiView(){
+  const full = !(GATE && LEVEL < 3), A = (full ? D.ai : null) || D.ai_lite || D.ai || {};
+  const pf = A.pf || {}, nm = s => esc(((D.companies||{})[s]||{}).title || "");
+  if (!pf.start && !(A.screens||[]).length) return `<div class="wall"><div class="ic">✨</div><h2>ה-AI קונה – בקרוב</h2><p>התיק של ה-AI ייפתח בריצה הבאה של הבוט, והביצועים יימדדו מאותו יום.</p></div>`;
+  const since = pf.start ? `${pf.start.slice(8,10)}.${pf.start.slice(5,7)}.${pf.start.slice(0,4)}` : "";
+  const beat = pf.ret != null && pf.spy_ret != null ? pf.ret - pf.spy_ret : null;
+  const tr = (t) => `<div class="row" data-sym="${esc(t.s)}"><div class="av">${esc(t.s)}</div><div class="nm"><div class="t"><span class="aiside ${t.side}">${t.side==="buy"?"קנה":"מכר"}</span>${esc(t.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${dm(t.d)}</span></div>
+      <div class="aiwhy">${esc(t.why||"")}</div></div><div class="v"><div class="a">${t.side==="sell" ? `<span class="num ${cls(t.ret)}">${pct(t.ret,1)}</span>` : `<span class="num">$${px2(t.px)}</span>`}</div><div class="b">${t.side==="sell" ? "תשואה" : "מחיר קנייה"}</div></div></div>`;
+  const nav = pf.nav && pf.nav.length ? pf.nav[pf.nav.length-1][1] : AI_START;
+  const HL = pf.hold||[], hN = more.aih ? HL.length : 5;
+  const hold = full ? `<div class="list">${HL.slice(0, hN).map(h => `<div class="row" data-sym="${esc(h.s)}"><div class="av">${esc(h.s)}</div><div class="nm"><div class="t">${esc(h.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${nm(h.s)}</span></div>
+        <div class="aiwhy">${esc(h.why || (h.tags||[]).join(" · "))}</div><div class="s">מאז ${dm(h.since)} · ${pc0(h.val/nav)} מהתיק</div></div>
+        <div class="v"><div class="a"><span class="num ${cls(h.ret)}">${pct(h.ret,1)}</span></div><div class="b num">$${px2(h.last)}</div></div></div>`).join("") || '<div class="empty">התיק עוד ריק. הקניות הראשונות ייעשו בתחילת השבוע.</div>'}</div>${HL.length > hN ? `<button class="more" data-more="aih">עוד ${HL.length - hN} מניות ▾</button>` : ""}`
+    : `<div class="list aiblur" aria-hidden="true">${Array.from({length: Math.min(3, pf.n||3)}, (_, i) => `<div class="row"><div class="av">····</div><div class="nm"><div class="t">מניה ${i+1}</div><div class="aiwhy">בעלי עניין קונים · מגמה עולה</div></div><div class="v"><div class="a num pos">+0.0%</div></div></div>`).join("")}</div>${lockMini(3, `${pf.n||0} המניות שה-AI מחזיק עכשיו, וכל קנייה חדשה`)}`;
+  const TL = (pf.trades||[]).slice(0, full ? 40 : 6), tN = more.ait ? TL.length : 5, trades = TL.slice(0, tN);
+  const pfCard = `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.ai}</svg>תיק ה-AI<span class="r"><span class="aibadge">✨ מנוהל לבד</span></span></div>
+    <div class="aih"><div class="big num ${cls(pf.ret)}">${pct(pf.ret,1)}</div><div class="vs">מאז ${since}<br>S&amp;P 500 באותה תקופה: <b class="num ${cls(pf.spy_ret)}">${pct(pf.spy_ret,1)}</b></div></div>
+    ${aiChart(pf.nav)}<div class="ailg"><span><i style="background:${(pf.ret||0)>=0?"#0a8f5c":"#d2475d"}"></i>תיק ה-AI</span><span><i style="background:#8a97ad"></i>S&amp;P 500</span></div>
+    <div class="aistats"><div><small>מול המדד</small><b class="num ${cls(beat)}">${beat==null?"–":pct(beat,1)}</b></div><div><small>מניות בתיק</small><b class="num">${pf.n??0}/10</b></div><div><small>נסגרו ברווח</small><b class="num">${pf.closed ? `${pf.wins}/${pf.closed}` : "–"}</b></div></div>
+    <div class="aisub">מה ה-AI מחזיק עכשיו</div>${hold}
+    ${trades.length ? `<div class="aisub">${full ? "עסקאות אחרונות" : "עסקאות שנסגרו"}<span class="r">${full ? "" : "ברווח ובהפסד"}</span></div><div class="list">${trades.map(tr).join("")}</div>${TL.length > tN ? `<button class="more" data-more="ait">עוד ${TL.length - tN} עסקאות ▾</button>` : ""}` : ""}
+    <details class="aihow"><summary>איך ה-AI בוחר?</summary><ul>
+      <li>התיק התחיל ב-${since} עם 100,000$ וירטואליים. אין כאן כסף אמיתי.</li>
+      <li>פעם בשבוע הבוט מדרג את כל המניות במעקב לפי הציון המשולב: בעלי עניין, קרנות, אופציות חריגות, דוחות ומגמה. מניה נכנסת רק אם יש לה נתונים לפחות משני מקורות של כסף חכם.</li>
+      <li>הוא מחזיק עד 10 מניות, כל אחת בכ-10% מהתיק. מניה שיוצאת מ-20 הראשונות נמכרת. מניה שירדה 15% ממחיר הקנייה נמכרת מיד.</li>
+      <li>המחירים הם מחירי הסגירה האחרונים, בלי עמלות. הביצועים נמדדים רק מיום ההשקה, בלי בדיקה לאחור.</li>
+      <li>ה-AI כותב בעברית את הסיבה לכל עסקה, רק לפי הנתונים. זו המחשה, לא ייעוץ השקעות ולא המלצה לקנות או למכור.</li></ul></details></section>`;
+  const f = A.focus;
+  const foCard = f ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>מניה בפוקוס<span class="r">${dm(f.d)}</span></div>
+    <div class="aifo" data-sym="${esc(f.s)}" style="cursor:pointer"><div class="av">${esc(f.s)}</div><div style="flex:1;min-width:0"><h3>${esc(f.s)} <small>${esc(f.n||"")}</small></h3>
+      <div class="num" style="font-size:14px">${f.px!=null?"$"+px2(f.px):""} <span class="${cls(f.ret_1d)}">${pct(f.ret_1d)}</span></div>
+      <p>${esc(f.text||"")}</p><div class="aitags">${(f.tags||[]).map(t=>`<span>${esc(t)}</span>`).join("")}</div></div></div></section>` : "";
+  const SC = A.screens || [];
+  if (!aiScr && SC.length) aiScr = SC[0].k;
+  const scCard = SC.length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.tech}</svg>סריקות מוכנות<span class="r">החליקו ←</span></div>
+    <div class="aiscr">${SC.map(s => `<div><h4>${esc(s.t)}</h4><p>${esc(s.d)}</p><div class="list">${(s.rows||[]).slice(0, full ? 5 : 2).map(r => `<div class="row" data-sym="${esc(r.s)}"><div class="nm"><div class="t">${esc(r.s)}</div><div class="s">${nm(r.s)}</div></div><div class="v"><div class="a">${aiVal(s.f, r.v)}</div></div></div>`).join("") || '<div class="empty" style="padding:10px 0">אין כרגע מניות שעומדות בתנאים</div>'}</div>
+      ${!full && s.n > 2 ? aiLock(`עוד ${s.n - 2} מניות`) : full && s.n > 5 ? `<div class="note" style="padding:6px 0 8px">${s.n} מניות עומדות בתנאים</div>` : ""}</div>`).join("")}</div></section>` : "";
+  const now = Date.now(), wk = now + 7*864e5;
+  const ev = ((D.econ||{}).events||[]).filter(e => (e.imp === "high" || e.imp === "medium") && Date.parse(e.t) > now && Date.parse(e.t) < wk)
+    .map(e => ({t: Date.parse(e.t), html: `<button data-tab="econ"><span class="k e">כלכלי</span><small>${new Date(e.t).toLocaleString("he-IL",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Jerusalem"})}</small><b>${impBars(e.imp)}${esc(e.he||e.en)}</b></button>`}))
+    .concat((A.earn||[]).map(e => ({t: Date.parse(e.d+"T21:00:00Z"), html: `<button data-sym="${esc(e.s)}"><span class="k r">דוח</span><small>${new Date(e.d+"T12:00:00Z").toLocaleDateString("he-IL",{weekday:"short",day:"2-digit",month:"2-digit"})}</small><b>${esc(e.s)}</b><small>${esc(e.n||"")}</small></button>`})))
+    .sort((a,b) => a.t - b.t).slice(0, 14);
+  const evCard = ev.length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.cal}</svg>אירועים בשבוע הקרוב<span class="r"><button class="pill" data-tab="econ" style="min-height:32px;padding:4px 12px">יומן מלא</button></span></div><div class="aiev">${ev.map(e=>e.html).join("")}</div></section>` : "";
+  const R = (A.ratings||[]), RL = {up:"שדרוגים", down:"שנמוכים", init:"סיקור חדש"};
+  const RR = full ? R.filter(r => r.a === aiRat) : R;
+  const ratRow = r => `<div class="row" data-sym="${esc(r.s)}"><div class="av">${esc(r.s)}</div><div class="nm"><div class="t">${esc(r.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${esc(r.firm)}</span></div>
+      <div class="ch">${r.fr ? `${esc(r.fr)} ← ` : ""}<b class="${r.a==="down"?"neg":r.a==="up"?"pos":""}">${esc(r.to)}</b> · ${dm(r.d)}</div></div>
+      <div class="v"><div class="a">${r.tgt ? `<span class="num">$${px2(r.tgt)}</span>` : "–"}</div><div class="b">${r.up!=null ? `<span class="num ${cls(r.up)}">${pct(r.up,1)}</span> אפסייד` : "יעד מחיר"}</div></div></div>`;
+  const ratCard = R.length ? `<section class="sec airat"><div class="sech"><svg viewBox="0 0 24 24">${IC.fund}</svg>דירוגי אנליסטים<span class="r">14 יום</span></div>
+    ${full ? pills(Object.entries(RL).map(([k,l]) => [k, `${l} ${R.filter(r=>r.a===k).length}`]), "airat", aiRat) : ""}
+    <div class="list">${RR.slice(0, full ? (more.air ? 40 : 8) : 3).map(ratRow).join("") || '<div class="empty">אין שינויים בשבועיים האחרונים</div>'}</div>${full && !more.air && RR.length > 8 ? `<button class="more" data-more="air">עוד ${Math.min(40, RR.length) - 8} ▾</button>` : ""}
+    ${!full && (A.rn||0) > 3 ? `<div class="aiscr" style="display:block;overflow:visible">${aiLock(`עוד ${A.rn - 3} שינויי דירוג`)}</div>` : ""}</section>` : "";
+  return `<div class="aigrid"><div>${pfCard}</div><div>${foCard}${evCard}</div></div>${scCard}${ratCard}
+    <div class="note">תיק וירטואלי להמחשה. הנתונים בהשהיה של כ-15 דקות ומבוססים על מידע פומבי (SEC, Yahoo). אין כאן ייעוץ השקעות או המלצה לקנות או למכור, וביצועי עבר לא מבטיחים ביצועים בעתיד.</div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-airat]"); if (!b) return; aiRat = b.dataset.airat; more.air = 0; view(); });
 /* ---------- calculators: free for everyone; the numbers stay on this device (lord_calc) ---------- */
 const CALC_TABS = [["grow","ריבית דריבית"],["goal","יעד חיסכון"],["trade","רווח והפסד לעסקה"],["size","גודל פוזיציה"]];
 const CALC_DEF = {tab:"grow", cur:"ils",

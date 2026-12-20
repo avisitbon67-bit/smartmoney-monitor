@@ -317,3 +317,66 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
         drift = (v - walk[-1]) / 39                  # the line ends at the last value
         spark[s] = [float(f"{w + drift * i:.5g}") for i, w in enumerate(walk)]
     store.kv_set("spark", spark)
+
+
+def build_demo_ai(store: MonitorStore, cfg: MonitorConfig, today: date | None = None, seed: int = 11) -> None:
+    """"ה-AI קונה" on MADE-UP data: the model portfolio replayed over the demo's last ~3 months, a stock in
+    focus and analysts' rating changes."""
+    import pandas as pd
+
+    from . import ideas
+    from .payload import build_parts
+    rnd = random.Random(seed + 7)
+    today = today or date.today()
+    core = build_parts(store, cfg, today=today, demo=True, with_track=False)["core"]
+    closes = store.closes(since=(today - timedelta(days=140)).isoformat())
+    days = sorted({d.date() for c in closes.values() for d in c.index})[-65:]
+    st = None
+    noise = {s: rnd.gauss(0, 0.12) for s in core["scores"]}
+    for d in days:
+        ts = pd.Timestamp(d)
+        tech = {s: {"close": float(c["close"].loc[:ts].iloc[-1])} for s, c in closes.items() if len(c["close"].loc[:ts])}
+        sc = {s: {**v, "total": (v["total"] + noise[s] + rnd.gauss(0, 0.05)) if v.get("total") is not None else None}
+              for s, v in core["scores"].items()}
+        spy = (tech.get("SPY") or {}).get("close")
+        st, _ = ideas.rebalance_pf(st, sc, tech, spy, d)
+        st["start"] = days[0].isoformat()
+    buy_why = ["שני דירקטורים קנו מניות בשוק הפתוח בכ-1.2 מיליון דולר, והמניה נסחרת מעל הממוצע של 200 יום.",
+               "בשוק האופציות נרשמו קניות חריגות של Calls, ושתי קרנות גדולות הגדילו את ההחזקה ברבעון האחרון.",
+               "המנכ\"ל קנה מניות לראשונה מזה שנה, והדוח האחרון הראה צמיחה בהכנסות וברווח התפעולי.",
+               "המניה חזקה מהסקטור שלה ב-3 החודשים האחרונים, ובעלי עניין קונים ולא מוכרים.",
+               "קרנות 13F נכנסו לפוזיציה חדשה, והמגמה הטכנית עולה עם נפח מסחר גבוה מהממוצע.",
+               "ציון בעלי העניין הוא מהגבוהים ברשימה: שלושה קונים שונים בחודש האחרון."]
+    sell_why = ["הציון המשולב ירד אחרי שבעלי עניין מכרו מניות והמגמה נחלשה.",
+                "המניה יצאה מ-20 המובילות: הקרנות הקטינו החזקות והאופציות התהפכו ל-Puts.",
+                "המגמה הטכנית נשברה מתחת לממוצע של 50 יום, והכסף החכם כבר לא תומך.",
+                "הדוח האחרון היה חלש מהקודם, והציון ירד מתחת לסף ההחזקה."]
+    for t in st["trades"]:
+        if not t["why"].startswith("עצירת"):
+            t["why"] = rnd.choice(buy_why if t["side"] == "buy" else sell_why) + " (נתוני דוגמה)"
+    for s, h in st["hold"].items():
+        h["why"] = next((t["why"] for t in st["trades"] if t["s"] == s and t["side"] == "buy"), h["why"])
+    store.kv_set("ai_pf", st)
+    held = set(st["hold"])
+    opts = {o["symbol"]: o for o in core.get("options") or []}
+    fs = ideas.pick_focus(core["scores"], core["tech"], core.get("insider_summary") or {}, opts, held)
+    if fs:
+        store.kv_set("ai_focus", {"d": today.isoformat(), "s": fs, "sc": core["scores"][fs]["total"],
+                                  "tags": ideas.tags_of(core["scores"][fs], "buy"),
+                                  "text": f"שלושה בעלי עניין ב-{fs} קנו מניות בשוק הפתוח בשבועיים האחרונים, ובשוק האופציות נרשמו "
+                                          "הימורים חריגים על עלייה. המניה במגמה עולה ונמצאת כ-4% מתחת לשיא השנתי. (נתוני דוגמה)"})
+    ideas.ensure_schema(store)
+    firms = ["Morgan Stanley", "Goldman Sachs", "JPMorgan", "Citi", "Bank of America", "UBS", "Barclays", "Jefferies",
+             "Wells Fargo", "Piper Sandler", "Raymond James", "Evercore ISI"]
+    moves = {"up": [("Hold", "Buy"), ("Neutral", "Outperform"), ("Equal-Weight", "Overweight"), ("Sell", "Neutral")],
+             "down": [("Buy", "Hold"), ("Outperform", "Neutral"), ("Overweight", "Equal-Weight"), ("Neutral", "Underperform")],
+             "init": [("", "Buy"), ("", "Overweight"), ("", "Neutral"), ("", "Outperform")]}
+    syms = [s for s in core["tech"] if s in core["companies"]]
+    for a, n in (("up", 14), ("down", 9), ("init", 7)):
+        for s in rnd.sample(syms, n):
+            fr, to = rnd.choice(moves[a])
+            px = core["tech"][s]["close"]
+            tgt = round(px * (1 + (rnd.uniform(0.08, 0.35) if a != "down" else rnd.uniform(-0.12, 0.08))))
+            store.db.execute("INSERT OR REPLACE INTO analyst_actions VALUES (?,?,?,?,?,?,?,?)",
+                             (s, (today - timedelta(days=rnd.randint(0, 9))).isoformat(), rnd.choice(firms), a, fr, to, tgt, None))
+    store.db.commit()
