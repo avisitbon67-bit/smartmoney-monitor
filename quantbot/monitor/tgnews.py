@@ -32,12 +32,11 @@ CHANNELS = (("interactiveil", "אינטראקטיב ישראל", False), ("Tradi
 KEEP = 200
 RULES = 2          # bump when the news check changes: posts of the checked channels are judged again
 FEATURE_RULES = 3  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
-FEATURE_TEXT = ('ידיעה היא רק דיווח על משהו שקרה או פורסם עכשיו: נתון כלכלי, החלטת ריבית, דוח של חברה, עסקה, הנפקה, תנועה חדה במחיר, '
-                'הודעה רשמית או אירוע עם תאריך. אינם ידיעה: כתבות מגזין, כתבות עומק, טורי דעה, פרשנות, ניתוחי מגמות ארוכות טווח, '
-                'כתבות הסבר או לימוד, רשימות וטיפים, וכותרות בסגנון "מה X יודעים", "למה", "איך", "כל מה שצריך לדעת", "הגל ש..." או תחזיות כלליות. '
-                'דוגמאות לכתבות (לא ידיעות): "מה מנהלים יודעים על בכירים שמוכרים לפני נפילות", "הגל הדמוגרפי שמגיע עכשיו לכלכלה האמריקאית". '
-                'דיווח על אירוע, החלטה, נתון או תמחור שוק של היום או של מחר הוא ידיעה. בספק, זו ידיעה. ')
-MODEL = "claude-haiku-5-5"
+FEATURE_TEXT = ('כתבה שלא מציגים היא כתבת מגזין כללית שלא קשורה לחברה, נייר ערך או אירוע מסוים: מגמות ארוכות טווח בחברה או בכלכלה, '
+                'התנהגות של משקיעים או מנהלים באופן כללי, הסברים ולימוד, טורי דעה כלליים. '
+                'דוגמאות: "מה מנהלים יודעים על בכירים שמוכרים לפני נפילות", "הגל הדמוגרפי מגיע עכשיו לכלכלה האמריקאית". '
+                'כל מה שעוסק בחברה, מניה, סקטור, מדד, נתון, החלטה, עסקה, המלצת אנליסט, תמחור שוק או אירוע מסוים הוא ידיעה, '
+                'גם אם הכותרת בסגנון "מדוע" או "מה". בספק, זו ידיעה. ')
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tg_news (id INTEGER PRIMARY KEY, ts TEXT, headline TEXT, summary TEXT,
@@ -195,6 +194,23 @@ def classify_features(items: list[dict], key: str) -> set[str]:
         return set()
 
 
+RESTORE = ("ההסכם של רדיט עם גוגל בספירה לאחור: מדוע בסיטי אופטימיים?", "בנק אוף אמריקה: ירידות דצמבר נתפסות כאות קנייה",
+           "פקיעת אופציות בהיקף שיא עשויה לבחון את הראלי בוול סטריט", "מדוע השוק מתמחר את מיקרון במכפיל נמוך מ-5?",
+           "המיזוג בין טסלה ל-SpaceX עוד לא הוכרע", "דיסני מהמרת 700 מיליון דולר על הנוקמים; המשקיעים בוחנים רשת ביטחון",
+           "7 המופלאות: מרחק משיא ומכפיל רווח", "השבוע: דוחות אורקל, מיקרון ונייק ומדד המחירים בישראל",
+           "מדד PCE בארה״ב וסגירה מוקדמת לפני חג המולד", "השוק מתמחר העלאת ריבית בארה״ב מחר")
+
+
+def restore_once(store: MonitorStore) -> int:
+    if store.kv_get("news_restore") == 1:
+        return 0
+    n = store.db.execute(f"UPDATE tg_posts SET keep=1 WHERE headline IN ({','.join('?' * len(RESTORE))})", RESTORE).rowcount
+    store.db.commit()
+    store.kv_set("news_restore", 1)
+    print(f"news: {n} posts restored", flush=True)
+    return n
+
+
 def recheck_features(store: MonitorStore, key: str, classify=classify_features) -> int:
     """Once per FEATURE_RULES: hide stored feature stories (keep=0). Returns how many were hidden."""
     if not key or store.kv_get("news_features") == FEATURE_RULES:
@@ -218,6 +234,7 @@ def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai
                channels=CHANNELS, classify=classify_features) -> int:
     ensure_schema(store)
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    restore_once(store)
     recheck_features(store, key, classify)
     if key and store.kv_get("news_rules") != RULES:   # the check changed: judge the mixed channels' posts again
         for ch, _n, judge in channels:
