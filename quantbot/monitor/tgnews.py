@@ -31,10 +31,12 @@ CHANNELS = (("interactiveil", "אינטראקטיב ישראל", False), ("Tradi
             ("Bizportal_il", "ביזפורטל", True))
 KEEP = 200
 RULES = 2          # bump when the news check changes: posts of the checked channels are judged again
-FEATURE_RULES = 1  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
+FEATURE_RULES = 2  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
 FEATURE_TEXT = ('ידיעה היא רק דיווח על משהו שקרה או פורסם עכשיו: נתון כלכלי, החלטת ריבית, דוח של חברה, עסקה, הנפקה, תנועה חדה במחיר, '
                 'הודעה רשמית או אירוע עם תאריך. אינם ידיעה: כתבות מגזין, כתבות עומק, טורי דעה, פרשנות, ניתוחי מגמות ארוכות טווח, '
-                'כתבות הסבר או לימוד, רשימות וטיפים, וכותרות בסגנון "מה X יודעים", "למה", "איך", "כל מה שצריך לדעת", "הגל ש..." או תחזיות כלליות. ')
+                'כתבות הסבר או לימוד, רשימות וטיפים, וכותרות בסגנון "מה X יודעים", "למה", "איך", "כל מה שצריך לדעת", "הגל ש..." או תחזיות כלליות. '
+                'דוגמאות לכתבות (לא ידיעות): "מה מנהלים יודעים על בכירים שמוכרים לפני נפילות", "הגל הדמוגרפי שמגיע עכשיו לכלכלה האמריקאית". '
+                'בספק, אם אין בפוסט אירוע מסוים שקרה היום או אתמול, זו כתבה. ')
 MODEL = "claude-haiku-5-5"
 
 SCHEMA = """
@@ -174,8 +176,8 @@ def summarise(post: dict, key: str, judge: bool = False) -> dict | None:
 def classify_features(items: list[dict], key: str) -> set[str]:
     """One call for up to 40 stored posts: the keys of those that are feature stories, not news. Empty on failure."""
     lines = "\n".join(f'{i["key"]}\t{i["headline"]}\t{(i["summary"] or "")[:200]}' for i in items)
-    prompt = (FEATURE_TEXT + "לכל שורה (מזהה, כותרת, תקציר) קבע אם היא כתבה ולא ידיעה. "
-              'החזר JSON בלבד: {"features": ["מזהה", ...]} עם המזהים של הכתבות בלבד.\n\n' + lines)
+    prompt = (FEATURE_TEXT + "לכל שורה (מזהה, טאב, כותרת, טאב, תקציר) קבע אם היא כתבה ולא ידיעה. "
+              'החזר JSON בלבד: {"features": ["מזהה", ...]} עם המזהים של הכתבות בלבד, בדיוק כמו שהם מופיעים בתחילת השורה.\n\n' + lines)
     body = json.dumps({"model": MODEL, "max_tokens": 1500, "messages": [{"role": "user", "content": prompt}]}).encode()
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
         "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
@@ -185,7 +187,9 @@ def classify_features(items: list[dict], key: str) -> set[str]:
         txt = "".join(b.get("text", "") for b in js.get("content", []) if b.get("type") == "text")
         m = re.search(r"\{.*\}", txt, re.S)
         got = json.loads(m.group(0)).get("features") or [] if m else []
-        return {str(k) for k in got} & {i["key"] for i in items}
+        out = {str(k).strip() for k in got} & {i["key"] for i in items}
+        print(f"news feature check: {len(items)} posts, {len(got)} marked, {len(out)} matched", flush=True)
+        return out
     except Exception as exc:  # noqa: BLE001  (never echo the request: it carries the key)
         print(f"news feature check failed: {type(exc).__name__}", flush=True)
         return set()
