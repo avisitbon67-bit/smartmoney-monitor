@@ -41,9 +41,10 @@ CATS = {
     "options":  (3, True, "אופציות חריגות"),
     "reports":  (3, True, "דוחות"),
     "price":    (0, True, "התראת מחיר"),     # the member's own price alerts (run_price_alerts), any plan
+    "demo":     (0, True, "תיק דמה"),        # stop loss / take profit reached in the practice portfolio (run_demo_stops)
 }
 TAB = {"econ": "econ", "videos": "videos", "analyses": "analyses", "news": "news", "insiders": "insiders", "watch": "watch",
-       "inst": "inst", "options": "options", "reports": "earn", "price": "watch"}
+       "inst": "inst", "options": "options", "reports": "earn", "price": "watch", "demo": "watch"}
 APP = "https://avisitbon67-bit.github.io/smartmoney-monitor/"
 PLAN_LEVEL = {"news": 1, "insiders": 2, "pro": 3}
 
@@ -342,6 +343,94 @@ def run_price_alerts(cfg, rest=_rest, send=_send, quotes=_yahoo_quotes) -> int:
             if s["user_id"] != a["user_id"] or s["endpoint"] in gone or (s.get("prefs") or {}).get("price") is False:
                 continue
             if send(s["sub"], msg, priv) in (404, 410):     # the device unsubscribed: forget it
+                gone.add(s["endpoint"])
+                rest(cfg.url, cfg.service_key, "push_subs?endpoint=eq." + urllib.parse.quote(s["endpoint"], safe=""), "DELETE")
+    return len(hits)
+
+
+# ---------- practice portfolio: stop loss / take profit while the app is closed ----------
+def demo_stops(pf: dict, px: dict, now_ms: int) -> list[dict]:
+    """Close every practice position whose stop loss or take profit the price reached (the whole position, at that
+    price), the same way the app does. Changes ``pf`` in place and returns the trades. Shorts have negative shares:
+    their stop loss is above the price and their take profit below it."""
+    d = pf.get("demo") if isinstance(pf, dict) else None
+    pos = d.get("pos") if isinstance(d, dict) else None
+    if not isinstance(pos, dict):
+        return []
+    fired = []
+    for sym, o in list(pos.items()):
+        try:
+            q, avg = float(o["q"]), float(o["p"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        sl, tp, p = o.get("sl"), o.get("tp"), px.get(sym)
+        if not q or not p or not (sl or tp):
+            continue
+        long_ = q > 0
+        if sl and (p <= sl if long_ else p >= sl):
+            w = "SL"
+        elif tp and (p >= tp if long_ else p <= tp):
+            w = "TP"
+        else:
+            continue
+        d["cash"] = round(float(d.get("cash") or 0) + q * p, 2)
+        del pos[sym]
+        x = {"t": now_ms, "s": sym, "d": "S" if long_ else "B", "q": abs(q), "p": round(p, 4), "r": round((p - avg) * q, 2), "w": w}
+        if not long_:
+            x["k"] = "BC"
+        fired.append(x)
+    if fired:
+        d["tr"] = (fired[::-1] + [t for t in (d.get("tr") or []) if isinstance(t, dict)])[:200]
+        pf["u"] = now_ms
+    return fired
+
+
+def stop_message(x: dict) -> dict:
+    kind = "Take Profit" if x["w"] == "TP" else "Stop Loss"
+    act = "השורט נסגר" if x.get("k") == "BC" else "נמכרו"
+    r = x["r"]
+    return {"title": f"{kind} הופעל: {x['s']}",
+            "body": f"תיק הדמה: {act}, {x['q']:g} מניות ב-${x['p']:,.2f}. רווח/הפסד: {'+' if r >= 0 else '-'}${abs(r):,.2f}.",
+            "url": APP + "#s=" + urllib.parse.quote(x["s"]), "tag": "stop-" + x["s"]}
+
+
+def run_demo_stops(cfg, rest=_rest, send=_send, quotes=_yahoo_quotes) -> int:
+    """Every run: the practice portfolios that have a stop loss or take profit, against the latest price (Yahoo,
+    ~15 min delayed). A reached one closes the position in the member's saved portfolio and is pushed to their
+    devices once. The write only lands if the member did not save in the meantime (updated_at unchanged)."""
+    if not cfg.enabled:
+        return 0
+    import time
+    rows = rest(cfg.url, cfg.service_key, "watchlists?select=user_id,portfolio,updated_at&portfolio=not.is.null&limit=10000") or []
+    def risky(r):
+        pf = r.get("portfolio")
+        pos = ((pf.get("demo") or {}).get("pos") or {}) if isinstance(pf, dict) else {}
+        return isinstance(pos, dict) and any(isinstance(o, dict) and (o.get("sl") or o.get("tp")) for o in pos.values())
+    want = [r for r in rows if risky(r)]
+    if not want:
+        return 0
+    px = quotes(sorted({s for r in want for s in r["portfolio"]["demo"]["pos"]}))
+    now_ms, hits = int(time.time() * 1000), []
+    for r in want:
+        pf = r["portfolio"]
+        fired = demo_stops(pf, px, now_ms)
+        if not fired:
+            continue
+        path = ("watchlists?user_id=eq." + urllib.parse.quote(r["user_id"], safe="")
+                + "&updated_at=eq." + urllib.parse.quote(str(r["updated_at"]), safe=""))
+        rest(cfg.url, cfg.service_key, path, "PATCH", {"portfolio": pf, "updated_at": now_utc()})
+        hits += [(r["user_id"], x) for x in fired]
+    if not hits:
+        return 0
+    users = sorted({u for u, _ in hits})
+    subs = rest(cfg.url, cfg.service_key, "push_subs?select=endpoint,user_id,sub,prefs&user_id=in.(" + ",".join(users) + ")") or []
+    priv, gone = vapid_keys(cfg.service_key)[0], set()
+    for uid, x in hits:
+        msg = stop_message(x)
+        for s in subs:
+            if s["user_id"] != uid or s["endpoint"] in gone or (s.get("prefs") or {}).get("demo") is False:
+                continue
+            if send(s["sub"], msg, priv) in (404, 410):
                 gone.add(s["endpoint"])
                 rest(cfg.url, cfg.service_key, "push_subs?endpoint=eq." + urllib.parse.quote(s["endpoint"], safe=""), "DELETE")
     return len(hits)

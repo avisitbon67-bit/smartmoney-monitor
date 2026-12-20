@@ -2024,7 +2024,7 @@ function delPanel(){
   return `<section class="sec"><div class="sech">מחיקת חשבון</div>${body}${DEL.msg?`<div class="msg err">${esc(DEL.msg)}</div>`:""}</section>`;
 }
 /* ---------- push notifications: one switch per category; videos and analyses always on ---------- */
-const PUSH_CATS = [["price","התראות מחיר שהגדרתם בעמוד המניה",0,true],["econ","יומן כלכלי: כחצי שעה לפני אירוע בהשפעה גבוהה",0,true],["videos","סרטונים חדשים",1,false],["analyses","ניתוחים חדשים",1,false],["news","חדשות",1,true],
+const PUSH_CATS = [["price","התראות מחיר שהגדרתם בעמוד המניה",0,true],["demo","תיק דמה: Stop Loss ו-Take Profit שהופעלו",0,true],["econ","יומן כלכלי: כחצי שעה לפני אירוע בהשפעה גבוהה",0,true],["videos","סרטונים חדשים",1,false],["analyses","ניתוחים חדשים",1,false],["news","חדשות",1,true],
   ["insiders","בעלי עניין",2,true],["watch","התיק שלי",2,true],["inst","מוסדיים",3,true],["options","אופציות חריגות",3,true],["reports","דוחות: סיכום של דוח חדש",3,true]];
 let PUSH = {on:false, prefs:{}, busy:false, msg:""};
 /* inside the App Store / Google Play app (Capacitor shell): native push through Firebase Cloud Messaging */
@@ -2180,7 +2180,8 @@ async function wlPull(){
     if (r.error) r = await sb.from("watchlists").select("symbols").maybeSingle();     // before the portfolio column exists
     const remote = r.data && Array.isArray(r.data.symbols) ? r.data.symbols : [];
     const merged = [...new Set(remote.concat(WL))].slice(0,100), rp = r.data && r.data.portfolio, ru = (rp && rp.u) || 0;
-    if (ru > (PF.u || 0)) { PF = pfClean(rp); lsSet("lord_pf", JSON.stringify(PF)); }       // the account's copy is newer (another device)
+    if (ru > (PF.u || 0)) { const lu = PF.u || 0; PF = pfClean(rp); lsSet("lord_pf", JSON.stringify(PF));   // the account's copy is newer (another device, or the bot)
+      PF_FIRED = PF.demo.tr.filter(x => x.w && x.t > lu).concat(PF_FIRED).slice(0, 5); }                  // stops the bot closed while the app was away
     WL = merged; wlStore(); if (merged.length !== remote.length || (PF.u || 0) > ru) acctPush();
   } catch(e) {}
 }
@@ -2385,7 +2386,7 @@ async function pfDemo(){
       <div class="pfbtns"><button class="wbtn" data-pftrade="">+ קנייה חדשה</button></div></section>
     ${tr ? `<section class="sec"><div class="sech">עסקאות אחרונות<span class="r">${real ? `רווח ממומש <b class="num ${cls(real)}">${d$(real, 1)}</b>` : `${d.tr.length}`}</span></div><div class="list">${tr}</div></section>` : ""}
     <button class="pfreset" data-pfreset="1">איפוס תיק הדמה</button>
-    <div class="foot">תיק דמה לתרגול בלבד: ${d$(d.start).replace(".00", "")} וירטואליים, בלי עמלות, במחיר האחרון (בהשהיה של כ-15 דקות). שורט שומר בצד מזומן בגובה שוויו. Stop Loss ו-Take Profit נבדקים מול המחיר האחרון כשפותחים את תיק הדמה או את עמוד המניה, וכשהם מופעלים נסגרת כל ההחזקה (או כל השורט) במחיר הזה. התיק נשמר במכשיר הזה${MEMBERS ? " ובחשבון שלכם" : ""}. זה לא ייעוץ ולא המלצה.</div>`;
+    <div class="foot">תיק דמה לתרגול בלבד: ${d$(d.start).replace(".00", "")} וירטואליים, בלי עמלות, במחיר האחרון (בהשהיה של כ-15 דקות). שורט שומר בצד מזומן בגובה שוויו. Stop Loss ו-Take Profit נבדקים מול המחיר האחרון כל כמה דקות${MEMBERS ? " (גם כשהאפליקציה סגורה, למנויים מחוברים, עם התראה לטלפון)" : ""}, וכשהם מופעלים נסגרת כל ההחזקה (או כל השורט) במחיר הזה. התיק נשמר במכשיר הזה${MEMBERS ? " ובחשבון שלכם" : ""}. זה לא ייעוץ ולא המלצה.</div>`;
 }
 /* the box on the stock page */
 function spPf(){

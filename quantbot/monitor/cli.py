@@ -245,6 +245,11 @@ def cmd_cloud_run(args) -> int:
                 print(f"price alerts: {run_price_alerts(sb)} reached")
             except Exception as exc:  # noqa: BLE001
                 print(f"price alerts: failed ({type(exc).__name__})")
+            try:                                 # stop loss / take profit in the members' practice portfolios
+                from .push import run_demo_stops
+                print(f"demo stops: {run_demo_stops(sb)} reached")
+            except Exception as exc:  # noqa: BLE001
+                print(f"demo stops: failed ({type(exc).__name__})")
         else:
             export_site(store, cfg, args.out)
             print(f"public mode: site written to {args.out}")
