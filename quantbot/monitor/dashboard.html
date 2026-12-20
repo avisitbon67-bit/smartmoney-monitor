@@ -599,6 +599,66 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 }
 @media (min-width:1180px) and (max-height:820px){ .rail button{min-height:38px;font-size:14px} }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ---------- home screen: clocks, index cards, live news, big buys ---------- */
+.clockbar{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1.5px solid #ffffffe6;border-radius:var(--r-panel);background:var(--glass);box-shadow:var(--shadow)}
+.hclk{flex:none;display:flex;flex-direction:column;line-height:1.1;padding-inline-end:10px;border-inline-end:1px solid #bacbe1aa}
+.hclk .cl{font-size:11.5px;font-weight:700;color:var(--sub)}.hclk b{font-size:21px;font-weight:800;letter-spacing:-.3px;margin-top:2px}
+.mst{flex:0 1 auto;display:flex;align-items:center;gap:9px;padding:6px 11px 6px 12px;border-radius:13px;background:#ffffffa8;box-shadow:inset 0 0 0 1px #d3deee;min-width:0}
+.mst b{display:block;font-size:13.5px;font-weight:800}.mst small{display:block;font-size:11.5px;color:var(--sub);font-weight:600;white-space:nowrap}
+.mst .d{width:10px;height:10px;border-radius:50%;flex:none;background:#8a96a8}
+.mst.open .d{background:#12a46c;box-shadow:0 0 0 0 #12a46c99;animation:pulse 1.8s infinite}.mst.open b{color:var(--pos)}
+.mst.pre .d,.mst.post .d{background:#d59a1e}.mst.pre b,.mst.post b{color:var(--acc)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #12a46c88}70%{box-shadow:0 0 0 8px #12a46c00}100%{box-shadow:0 0 0 0 #12a46c00}}
+@media (max-width:380px){.hclk b{font-size:18px}.mst small{white-space:normal}.clockbar{gap:7px;padding:8px 9px}.hclk{padding-inline-end:7px}}
+.icards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-inline:calc(-1 * var(--pad));padding:2px var(--pad) 6px}
+.icards::-webkit-scrollbar{display:none}
+.icard{scroll-snap-align:start;border:1.5px solid #ffffffe6;border-radius:17px;background:var(--glass);box-shadow:var(--shadow);padding:11px 12px 8px;min-width:0}
+.ich{display:flex;align-items:baseline;justify-content:space-between;gap:6px}.ich b{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ich span{font-size:12px;font-weight:800;white-space:nowrap}
+.icv{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:3px}.icv b{font-size:19px;font-weight:800;letter-spacing:-.3px}.icv span{font-size:12px;font-weight:800;white-space:nowrap}
+.spk{display:block;width:100%;height:40px;margin-top:6px;overflow:visible}
+.spk .ln{fill:none;stroke:#53627a;stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.spk .ar{fill:#53627a;opacity:.08}.spk .bl{stroke:#8fa3c0;stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.spk.pos .ln{stroke:var(--pos)}.spk.pos .ar{fill:var(--pos);opacity:.12}.spk.neg .ln{stroke:var(--neg)}.spk.neg .ar{fill:var(--neg);opacity:.1}
+@media (min-width:1180px){.icards{margin-inline:0;padding:2px 0 4px;overflow:visible;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}.icv b{font-size:17px}.ftag{display:none}}
+.live{display:inline-flex;align-items:center;gap:5px;color:var(--neg);font-weight:800}.live i{width:7px;height:7px;border-radius:50%;background:var(--neg);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.nlist{display:flex;flex-direction:column}
+.nrow{all:unset;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;align-items:start;padding:10px 2px;border-bottom:1px solid #bacbe16e}
+.nrow:last-child{border-bottom:0}
+.nrow .nt{font-size:12.5px;font-weight:800;color:var(--blue);background:#e8f0fc;border-radius:8px;padding:3px 7px;white-space:nowrap;margin-top:1px}
+.nrow .nb b{display:block;font-size:14.5px;font-weight:700;line-height:1.4}.nrow .nb small{display:block;margin-top:3px;font-size:11.5px;color:var(--sub);font-weight:700;direction:ltr;text-align:right}
+.lockmini{display:flex;align-items:center;gap:12px;padding:14px;border:1px dashed #a9bcd8;border-radius:14px;background:#f9fbff8a}
+.lockmini .ic{font-size:24px}.lockmini div{flex:1}.lockmini b{display:block;font-size:14px}.lockmini span{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}
+.cta.sm{width:auto;padding:9px 14px;font-size:13px;border-radius:11px;flex:none}
+.enext{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px;padding:2px 4px;border-radius:10px}
+.etop{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:var(--sub);white-space:nowrap;overflow:hidden}
+.enext .et{color:var(--blue)}
+@media (max-width:560px){ .clockbar{flex-wrap:wrap;row-gap:8px} .mst{margin-inline-start:auto}
+  .enext{order:3;flex-basis:100%;flex-direction:row;align-items:center;gap:8px;padding:8px 2px 0;border-top:1px solid #bacbe1aa;border-radius:0}
+  .enext b{flex:1;-webkit-line-clamp:1} .enext .etop{flex:none} }
+.enext b{font-size:13px;font-weight:800;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ihead{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--sub);padding:0 4px;margin-bottom:-6px;flex-wrap:wrap}
+button.icard{all:unset;box-sizing:border-box;cursor:pointer;display:block;scroll-snap-align:start;border:1.5px solid #ffffffe6;border-radius:17px;background:var(--glass);box-shadow:var(--shadow);padding:11px 12px 8px;min-width:0}
+button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px solid #0959e8}
+.ftag{font-size:10.5px;font-weight:800;color:var(--blue);background:#e8f0fc;border-radius:6px;padding:1px 5px;flex:none}
+.ago{font-weight:600}
+.nnew{display:inline-block;font-size:10.5px;font-weight:800;color:#fff;background:var(--neg);border-radius:6px;padding:1px 6px;margin-inline-end:6px;vertical-align:2px}
+.nrow.mine .nb small em{font-style:normal;color:var(--blue);background:#e8f0fc;border-radius:5px;padding:0 4px}
+.nrow.tease{cursor:default}
+@media (max-width:619px){.hometop .bbp .stage{--bh:112px;min-height:190px}}
+.fq{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:#ffffffa8;box-shadow:inset 0 0 0 1px #d3deee}
+.fq>div{display:flex;align-items:baseline;gap:10px}.fq b{font-size:22px;font-weight:800}.fq span{font-weight:800}
+.secpick{display:inline-flex;align-items:center;gap:4px}
+.secpick select{font:inherit;font-size:12.5px;font-weight:700;color:var(--tab);border:1px solid #c9d7ea;border-radius:10px;background:#ffffffc0;padding:5px 8px;max-width:150px;cursor:pointer}
+.secpick select.on{color:#fff;background:var(--blue);border-color:var(--blue)}
+.secx{all:unset;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;font-size:12px;font-weight:800;color:var(--sub);background:#ffffffc0;box-shadow:inset 0 0 0 1px #c9d7ea}
+.secbar{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--sub);padding:0 4px}
+.mktwide:empty{display:none}
+@media (min-width:620px){
+  .ovtop>.nfeed{display:flex;flex-direction:column}
+  .ovtop>.nfeed .nlist{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-inline-end:4px}
+}
 </style>
 </head>
 <body>
@@ -738,7 +798,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : "pro/" + n + ".json";
+const MPATH = n => n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
 /* data files are kept on this device (per account) and shown at once; the fresh copy follows in the background */
 const DC = "lord-data-v1";
 let CUID = "anon";
@@ -765,13 +825,13 @@ async function part(name){
     const j = await sgetFast(MPATH(name), fresh => { P[name] = fresh; const t = tab; setTimeout(() => { if (t === tab && D) view(); }, 0); });
     if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
-    if (name === "search") return EMBED.search || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url, {cache:"no-cache"}); if (!r.ok) return null; P[name] = await r.json();   /* revalidate: GitHub Pages caches files for 10 minutes */ return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "search" || n === "course" ? 0 : n === "news" || n === "videos" || n === "analyses" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "search" || n === "course" || n === "wpx" ? 0 : n === "news" || n === "videos" || n === "analyses" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -882,10 +942,15 @@ function tabs(){
     el.innerHTML = links.map(([k,l,u])=>`<a class="soc ${k}" href="${esc(u)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24">${SOC_IC[k]}</svg>${l}</a>`).join("");
     el.hidden = !links.length; return;
   }
-  el.hidden = false;
-  const all = [["all","הכול"]].concat(D.sectors.map(s=>[s.key,s.name]));
-  el.innerHTML = all.map(([k,l])=>`<button data-sec="${k}" class="${sector===k?"on":""}">${esc(l)}</button>`).join("");
+  el.hidden = true; el.innerHTML = "";      // the sector filter moved into the sections it filters (secPick)
 }
+/* the sector filter, inside each section it affects: a compact picker, and a chip to clear it */
+const SEC_TABS = new Set(["insiders","inst","options","tech","fund"]);
+function secPick(){
+  const all = [["all","כל הסקטורים"]].concat(((D && D.sectors) || []).map(s => [s.key, s.name]));
+  return `<span class="secpick"><select data-secsel="1" aria-label="סינון לפי סקטור" class="${sector!=="all"?"on":""}">${all.map(([k,l]) => `<option value="${k}" ${sector===k?"selected":""}>${esc(l)}</option>`).join("")}</select>${sector!=="all" ? `<button class="secx" data-sec="all" aria-label="ביטול הסינון לפי סקטור">✕</button>` : ""}</span>`;
+}
+const secBar = () => `<div class="secbar"><span>סקטור</span>${secPick()}</div>`;
 function mkt(){
   const m = D.market || {};
   const RL = {risk_on:"שוק חיובי",risk_off:"שוק שלילי",neutral:"שוק מעורב"};
@@ -909,7 +974,7 @@ async function view(){
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
-  if (t === tab) { $("#view").innerHTML = html; fitOv(); }
+  if (t === tab) { $("#view").innerHTML = (SEC_TABS.has(t) && !(GATE && LEVEL < (NEED[t]||0)) ? secBar() : "") + html; fitOv(); }
 }
 /* unfolded screen: the two side panels of the overview end at the bottom of the screen (no page scroll to see them) */
 function fitOv(){
@@ -965,11 +1030,8 @@ function overview(){
   const hi7 = (D.alerts||[]).filter(a=>inScope(a.symbol)&&a.date>=since7&&a.severity==="high");
   const cnt = c => hi7.filter(a=>TYPE_CTX(a.type)===c).length;
   const cat = (k, lbl) => `<button class="cat" data-tab="${k}" aria-label="${lbl}: ${cnt(k)} התראות חשובות"><span class="av ${CAT[k][0]}"><svg viewBox="0 0 24 24">${IC[k]}</svg></span><strong>${cnt(k)}</strong><span>${lbl}</span></button>`;
-  return `<div class="ovtop ovlite">
-      ${bullBearPanel()}
-      ${indicesPanel() || (m.label ? `<section class="sec" aria-label="שווקים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, sector)}</section>` : "")}
-    </div>
-    <section class="sec" aria-label="התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.bell}</svg>התראות<span class="r"><span class="badge-blue"><span class="num">${hi7.length}</span> חשובות</span></span></div>
+  return `${homeTop()}
+    <section class="sec" aria-label="התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.bell}</svg>התראות<span class="r">${sector!=="all"?secPick()+" ":""}<span class="badge-blue"><span class="num">${hi7.length}</span> חשובות</span></span></div>
       <div class="cats">${cat("insiders","בעלי עניין")}${cat("inst","מוסדיים")}${cat("options","אופציות")}${cat("fund","דוחות")}</div>
       <div class="repline"><span style="display:flex;gap:7px;align-items:center"><svg viewBox="0 0 24 24">${IC.cal}</svg>דוחות ב-14 יום</span><strong class="num">${ern.length}</strong></div>
       <div class="note">ספירת ההתראות החשובות היא ל-7 הימים האחרונים.</div></section>
@@ -989,7 +1051,7 @@ function bullBearPanel(){
   const F = D.optflow || {}, d = F[sector] || (sector === "all" ? F.all : null);
   const secName = sector === "all" ? "כל השוק" : ((D.sectors||[]).find(x=>x.key===sector)||{}).name || "";
   if (!F.all) return "";
-  const head = `<div class="sech">שוורים מול דובים<span class="r"><span class="period">${esc(secName)}</span></span></div>`;
+  const head = `<div class="sech">שוורים מול דובים<span class="r">${secPick()}</span></div>`;
   if (!d || !(d.bull + d.bear)) return `<section class="sec smart bbp" aria-label="שוורים מול דובים">${head}<div class="empty">אין פעילות חריגה באופציות בסקטור הזה כרגע</div></section>`;
   const bull = d.bull, bear = d.bear, mx = Math.max(bull, bear), t = bull + bear;
   const vb = bull / mx * 100, vs = bear / mx * 100, pb = bull / t * 100;
@@ -1056,14 +1118,180 @@ function indicesPanel(){
     ${pills([["idx","מדדים"],["fut","חוזים עתידיים"],["sec","סקטורים ETF"],["fx","מט\"ח"],["cmd","סחורות"],["cry","קריפטו"]],"idxk",idxKind).replace('class="pills"','class="pills ipills"')}
     <div class="ilist">${L.map(row).join("") || '<div class="empty">אין נתונים עדיין</div>'}</div></section>`;
 }
+/* ---------- home screen: clocks and trading status, index cards with the day's line, live news, the big buys ---------- */
+const NYSE_OFF = new Set(["2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25","2026-06-19","2026-07-03","2026-09-07","2026-11-26","2026-12-25",
+  "2027-01-01","2027-01-18","2027-02-15","2027-03-26","2027-05-31","2027-06-18","2027-07-05","2027-09-06","2027-11-25","2027-12-24"]);
+const NYSE_HALF = new Set(["2026-11-27","2026-12-24","2027-11-26"]);          // closes at 13:00 New York time
+const tzParts = (d, tz) => Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",weekday:"short"})
+  .formatToParts(d).map(p => [p.type, p.value]));
+const hhmm = (d, tz) => d.toLocaleTimeString("he-IL",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+function nyAt(ymd, h, m){                      // the moment it is h:m on that day in New York
+  const [y, mo, d] = ymd.split("-").map(Number), g = Date.UTC(y, mo - 1, d, h, m), p = tzParts(new Date(g), "America/New_York");
+  const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  return new Date(g + (g - shown));
+}
+const tradingDay = ymd => { const wd = new Date(ymd + "T12:00:00Z").getUTCDay(); return wd > 0 && wd < 6 && !NYSE_OFF.has(ymd); };
+const addDay = (ymd, n) => new Date(Date.parse(ymd + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+function mktState(now = new Date()){
+  const p = tzParts(now, "America/New_York"), ymd = `${p.year}-${p.month}-${p.day}`;
+  if (tradingDay(ymd)) {
+    const pre = nyAt(ymd, 4, 0), open = nyAt(ymd, 9, 30), close = nyAt(ymd, NYSE_HALF.has(ymd) ? 13 : 16, 0), post = nyAt(ymd, NYSE_HALF.has(ymd) ? 17 : 20, 0);
+    if (now >= open && now < close) return {k:"open", at:close, half:NYSE_HALF.has(ymd)};
+    if (now >= pre && now < open) return {k:"pre", at:open};
+    if (now >= close && now < post) return {k:"post", at:nextOpen(ymd, true)};
+    if (now < pre) return {k:"closed", at:open};
+  }
+  return {k:"closed", at:nextOpen(ymd, true), off:NYSE_OFF.has(ymd)};
+}
+function nextOpen(ymd, after){ let d = after ? addDay(ymd, 1) : ymd; for (let i = 0; i < 10 && !tradingDay(d); i++) d = addDay(d, 1); return nyAt(d, 9, 30); }
+function untilTxt(at, now = new Date()){
+  const min = Math.max(0, Math.round((at - now) / 60000));
+  if (min < 60) return `${min} דק'`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} ש' ${min % 60 ? (min % 60) + " דק'" : ""}`.trim();
+  const DOW = {Sun:"ראשון",Mon:"שני",Tue:"שלישי",Wed:"רביעי",Thu:"חמישי",Fri:"שישי",Sat:"שבת"};
+  return `יום ${DOW[tzParts(at, "Asia/Jerusalem").weekday]} ב-${hhmm(at, "Asia/Jerusalem")}`;
+}
+function clockInner(){
+  const now = new Date(), s = mktState(now);
+  const far = s.at - now > 24 * 3600e3;
+  const ST = {open:["המסחר פתוח", `${s.half ? "יום מקוצר · " : ""}נסגר בעוד ${untilTxt(s.at, now)}`],
+              pre:["טרום מסחר", `נפתח בעוד ${untilTxt(s.at, now)}`],
+              post:["אחרי המסחר", far ? `נפתח ב${untilTxt(s.at, now)}` : `נפתח בעוד ${untilTxt(s.at, now)}`],
+              closed:[s.off ? "חג בבורסה" : "המסחר סגור", far ? `נפתח ב${untilTxt(s.at, now)}` : `נפתח בעוד ${untilTxt(s.at, now)}`]}[s.k];
+  return `<div class="hclk"><span class="cl">ישראל</span><b class="num">${hhmm(now, "Asia/Jerusalem")}</b></div>
+    <div class="hclk"><span class="cl">ניו יורק</span><b class="num">${hhmm(now, "America/New_York")}</b></div>
+    ${econNext(now)}
+    <div class="mst ${s.k}" role="status"><span class="d" aria-hidden="true"></span><span><b>${ST[0]}</b><small>${ST[1]}</small></span></div>`;
+}
+/* "עודכן לפני X דק'": when the bot last finished that job */
+function agoTxt(job){
+  const j = ((D && D.jobs) || []).find(x => x.job === job && x.finished);
+  if (!j) return "";
+  const min = Math.round((Date.now() - new Date(j.finished)) / 60000);
+  return min < 1 ? "עודכן עכשיו" : min < 60 ? `עודכן לפני ${min} דק'` : min < 24*60 ? `עודכן לפני ${Math.floor(min/60)} ש'` : `עודכן ב-${dm(j.finished.slice(0,10))}`;
+}
+const agoSpan = job => `<span class="ago" data-ago="${job}">${agoTxt(job)}</span>`;
+/* the next US economic event that moves markets (medium or high impact), from the free weekly calendar */
+function econNext(now = new Date()){
+  const E = ((D && D.econ) || {}).events || [], up = E.filter(e => e.t && new Date(e.t) > now);
+  const e = up.find(x => x.imp !== "low") || up[0];
+  if (!e) return "";
+  const at = new Date(e.t), IMP = {high:"גבוהה",medium:"בינונית",low:"נמוכה"};
+  const p = tzParts(at, "Asia/Jerusalem"), q = tzParts(now, "Asia/Jerusalem");
+  const DOW = {Sun:"ראשון",Mon:"שני",Tue:"שלישי",Wed:"רביעי",Thu:"חמישי",Fri:"שישי",Sat:"שבת"};
+  const day = p.day === q.day && p.month === q.month ? "היום" : `יום ${DOW[p.weekday]}`;
+  return `<button class="enext" data-tab="econ" aria-label="האירוע הכלכלי הבא: ${esc(e.he || e.en)}, ${day} ${hhmm(at,"Asia/Jerusalem")}, השפעה ${IMP[e.imp]||""}">
+    <span class="etop"><span class="imp ${esc(e.imp||"low")}" aria-hidden="true" style="margin:0"><i></i><i></i><i></i></span><span class="el">האירוע הבא</span><span class="et num">${day} ${hhmm(at,"Asia/Jerusalem")}</span></span>
+    <b>${esc(e.he || e.en)}</b></button>`;
+}
+const clockBar = () => `<div class="clockbar" id="clockbar" aria-label="שעון, האירוע הכלכלי הבא ומצב המסחר בוול סטריט">${clockInner()}</div>`;
+setInterval(() => { if (document.hidden) return; const c = document.getElementById("clockbar"); if (c) c.innerHTML = clockInner();
+  document.querySelectorAll("[data-ago]").forEach(s => { s.textContent = agoTxt(s.dataset.ago); }); }, 20000);
+
+/* index cards: value, change and the day's line against the previous close (dashed) */
+const CARD_SYMS = ["^GSPC","^NDX","^DJI","^RUT","^VIX","ILS=X","GC=F","CL=F","BTC-USD"];
+const CARD_NAME = {"^GSPC":"S&P 500","^NDX":'נאסד"ק 100',"^DJI":"דאו ג'ונס","^RUT":"ראסל 2000","^VIX":"VIX מדד הפחד","ILS=X":"דולר / שקל","GC=F":"זהב","CL=F":"נפט WTI","BTC-USD":"ביטקוין"};
+function spark(sp, base, k){
+  if (!sp || sp.length < 2) return "";
+  const W = 120, H = 40, all = base != null ? sp.concat([base]) : sp, lo = Math.min(...all), hi = Math.max(...all), r = hi - lo || 1;
+  const y = v => (H - 3 - (v - lo) / r * (H - 6)).toFixed(1), x = i => (i / (sp.length - 1) * W).toFixed(1);
+  const pts = sp.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  return `<svg class="spk ${k}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    ${base != null ? `<line x1="0" x2="${W}" y1="${y(base)}" y2="${y(base)}" class="bl"/>` : ""}
+    <polygon points="0,${H} ${pts} ${W},${H}" class="ar"/><polyline points="${pts}" class="ln"/></svg>`;
+}
+const CARD_FUT = {"^GSPC":"ES=F","^NDX":"NQ=F","^DJI":"YM=F","^RUT":"RTY=F"};      // while Wall Street is closed
+function idxCards(){
+  const I = D.indices || {}, by = {}, grp = {};
+  for (const g of ["idx","fut","fx","cmd","cry"]) for (const r of (I[g] || [])) if (!by[r.s]) { by[r.s] = r; grp[r.s] = g; }
+  const fut = mktState().k !== "open";
+  const L = CARD_SYMS.map(s => { const f = fut && CARD_FUT[s] && by[CARD_FUT[s]]; return f ? {...f, fn: CARD_NAME[s], isf: true} : by[s] && {...by[s], fn: CARD_NAME[s]}; }).filter(Boolean);
+  if (!L.length) return "";
+  return `<div class="ihead"><span>${fut ? "וול סטריט סגורה · מוצגים חוזים עתידיים" : "מדדים ונכסים"}</span><span class="r">${agoTxt("indices") ? agoSpan("indices") : "השהיה של כ-15 דק'"}</span></div>
+    <div class="icards" role="list" aria-label="מדדים ונכסים מרכזיים">${L.map(r => {
+    const k = cls(r.ch), dp = Math.abs(r.v) < 10 ? 4 : 2, base = r.ch != null ? r.v - r.ch : null;
+    const f = x => x.toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp});
+    return `<button class="icard" role="listitem" data-icard="${grp[r.s]}" aria-label="${esc(r.fn||r.n)}${r.isf?" חוזה עתידי":""} ${f(r.v)} ${r.pc==null?"":pct(r.pc)}. פתיחת חלון השווקים">
+      <div class="ich"><b dir="auto">${esc(r.fn || r.n)}</b>${r.isf ? '<span class="ftag">חוזה</span>' : ""}</div>
+      <div class="icv"><b class="num">${f(r.v)}</b><span class="num ${k}">${r.pc==null?"–":(r.pc>0?"▲ ":r.pc<0?"▼ ":"")+pct(r.pc)}</span></div>${spark(r.sp, base, k)}</button>`; }).join("")}</div>`;
+}
+
+/* the latest news, newest first, with the time of each item; the full section is one tap away */
+const newsTime = ts => { if (!ts) return ""; const d = new Date(ts.endsWith("Z")||ts.includes("+") ? ts : ts + "Z"); if (isNaN(d)) return "";
+  const day = x => x.toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}), t = day(new Date()), dd = day(d), y = day(new Date(Date.now() - 864e5));
+  return dd === t ? hhmm(d, "Asia/Jerusalem") : dd === y ? "אתמול " + hhmm(d, "Asia/Jerusalem") : dm(dd) + " " + hhmm(d, "Asia/Jerusalem"); };
+const lockMini = (lvl, what) => `<div class="lockmini"><span class="ic" aria-hidden="true">🔒</span><div><b>${what}</b><span>במסלול ${NEED_PLAN[lvl]}</span></div>
+  ${MEMBERS ? `<button class="cta sm" data-goto="${session ? "plans" : "account"}">${session ? "למסלולים" : "הרשמה"}</button>` : ""}</div>`;
+function lazyPart(name){                       // a part the home screen shows: from memory now, or load it and draw again
+  if (P[name]) return P[name];
+  if (EMBED) return EMBED;
+  if (!lazyPart.busy) lazyPart.busy = {};
+  if (!lazyPart.busy[name]) lazyPart.busy[name] = part(name).then(j => { lazyPart.busy[name] = null; if (j && tab === "overview" && D) view(); });
+  return null;
+}
+function newsFeed(){
+  const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות<span class="r">${agoSpan("news")}<span class="live"><i aria-hidden="true"></i>חי</span></span></div>`;
+  if (GATE && LEVEL < 1) {                     // free: the two latest headlines, then the lock
+    const H = (D.heads || []).filter(x => x.h);
+    return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${H.map(x => `<div class="nrow tease"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.h)}</b></span></div>`).join("")}</div>
+      ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בזמן אמת, בעברית")}</section>`;
+  }
+  const p = lazyPart("news"), N = (p && p.news) || [];
+  const body = !p ? '<div class="empty">טוען…</div>' : !N.length ? '<div class="empty">אין ידיעות עדיין</div>' :
+    N.slice(0, 8).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
+      const tk = (x.tk||[]).slice(0,3), mine = tk.some(t => D.companies && D.companies[t]);
+      return `<button class="nrow${mine?" mine":""}" data-tab="news"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${fresh?'<span class="nnew">חדש</span>':""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
+  return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${body}</div><button class="more" data-tab="news">לכל החדשות ←</button></section>`;
+}
+/* news on the home screen stays fresh while it is open */
+setInterval(async () => {
+  if (document.hidden || tab !== "overview" || !D || (GATE && LEVEL < 1) || EMBED) return;
+  const old = JSON.stringify(P.news || null); delete P.news;
+  const j = await part("news"); if (j && JSON.stringify(j) !== old && tab === "overview") { const s = document.querySelector(".nfeed"); if (s) s.outerHTML = newsFeed(); }
+}, 120000);
+
+/* the biggest open-market buys by insiders (Form 4, 14 days) and by funds (13F, new and added positions) */
+function bigBuys(){
+  const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const row = (s, t, sub, val, tag) => `<div class="row" data-sym="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${t}</div><div class="s">${sub}</div></div>
+    <div class="v"><div class="a num pos">${val}</div><div class="b">${tag}</div></div></div>`;
+  let ins;
+  if (GATE && LEVEL < 2) ins = lockMini(2, "הקניות הגדולות של מנהלים ודירקטורים");
+  else { const p = lazyPart("insiders");
+    const R = p ? (p.insiders || []).filter(r => r.code === "P" && r.filing_date >= since && inScope(r.symbol)).sort((a, b) => b.value - a.value).slice(0, 5) : [];
+    ins = !p ? '<div class="empty">טוען…</div>' : !R.length ? '<div class="empty">אין קניות בשוק הפתוח ב-14 הימים האחרונים</div>' :
+      `<div class="list">${R.map(r => row(r.symbol, `${esc(r.symbol)} <span class="mute" style="font-weight:400;font-size:13.5px">${esc(r.owner)}</span>`,
+        `${esc(r.title || r.role_he)} · ${dm(r.filing_date)}`, usd(r.value), r.first_in_12m ? '<span class="tag">ראשונה ב-12 ח\'</span>' : r.stake_pct != null ? `<span class="num pos">+${pc0(r.stake_pct)} החזקה</span>` : '<span class="pos">קנייה</span>')).join("")}</div>`; }
+  let fnd;
+  if (GATE && LEVEL < 3) fnd = lockMini(3, "קרנות שפתחו או הגדילו פוזיציה");
+  else { const p = lazyPart("inst");
+    const F = p ? (p.funds || []).filter(f => (f.kind === "new" || f.kind === "add") && inScope(f.symbol)) : [];
+    const last = F.reduce((m, f) => f.period > m ? f.period : m, "");
+    const R = F.filter(f => f.period === last).sort((a, b) => (b.value - (b.prev_value||0)) - (a.value - (a.prev_value||0))).slice(0, 5);
+    fnd = !p ? '<div class="empty">טוען…</div>' : !R.length ? '<div class="empty">אין דיווחי 13F חדשים</div>' :
+      `<div class="list">${R.map(f => row(f.symbol, `${esc(f.symbol)} <span class="mute" style="font-weight:400;font-size:13.5px">${esc(f.fund)}</span>`,
+        `13F · רבעון ${dm(f.period)}.${f.period.slice(2,4)}`, "+" + usd(f.value - (f.prev_value||0)), f.kind === "new" ? '<span class="tag">פוזיציה חדשה</span>' : `<span class="num pos">הגדלה ${pct(f.change_pct,0)}</span>`)).join("")}</div>`; }
+  return `<div class="cols two bigbuys">
+    <section class="sec" aria-label="קניות גדולות של בעלי עניין"><div class="sech"><svg viewBox="0 0 24 24">${IC.insiders}</svg>קניות של בעלי עניין<span class="r">14 יום</span></div>${ins}
+      ${!(GATE && LEVEL < 2) ? `<button class="more" data-tab="insiders">לכל העסקאות ←</button>` : ""}</section>
+    <section class="sec" aria-label="קניות גדולות של מוסדיים"><div class="sech"><svg viewBox="0 0 24 24">${IC.inst}</svg>קניות של מוסדיים<span class="r">13F</span></div>${fnd}
+      ${!(GATE && LEVEL < 3) ? `<button class="more" data-tab="inst">לכל הקרנות ←</button>` : ""}</section></div>`;
+}
+/* the top of the home screen, the same for every plan */
+function homeTop(){
+  const m = D.market || {};
+  const mk = indicesPanel() || (m.label ? `<section class="sec" aria-label="שווקים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, sector)}</section>` : "");
+  return `${clockBar()}${idxCards()}
+    <div class="ovtop ovlite hometop">${newsFeed()}${bullBearPanel()}</div>
+    ${bigBuys()}
+    <div class="mktwide">${mk}</div>`;
+}
 function smartTotals(){
   if (D.smart) return D.smart;
   let buy=0, sell=0; Object.values(D.insider_summary||{}).forEach(v=>{ buy+=v.buy||0; sell+=v.sell||0; }); return {buy, sell};
 }
 function overviewLite(){
-  const m = D.market || {}, sm = smartTotals();
-  return `<div class="ovtop ovlite">${bullBearPanel()}${indicesPanel() || `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, "all")}</section>`}</div>
-    ${paywall(3)}`;
+  return `${homeTop()}${paywall(3)}`;
 }
 let heatBy = "chg";
 const HEAT_UP = ["#9fd3b9","#1f9a66","#087a52"], HEAT_DN = ["#efb0bb","#d2475d","#b2253b"];
@@ -1875,7 +2103,7 @@ async function wlPull(){
 }
 const inWL = s => WL.includes(s);
 function wlToggle(sym){ WL = inWL(sym) ? WL.filter(x=>x!==sym) : [sym].concat(WL).slice(0,100); wlSave();
-  document.querySelectorAll(`[data-wstar="${CSS.escape(sym)}"]`).forEach(b=>{ b.classList.toggle("on", inWL(sym)); b.setAttribute("aria-pressed", inWL(sym)); b.setAttribute("aria-label", inWL(sym)?"הסרה מהתיק":"הוספה לתיק"); });
+  document.querySelectorAll(`[data-wstar="${CSS.escape(sym)}"]`).forEach(b=>{ b.classList.toggle("on", inWL(sym)); b.setAttribute("aria-pressed", inWL(sym)); if (b.classList.contains("fqstar")) b.textContent = inWL(sym) ? "★ בתיק שלי" : "☆ הוספה לתיק"; else b.setAttribute("aria-label", inWL(sym)?"הסרה מהתיק":"הוספה לתיק"); });
   if (tab === "watch") view(); }
 const starBtn = sym => `<button class="iconbtn wstar ${inWL(sym)?"on":""}" data-wstar="${esc(sym)}" aria-pressed="${inWL(sym)}" aria-label="${inWL(sym)?"הסרה מהתיק":"הוספה לתיק"}" title="התיק שלי"><svg viewBox="0 0 24 24">${IC.watch}</svg></button>`;
 new MutationObserver(()=>{ const dh = document.querySelector("#drawer .dh"); if (DRSYM && dh && !dh.querySelector(".wstar")) dh.insertAdjacentHTML("beforeend", starBtn(DRSYM)); })
@@ -1885,6 +2113,7 @@ async function watch(){
   const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>התיק שלי<span class="r">${WL.length} מניות</span></div>`;
   if (!WL.length) return `<section class="sec">${head}<div class="empty">התיק עוד ריק.<br>חפשו מניה (🔍 למעלה) ופתחו אותה, ואז לחצו על הכוכב ☆ בראש הכרטיס כדי להוסיף אותה לתיק.<br>כאן יופיעו המחירים שלה וכל הפעילות עליה: בעלי עניין, מוסדיים, אופציות ודוחות.</div>
     <div style="text-align:center;margin-top:12px"><button class="wbtn" data-wsearch="1">חיפוש מניה להוספה</button></div></section>`;
+  if (GATE && LEVEL < 1) return watchFree(head);
   const [pi, pn, pr] = await need("insiders", "inst", "reports");
   const since = new Date(Date.now()-30*864e5).toISOString().slice(0,10), S = new Set(syms);
   const ins = pi ? pi.insiders.filter(r=>S.has(r.symbol) && (r.code==="P"||r.code==="S")) : [];
@@ -1910,6 +2139,7 @@ async function watch(){
     .concat(rep.map(r=>({d:r.filing_date, s:r.symbol, c:"fund", t:({earnings:"הודעת תוצאות (8-K)",quarterly:"דוח רבעוני 10-Q",annual:"דוח שנתי 10-K"})[r.kind]||r.form, k:""})))
     .filter(e=>e.d).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const wl = WL.filter(s=>!D.companies[s]);
+  if (wl.length && GATE && LEVEL < 3) await part("wpx");
   const wd = {}; if (wl.length && !(GATE && LEVEL < 3)) { if (!SRCH) await loadSearch(); for (const s of wl) wd[s] = await wideData(s); }
   for (const s of wl) { const w = wd[s]; if (!w) continue;
     w.ins.forEach(r=>ev.push({d:r.filing_date, s, c:"insiders", t:`${r.owner}: ${r.code==="P"?"קנייה":"מכירה"} ${usd(r.value)}`, k:r.code==="P"?"pos":"neg", lite:1}));
@@ -1925,12 +2155,31 @@ async function watch(){
     const h = w ? w.hold.filter(r=>r.filing_date>=since).length : 0, rp = w ? w.rep.filter(r=>r.filing_date>=since).length : 0;
     const chips = [b?`<span class="wchip pos">${b} קניות בעלי עניין</span>`:"", sl?`<span class="wchip neg">${sl} מכירות בעלי עניין</span>`:"", h?`<span class="wchip">${h} 13D/G</span>`:"", rp?`<span class="wchip">${rp} דוחות</span>`:""].join("");
     return `<div class="row" data-wlite="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="tag">סריקה קלה</span></div><div class="s">${esc(nm.n)}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}</div>
-      <div class="v"><div class="a num">${w&&w.px?px2(w.px[0]):"–"}</div><div class="b num ${cls(ch)}">${pct(ch)}</div><div class="b">${starBtn(s)}</div></div></div>`; };
+      <div class="v"><div class="a num">${wpxOf(s,w)[0]!=null?px2(wpxOf(s,w)[0]):"–"}</div><div class="b num ${cls(wpxOf(s,w)[1])}">${pct(wpxOf(s,w)[1])}</div><div class="b">${starBtn(s)}</div></div></div>`; };
   return `<section class="sec">${head}<div class="list">${syms.map(card).join("")}${wl.map(liteCard).join("")}</div>
       <div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div></section>
     <section class="sec"><div class="sech">עדכונים על התיק<span class="r">מהחדש לישן</span></div>
       <div class="list">${feed || '<div class="empty">אין עדכונים על המניות בתיק בתקופה.</div>'}</div>${ev.length>n?`<button class="more" data-more="wfeed">עוד עדכונים ▾</button>`:""}
       ${GATE && LEVEL < 3 ? `<div class="note">${LEVEL < 2 ? "פעילות בעלי עניין על המניות שלך נכללת במסלול בעלי עניין; " : ""}מוסדיים, אופציות ודוחות על המניות שלך נכללים במסלול פרו.</div>` : ""}</section>
+    <div class="foot">התיק נשמר במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. זה כלי מעקב בלבד, לא המלצה.</div>`;
+}
+/* price and day change of a stock outside full tracking: its letter file (pro) or the free price list */
+/* in a locked stock card: price, day change and the button that adds it to the portfolio (free) */
+const freeQuote = s => { const [p, ch] = quoteOf(s);
+  return `<div class="fq"><div><b class="num">${p!=null?px2(p):"–"}</b><span class="num ${cls(ch)}">${pct(ch)}</span></div>
+    <button class="wbtn fqstar ${inWL(s)?"on":""}" data-wstar="${esc(s)}" aria-pressed="${inWL(s)}">${inWL(s) ? "★ בתיק שלי" : "☆ הוספה לתיק"}</button></div>`; };
+const wpxOf = (s, w) => w && w.px ? [w.px[0], w.px[1]] : ((P.wpx || (EMBED && EMBED.wpx) || {})[s] || [null, null]);
+const quoteOf = s => { const t = (D.tech||{})[s] || (D.px1||{})[s]; if (t) { const x = lq(s, t.close, t.ret_1d, t.date); return [x.p, x.c]; } return wpxOf(s); };
+/* the portfolio on the free plan: each stock's last price and day change, and the star to remove it */
+async function watchFree(head){
+  if (WL.some(s => !D.companies[s])) await part("wpx");
+  const rows = WL.map(s => { const c = D.companies[s], [p, ch] = quoteOf(s), nm = c ? c.title : wideName(s).n;
+    return `<div class="row" ${c?`data-sym="${esc(s)}" data-wfull="1"`:`data-wlite="${esc(s)}"`}><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(nm||"")}</div></div>
+      <div class="v"><div class="a num">${p!=null?px2(p):"–"}</div><div class="b num ${cls(ch)}">${pct(ch)}</div><div class="b">${starBtn(s)}</div></div></div>`; }).join("");
+  return `<section class="sec">${head}<div class="list">${rows}</div>
+      <div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div>
+      <div class="note">שער אחרון ושינוי יומי. במסלול החינמי מוצגים רק השער והשינוי באחוזים.</div></section>
+    <section class="sec"><div class="sech">עדכונים על התיק</div>${lockMini(2, "קניות ומכירות של בעלי עניין, מוסדיים ודוחות על המניות שלך")}</section>
     <div class="foot">התיק נשמר במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. זה כלי מעקב בלבד, לא המלצה.</div>`;
 }
 /* light profile: any NYSE/Nasdaq stock outside full tracking (daily price, insiders, 13D/G, reports) */
@@ -1944,7 +2193,7 @@ async function liteProfile(sym){
   dr.innerHTML = head + '<div class="empty">טוען…</div>';
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:sym}, ""); }
   dr.scrollTop = 0;
-  if (GATE && LEVEL < 3) { dr.innerHTML = head + paywall(3); return; }
+  if (GATE && LEVEL < 3) { await part("wpx"); dr.innerHTML = head + freeQuote(sym) + paywall(3); return; }
   if (!SRCH) { await loadSearch(); }
   const w = await wideData(sym), nm2 = wideName(sym);
   const ch = w.px ? w.px[1] : null;
@@ -2076,6 +2325,7 @@ async function fullProfile(sym){
     const ins = pi ? pi.insiders.filter(r=>r.symbol===sym && (r.code==="P"||r.code==="S")) : [];
     dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2>${esc(sym)}</h2><div class="sub" style="font-size:13px">${esc(c.title||"")} · ${esc(secName(c.sector))}</div></div></div>
+      ${freeQuote(sym)}
       ${LEVEL >= 2 ? `<div class="sech">בעלי עניין</div><div class="list">${ins.length?ins.slice(0,15).map(r=>`<div class="row"><div class="nm"><div class="t" style="font-size:15px">${esc(r.owner)}</div><div class="s">${esc(r.role_he)} | ${dm(r.filing_date)}</div></div>
         <div class="v"><div class="a num" style="font-size:16px">${usd(r.value)}</div><div class="b ${r.code==="P"?"pos":"neg"}">${esc(r.code_he)}</div></div></div>`).join(""):'<div class="note">אין עסקאות בשוק בתקופה</div>'}</div>` : ""}
       ${paywall(3)}`;
@@ -2125,7 +2375,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-vfs],[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-vfs],[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -2139,6 +2389,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.heat){ heatBy = t.dataset.heat; view(); }
   else if (t.dataset.wstar){ wlToggle(t.dataset.wstar); }
   else if (t.dataset.idxk){ idxKind = t.dataset.idxk; view(); }
+  else if (t.dataset.icard){ idxKind = t.dataset.icard; view().then(() => { const m = document.querySelector(".mktwide"); if (m) m.scrollIntoView({behavior:"smooth", block:"start"}); }); }
   else if (t.dataset.ewk){ earnWk = t.dataset.ewk; earnDay = ""; view(); }
   else if (t.dataset.erd){ earnDay = t.dataset.erd; view(); }
   else if (t.dataset.eopen){ const k = t.dataset.eopen; earnOpen.has(k) ? earnOpen.delete(k) : earnOpen.add(k); view(); }
@@ -2198,7 +2449,7 @@ document.addEventListener("click", async e => {
   try { await sb.auth.signOut(); } catch(err) {}
   authMsg = ["ok","החשבון נמחק."]; tab = "account"; loadMembers();
 });
-document.addEventListener("change", e=>{ const s=e.target.dataset.sortsel; if (s){ const st=sortState[s]||{asc:false}; sortState[s]={i:+e.target.value,asc:st.asc}; view(); } });
+document.addEventListener("change", e=>{ if (e.target.dataset.secsel) { sector = e.target.value; tabs(); view(); return; } const s=e.target.dataset.sortsel; if (s){ const st=sortState[s]||{asc:false}; sortState[s]={i:+e.target.value,asc:st.asc}; view(); } });
 $("#qbtn").onclick = () => { const i=$("#q"); i.classList.toggle("open"); if (i.classList.contains("open")) { i.focus(); qRender(); loadSearch(); } else { i.value=""; q=""; $("#qres").hidden=true; view(); } };
 $("#q").setAttribute("placeholder", "שם או סימבול של מניה");
 $("#q").setAttribute("enterkeyhint", "go");

@@ -299,12 +299,23 @@ COMMODITIES = [("GC=F", "זהב", "GOLD"), ("SI=F", "כסף", "SILVER"), ("CL=F"
 CRYPTO = [("BTC-USD", "ביטקוין", "BTC"), ("ETH-USD", "את'ריום", "ETH"), ("SOL-USD", "סולנה", "SOL"), ("XRP-USD", "ריפל", "XRP"),
           ("BNB-USD", "BNB", "BNB"), ("DOGE-USD", "דוג'קוין", "DOGE")]
 
+# the cards with a mini chart at the top of the home screen (their day's line is fetched with the indices)
+SPARK = ["^GSPC", "^NDX", "^DJI", "^RUT", "^VIX", "ILS=X", "GC=F", "CL=F", "BTC-USD",
+         "ES=F", "NQ=F", "YM=F", "RTY=F"]              # the futures take the indices' place while Wall Street is closed
+
 
 def job_indices(store: MonitorStore, cfg: MonitorConfig, provider=None) -> int:
     """Last value, previous close and date of every index and future (futures trade almost around the clock)."""
     provider = provider or YFinancePrices()
     got = provider.last_two([s for s, _, _ in INDICES + FUTURES + FOREX + COMMODITIES + CRYPTO])
     store.kv_set("indices", {s: list(v) for s, v in got.items()})
+    if hasattr(provider, "intraday"):             # the day's line for the cards on the home screen
+        try:
+            sp = provider.intraday(SPARK)
+            if sp:
+                store.kv_set("spark", sp)
+        except Exception as exc:  # noqa: BLE001
+            log.info("intraday: %s", exc)
     return len(got)
 
 
