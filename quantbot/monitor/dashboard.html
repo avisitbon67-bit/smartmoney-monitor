@@ -1590,7 +1590,7 @@ function earnView(){
     const figs = s ? [["הכנסות", s.rev, s.rev_yoy], ["רווח למניה", s.eps, s.eps_note]].filter(([,v])=>v) : [];
     return `<div class="erc"><button class="erh" ${e.f?`data-eopen="${esc(k)}"`:""}><span class="tk">${esc(e.s)}</span><span class="nm">${esc(e.n)}</span>${st}</button>
       ${e.f && open ? `<div class="esum ${s && s.tone ? "t-"+esc(s.tone) : ""}">${s ? `<h4>${esc(s.h)}</h4>
-        ${figs.length?`<div class="efig">${figs.map(([l,v,x])=>`<span>${l} <b class="num">${esc(v)}</b>${x?` · <span dir="ltr">${esc(x)}</span>`:""}</span>`).join("")}</div>`:""}
+        ${figs.length?`<div class="efig">${figs.map(([l,v,x])=>`<span>${l} <b class="num">${esc(v)}</b>${x?` · <bdi dir="ltr">${esc(x)}</bdi>`:""}</span>`).join("")}</div>`:""}
         ${(s.pts||[]).length?`<ul>${s.pts.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
         ${s.guide?`<p class="eg"><b>תחזית החברה:</b> ${esc(s.guide)}</p>`:""}` : `<p class="eg">הדוח פורסם ב-${dm(e.f)}. הסיכום יופיע כאן אחרי הריצה הבאה.</p>`}
         ${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener">ההודעה המלאה ב-SEC ↗</a>`:""}</div>` : ""}</div>`; };
