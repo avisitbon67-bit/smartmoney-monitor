@@ -2278,12 +2278,12 @@ function pfNew(){ return {h:{}, demo:{cash:PF_START, start:PF_START, pos:{}, tr:
 function pfClean(o){
   const n = pfNew(); if (!o || typeof o !== "object") return n;
   const num = v => typeof v === "number" && isFinite(v) ? v : null;
-  const pos = src => { const r = {}; if (src && typeof src === "object") for (const [s, v] of Object.entries(src)) { const q = num(v && v.q), p = num(v && v.p);
-    if (/^[A-Z0-9.\-]{1,12}$/.test(s) && q > 0 && p > 0) { r[s] = {q, p}; const sl = num(v.sl), tp = num(v.tp); if (sl > 0) r[s].sl = sl; if (tp > 0) r[s].tp = tp; } } return r; };
+  const pos = (src, neg) => { const r = {}; if (src && typeof src === "object") for (const [s, v] of Object.entries(src)) { const q = num(v && v.q), p = num(v && v.p);
+    if (/^[A-Z0-9.\-]{1,12}$/.test(s) && (neg ? q !== 0 : q > 0) && p > 0) { r[s] = {q, p}; const sl = num(v.sl), tp = num(v.tp); if (sl > 0) r[s].sl = sl; if (tp > 0) r[s].tp = tp; } } return r; };
   const d = o.demo || {};
   n.h = pos(o.h);
-  n.demo = {cash: num(d.cash) ?? PF_START, start: num(d.start) || PF_START, pos: pos(d.pos), t0: num(d.t0) || Date.now(),
-    tr: Array.isArray(d.tr) ? d.tr.filter(x => x && typeof x.s === "string" && (x.d === "B" || x.d === "S") && (!x.w || x.w === "SL" || x.w === "TP") && num(x.q) > 0 && num(x.p) > 0).slice(0, 200) : []};
+  n.demo = {cash: num(d.cash) ?? PF_START, start: num(d.start) || PF_START, pos: pos(d.pos, 1), t0: num(d.t0) || Date.now(),
+    tr: Array.isArray(d.tr) ? d.tr.filter(x => x && typeof x.s === "string" && (x.d === "B" || x.d === "S") && (!x.w || x.w === "SL" || x.w === "TP") && (!x.k || x.k === "SS" || x.k === "BC") && num(x.q) > 0 && num(x.p) > 0).slice(0, 200) : []};
   n.u = num(o.u) || 0; return n;
 }
 function pfLoad(){ try { return pfClean(JSON.parse(localStorage.getItem("lord_pf") || "null")); } catch(e) { return pfNew(); } }
@@ -2307,8 +2307,9 @@ function pfStats(pos, cash){
   for (const [s, h] of Object.entries(pos)) { const {p, c} = pfQ(s);
     if (p == null) { rows.push({s, h, p:null}); continue; }
     const v = h.q * p, k = h.q * h.p, dy = c != null ? v - v / (1 + c) : 0;
-    val += v; cost += k; day += dy; rows.push({s, h, p, c, v, k, pl: v - k, plp: v / k - 1, dy}); }
-  return {val, cost, day, pl: val - cost, plp: cost ? val / cost - 1 : null, dayp: val - day ? day / (val - day) : null, rows, tot: val + (cash || 0)};
+    val += v; cost += k; day += dy; const pl = Math.round((v - k) * 100) / 100; rows.push({s, h, p, c, v, k, pl, plp: pl / Math.abs(k), dy}); }
+  const ac = rows.reduce((a, r) => a + Math.abs(r.k || 0), 0);
+  return {val, cost, day, pl: val - cost, plp: ac ? (val - cost) / ac : null, dayp: val - day ? day / (val - day) : null, rows, tot: val + (cash || 0)};
 }
 const PF_COL = ["#0549de","#18c7f4","#b69a75","#087a52","#7b61ff","#e08a00","#8fa3bf"];
 function pfAlloc(items){
@@ -2343,13 +2344,15 @@ const pfLine = s => { const h = PF.h[s];
 /* stop loss / take profit: checked whenever the app shows the practice portfolio or a stock page, against the last
    (delayed) price. A triggered order sells the whole position at that price and is listed in the trades. */
 let PF_FIRED = [];
+const pfShortExp = d => Object.entries(d.pos).reduce((a, [s, o]) => o.q < 0 ? a + -o.q * (pfQ(s).p ?? o.p) : a, 0);
+const pfFree = d => d.cash - 2 * pfShortExp(d);
 function pfStops(){
   const d = PF.demo, fired = [];
   for (const [s, o] of Object.entries(d.pos)) { if (!o.sl && !o.tp) continue; const {p} = pfQ(s); if (p == null) continue;
-    const w = o.sl && p <= o.sl ? "SL" : o.tp && p >= o.tp ? "TP" : null; if (!w) continue;
+    const L = o.q > 0, w = o.sl && (L ? p <= o.sl : p >= o.sl) ? "SL" : o.tp && (L ? p >= o.tp : p <= o.tp) ? "TP" : null; if (!w) continue;
     const amt = o.q * p, r = Math.round((p - o.p) * o.q * 100) / 100;
     d.cash = Math.round((d.cash + amt) * 100) / 100; delete d.pos[s];
-    const x = {t: Date.now(), s, d: "S", q: o.q, p: +p.toFixed(4), r, w}; d.tr.unshift(x); fired.push(x); }
+    const x = Object.assign({t: Date.now(), s, d: L ? "S" : "B", q: Math.abs(o.q), p: +p.toFixed(4), r, w}, L ? {} : {k: "BC"}); d.tr.unshift(x); fired.push(x); }
   if (fired.length) { d.tr = d.tr.slice(0, 200); PF_FIRED = fired.concat(PF_FIRED).slice(0, 5); pfSave(); }
   return fired.length;
 }
@@ -2358,31 +2361,31 @@ async function pfDemo(){
   const d = PF.demo;
   if (Object.keys(d.pos).concat(d.tr.slice(0, 20).map(x => x.s)).some(s => !D.companies[s])) { await part("wpx"); if (!SRCH) await loadSearch(); }
   pfStops();
-  const fired = PF_FIRED.map(x => `<div class="pffire ${x.w === "TP" ? "tp" : "sl"}">${x.w === "TP" ? "Take Profit הופעל" : "Stop Loss הופעל"}: נמכרו <b class="num">${fmtQ(x.q)}</b> ${esc(x.s)} ב-<b class="num">${d$(x.p)}</b>, <b class="num">${d$(x.r, 1)}</b></div>`).join("");
+  const fired = PF_FIRED.map(x => `<div class="pffire ${x.w === "TP" ? "tp" : "sl"}">${x.w === "TP" ? "Take Profit הופעל" : "Stop Loss הופעל"} · ${x.k === "BC" ? "השורט נסגר" : "נמכרו"}: <b class="num">${fmtQ(x.q)}</b> ${esc(x.s)} ב-<b class="num">${d$(x.p)}</b>, <b class="num">${d$(x.r, 1)}</b></div>`).join("");
   PF_FIRED = [];
   const st = pfStats(d.pos, d.cash), pl = st.tot - d.start;
   const rows = st.rows.sort((a, b) => (b.v || 0) - (a.v || 0)).map(r => `<div class="row" data-pfrow="${esc(r.s)}"><div class="av">${esc(r.s)}</div>
     <div class="nm"><div class="t">${esc(r.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${esc(pfName(r.s))}</span></div>
-      <div class="pfl"><span class="num">${fmtQ(r.h.q)} × ${px2(r.h.p)}</span>${r.pl != null ? `<b class="num ${cls(r.pl)}">${money(r.pl, 1)} (${pct(r.plp, 1)})</b>` : ""}
+      <div class="pfl">${r.h.q < 0 ? '<span class="tag ts">שורט</span>' : ""}<span class="num">${fmtQ(Math.abs(r.h.q))} × ${px2(r.h.p)}</span>${r.pl != null ? `<b class="num ${cls(r.pl)}">${money(r.pl, 1)} (${pct(r.plp, 1)})</b>` : ""}
       <button class="pfed" data-pftrade="${esc(r.s)}">קנייה / מכירה</button></div>
       ${r.h.sl || r.h.tp ? `<div class="wchips">${r.h.sl ? `<span class="wchip neg">SL <b class="num">${px2(r.h.sl)}</b>${r.p ? ` <span class="num">(${pct(r.h.sl / r.p - 1, 1)})</span>` : ""}</span>` : ""}${r.h.tp ? `<span class="wchip pos">TP <b class="num">${px2(r.h.tp)}</b>${r.p ? ` <span class="num">(${pct(r.h.tp / r.p - 1, 1)})</span>` : ""}</span>` : ""}</div>` : ""}</div>
-    <div class="v"><div class="a num">${r.v != null ? money(r.v) : "–"}</div><div class="b num ${cls(r.c)}">${pct(r.c)}</div></div></div>`).join("");
+    <div class="v"><div class="a num">${r.v != null ? money(Math.abs(r.v)) : "–"}</div><div class="b num ${cls(r.c != null ? r.c * Math.sign(r.h.q) : null)}">${pct(r.c)}</div></div></div>`).join("");
   const tr = d.tr.slice(0, 20).map(x => { const dt = new Date(x.t);
-    return `<div class="row pftr" data-pfrow="${esc(x.s)}"><div class="av">${esc(x.s)}</div><div class="nm"><div class="t"><span class="num">${esc(x.s)}</span> <span class="tag ${x.d === "B" ? "tb" : "ts"}">${x.d === "B" ? "קנייה" : "מכירה"}</span>${x.w ? ` <span class="tag">${x.w === "TP" ? "Take Profit" : "Stop Loss"}</span>` : ""}</div>
+    return `<div class="row pftr" data-pfrow="${esc(x.s)}"><div class="av">${esc(x.s)}</div><div class="nm"><div class="t"><span class="num">${esc(x.s)}</span> <span class="tag ${x.d === "B" ? "tb" : "ts"}">${x.d === "B" ? "קנייה" : "מכירה"}</span>${x.k ? ` <span class="tag">${x.k === "SS" ? "פתיחת שורט" : "כיסוי שורט"}</span>` : ""}${x.w ? ` <span class="tag">${x.w === "TP" ? "Take Profit" : "Stop Loss"}</span>` : ""}</div>
       <div class="s"><span class="num">${fmtQ(x.q)} × ${px2(x.p)}</span> · ${dt.toLocaleDateString("he-IL", {day:"numeric", month:"numeric"})} ${hhmm(dt, "Asia/Jerusalem")}</div></div>
       <div class="v"><div class="a num">${d$(x.q * x.p)}</div>${x.r != null ? `<div class="b num ${cls(x.r)}">${d$(x.r, 1)}</div>` : ""}</div></div>`; }).join("");
   const real = d.tr.filter(x => x.r != null).reduce((a, x) => a + x.r, 0);
   return `${fired}<div class="pfsum" aria-label="סיכום תיק הדמה"><div class="pfsh"><span>תיק דמה · כסף וירטואלי</span>${pfCur()}</div>
       <div class="pftot num">${money(st.tot)}</div>
       <div class="pfkpi">${pfKpi("רווח/הפסד מההתחלה", pl, pl / d.start, 1)}${pfKpi("שינוי היום", st.day, st.tot - st.day ? st.day / (st.tot - st.day) : null, 2)}
-        <div><span>מזומן פנוי</span><b class="num">${money(d.cash)}</b></div></div>
-      ${pfAlloc(st.rows.map(r => ({n:r.s, v:r.v})).concat([{n:"מזומן", v:d.cash, cash:1}]))}</div>
+        <div><span>מזומן פנוי</span><b class="num ${pfFree(d) < 0 ? "neg" : ""}">${money(pfFree(d))}</b></div></div>
+      ${pfAlloc(st.rows.map(r => ({n: r.h.q < 0 ? r.s + " שורט" : r.s, v: Math.abs(r.v || 0)})).concat([{n:"מזומן פנוי", v: Math.max(0, pfFree(d)), cash:1}]))}</div>
     <section class="sec"><div class="sech">החזקות<span class="r">${st.rows.length} מניות</span></div>
       <div class="list">${rows || '<div class="empty">עוד לא קניתם כלום.<br>קנו מניה בכסף וירטואלי ועקבו אחרי הרווח וההפסד, בלי סיכון.</div>'}</div>
       <div class="pfbtns"><button class="wbtn" data-pftrade="">+ קנייה חדשה</button></div></section>
     ${tr ? `<section class="sec"><div class="sech">עסקאות אחרונות<span class="r">${real ? `רווח ממומש <b class="num ${cls(real)}">${d$(real, 1)}</b>` : `${d.tr.length}`}</span></div><div class="list">${tr}</div></section>` : ""}
     <button class="pfreset" data-pfreset="1">איפוס תיק הדמה</button>
-    <div class="foot">תיק דמה לתרגול בלבד: ${d$(d.start).replace(".00", "")} וירטואליים, בלי עמלות, במחיר האחרון (בהשהיה של כ-15 דקות). Stop Loss ו-Take Profit נבדקים מול המחיר האחרון כשפותחים את תיק הדמה או את עמוד המניה, וכשהם מופעלים נמכרת כל ההחזקה במחיר הזה. התיק נשמר במכשיר הזה${MEMBERS ? " ובחשבון שלכם" : ""}. זה לא ייעוץ ולא המלצה.</div>`;
+    <div class="foot">תיק דמה לתרגול בלבד: ${d$(d.start).replace(".00", "")} וירטואליים, בלי עמלות, במחיר האחרון (בהשהיה של כ-15 דקות). שורט שומר בצד מזומן בגובה שוויו. Stop Loss ו-Take Profit נבדקים מול המחיר האחרון כשפותחים את תיק הדמה או את עמוד המניה, וכשהם מופעלים נסגרת כל ההחזקה (או כל השורט) במחיר הזה. התיק נשמר במכשיר הזה${MEMBERS ? " ובחשבון שלכם" : ""}. זה לא ייעוץ ולא המלצה.</div>`;
 }
 /* the box on the stock page */
 function spPf(){
@@ -2390,7 +2393,7 @@ function spPf(){
   pfStops();
   const s = SP.sym, h = PF.h[s], dp = PF.demo.pos[s], {p} = pfQ(s);
   const line = (lbl, x) => { const v = p != null ? x.q * p : null, pl = v != null ? v - x.q * x.p : null;
-    return `<div class="pfsp"><span>${lbl}</span><span class="num">${fmtQ(x.q)} × ${px2(x.p)}</span>${pl != null ? `<b class="num ${cls(pl)}">${money(pl, 1)} (${pct(v / (x.q * x.p) - 1, 1)})</b>` : ""}</div>`; };
+    return `<div class="pfsp"><span>${lbl}</span>${x.q < 0 ? '<span class="tag ts">שורט</span>' : ""}<span class="num">${fmtQ(Math.abs(x.q))} × ${px2(x.p)}</span>${pl != null ? `<b class="num ${cls(pl)}">${money(pl, 1)} (${pct(pl / Math.abs(x.q * x.p), 1)})</b>` : ""}</div>`; };
   el.innerHTML = `<div class="sech">בתיק שלי</div>${h ? line("התיק שלי", h) : ""}${dp ? line("תיק הדמה", dp).replace("</div>", `${dp.sl ? `<span class="wchip neg">SL <b class="num">${px2(dp.sl)}</b></span>` : ""}${dp.tp ? `<span class="wchip pos">TP <b class="num">${px2(dp.tp)}</b></span>` : ""}</div>`) : ""}
     <div class="pfbtns"><button class="wbtn" data-pfedit="${esc(s)}">${h ? "✎ עריכת פרטי הקנייה" : "+ פרטי קנייה בתיק שלי"}</button><button class="wbtn alt" data-pftrade="${esc(s)}">תיק דמה: קנייה / מכירה</button></div>`;
 }
@@ -2419,22 +2422,25 @@ function pmDraw(){
       ${h ? `<button class="pmdel" data-pmdel="1">מחיקת פרטי הקנייה</button>` : ""}`;
   } else {
     const d = PF.demo;
-    const op = PM.s && d.pos[PM.s], ps = PM.s ? pfQ(PM.s).p : null;
+    const op = PM.s && d.pos[PM.s], ps = PM.s ? pfQ(PM.s).p : null, have = op ? op.q : 0;
+    const closing = (PM.d === "B" && have < 0) || (PM.d === "S" && have > 0), dir = PM.d === "R" ? Math.sign(have) || 1 : PM.d === "B" ? 1 : -1;
     const keepSL = pmV("pmsl") || (op && op.sl ? String(op.sl) : ""), keepTP = pmV("pmtp") || (op && op.tp ? String(op.tp) : "");
-    const risk = PM.d === "B" || PM.d === "R" ? `<div class="pmrisk"><div><label class="fld"><span>Stop Loss ($) · לא חובה</span><input id="pmsl" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepSL)}" placeholder="${ps ? (ps * 0.95).toFixed(2) : ""}"></label>
-        <div class="pmq">${[-5,-10].map(k => `<button class="pill" data-pmrk="sl" data-pmr="${k}"><span class="num">${k}%</span></button>`).join("")}<button class="pill" data-pmrk="sl" data-pmr="0">ללא</button></div></div>
-      <div><label class="fld"><span>Take Profit ($) · לא חובה</span><input id="pmtp" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepTP)}" placeholder="${ps ? (ps * 1.1).toFixed(2) : ""}"></label>
-        <div class="pmq">${[10,20].map(k => `<button class="pill" data-pmrk="tp" data-pmr="${k}"><span class="num">+${k}%</span></button>`).join("")}<button class="pill" data-pmrk="tp" data-pmr="0">ללא</button></div></div></div>` : "";
-    body = `<h3>תיק דמה · ${({B:"קנייה", S:"מכירה", R:"Stop Loss ו-Take Profit"})[PM.d]}</h3><div class="sub">מזומן פנוי <b class="num">${d$(d.cash)}</b> · כסף וירטואלי</div>
-      <div class="seg">${[["B","קנייה"],["S","מכירה"]].concat(op ? [["R","SL / TP"]] : []).map(([k, l]) => `<button data-pmd="${k}" class="${PM.d === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      ${PM.s ? `<div class="pfsp"><span>${esc(PM.s)}</span><span class="mute">${esc(pfName(PM.s))}</span>${d.pos[PM.s] ? `<span class="mute">בתיק: <b class="num">${fmtQ(d.pos[PM.s].q)}</b></span>` : ""}</div>`
+    const risk = !closing ? `<div class="pmrisk"><div><label class="fld"><span>Stop Loss ($) · לא חובה</span><input id="pmsl" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepSL)}" placeholder="${ps ? (ps * (1 - dir * 0.05)).toFixed(2) : ""}"></label>
+        <div class="pmq">${[-5,-10].map(k => k * dir).map(k => `<button class="pill" data-pmrk="sl" data-pmr="${k}"><span class="num">${k > 0 ? "+" : ""}${k}%</span></button>`).join("")}<button class="pill" data-pmrk="sl" data-pmr="0">ללא</button></div></div>
+      <div><label class="fld"><span>Take Profit ($) · לא חובה</span><input id="pmtp" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepTP)}" placeholder="${ps ? (ps * (1 + dir * 0.1)).toFixed(2) : ""}"></label>
+        <div class="pmq">${[10,20].map(k => k * dir).map(k => `<button class="pill" data-pmrk="tp" data-pmr="${k}"><span class="num">${k > 0 ? "+" : ""}${k}%</span></button>`).join("")}<button class="pill" data-pmrk="tp" data-pmr="0">ללא</button></div></div></div>` : "";
+    const sLbl = have > 0 ? "מכירה" : "מכירה / שורט", bLbl = have < 0 ? "קנייה / כיסוי" : "קנייה";
+    body = `<h3>תיק דמה · ${({B: have < 0 ? "כיסוי שורט" : "קנייה", S: have > 0 ? "מכירה" : "שורט (מכירה בחסר)", R:"Stop Loss ו-Take Profit"})[PM.d]}</h3><div class="sub">מזומן פנוי <b class="num">${d$(pfFree(d))}</b> · כסף וירטואלי</div>
+      <div class="seg">${[["B",bLbl],["S",sLbl]].concat(op ? [["R","SL / TP"]] : []).map(([k, l]) => `<button data-pmd="${k}" class="${PM.d === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      ${PM.s ? `<div class="pfsp"><span>${esc(PM.s)}</span><span class="mute">${esc(pfName(PM.s))}</span>${op ? `<span class="mute">${have < 0 ? "בשורט" : "בתיק"}: <b class="num">${fmtQ(Math.abs(have))}</b></span>` : ""}</div>`
         : `<label class="fld"><span>סימול המניה (למשל AAPL)</span><input id="pms" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" dir="ltr" value="${esc(keepS)}"></label>`}
       ${PM.d === "R" ? "" : `<label class="fld"><span>כמות מניות</span><input id="pmq" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepQ)}"></label>
-      <div class="pmq">${[25,50,100].map(k => `<button class="pill" data-pmk="${k}">${k}%${PM.d === "B" ? " מהמזומן" : " מההחזקה"}</button>`).join("")}</div>`}
+      <div class="pmq">${[25,50,100].map(k => `<button class="pill" data-pmk="${k}">${k}%${closing ? (have < 0 ? " מהשורט" : " מההחזקה") : " מהמזומן"}</button>`).join("")}</div>`}
       ${risk}
       <div class="pmhint" id="pmhint"></div>
-      ${PM.d === "S" && op && (op.sl || op.tp) ? `<div class="mute" style="font-size:12.5px;margin:-6px 0 12px">מכירה של כל ההחזקה מבטלת גם את ה-Stop Loss וה-Take Profit.</div>` : ""}
-      <div class="pmbtns"><button class="cta" id="pmsave" data-pmsave="1">${({B:"ביצוע קנייה", S:"ביצוע מכירה", R:"שמירה"})[PM.d]}</button><button class="cta alt" data-pmclose="1">ביטול</button></div>`;
+      ${closing && (op.sl || op.tp) ? `<div class="mute" style="font-size:12.5px;margin:-6px 0 12px">סגירה של כל ${have < 0 ? "השורט" : "ההחזקה"} מבטלת גם את ה-Stop Loss וה-Take Profit.</div>` : ""}
+      ${PM.d === "S" && have <= 0 ? `<div class="mute" style="font-size:12.5px;margin:-6px 0 12px">שורט: מוכרים מניות שאין לכם, ומרוויחים כשהמחיר יורד. השורט שומר בצד מזומן בגובה העסקה כבטוחה.</div>` : ""}
+      <div class="pmbtns"><button class="cta" id="pmsave" data-pmsave="1">${({B: have < 0 ? "כיסוי שורט" : "ביצוע קנייה", S: have > 0 ? "ביצוע מכירה" : "ביצוע שורט", R:"שמירה"})[PM.d]}</button><button class="cta alt" data-pmclose="1">ביטול</button></div>`;
   }
   m.innerHTML = `<div class="pfm-in" role="dialog" aria-modal="true" aria-labelledby="pmh">${body.replace("<h3>", '<h3 id="pmh">')}</div>`;
   pmUpd();
@@ -2456,22 +2462,26 @@ function pmCalc(){
   const s = PM.s || pmV("pms").trim().toUpperCase();
   if (!s) return {err:"הקלידו סימול של מניה."};
   const {p} = pfQ(s); if (p == null) return {err:`אין לנו מחיר ל-${esc(s)}. בדקו את הסימול.`};
-  const d = PF.demo, o = d.pos[s], have = o ? o.q : 0;
-  /* stop loss below the price, take profit above it; empty = none */
-  const slv = parseFloat(pmV("pmsl")), tpv = parseFloat(pmV("pmtp")), sl = slv > 0 ? slv : null, tp = tpv > 0 ? tpv : null;
-  if (PM.d !== "S") { if (sl != null && sl >= p) return {s, p, err:`Stop Loss צריך להיות מתחת למחיר עכשיו (${d$(p)}).`};
-    if (tp != null && tp <= p) return {s, p, err:`Take Profit צריך להיות מעל המחיר עכשיו (${d$(p)}).`}; }
-  const rtxt = (n, avg) => (sl != null ? `<br>אם יופעל Stop Loss: <b class="num neg">${d$((sl - avg) * n, 1)}</b>` : "") + (tp != null ? `<br>אם יופעל Take Profit: <b class="num pos">${d$((tp - avg) * n, 1)}</b>` : "");
+  const d = PF.demo, o = d.pos[s], have = o ? o.q : 0, free = pfFree(d);
+  /* B on a short covers it, S on a long sells it; otherwise the trade opens or adds (S with no long = a short) */
+  const close = (PM.d === "B" && have < 0) || (PM.d === "S" && have > 0), dir = PM.d === "R" ? Math.sign(have) : PM.d === "B" ? 1 : -1;
+  /* long: stop loss below the price, take profit above it. Short: the other way round. Empty = none */
+  const slv = parseFloat(pmV("pmsl")), tpv = parseFloat(pmV("pmtp")), sl = !close && slv > 0 ? slv : null, tp = !close && tpv > 0 ? tpv : null;
+  if (!close && dir) { const lo = dir > 0 ? "מתחת" : "מעל", hi = dir > 0 ? "מעל" : "מתחת";
+    if (sl != null && (dir > 0 ? sl >= p : sl <= p)) return {s, p, err:`Stop Loss צריך להיות ${lo} למחיר עכשיו (${d$(p)})${dir < 0 ? " בשורט" : ""}.`};
+    if (tp != null && (dir > 0 ? tp <= p : tp >= p)) return {s, p, err:`Take Profit צריך להיות ${hi} למחיר עכשיו (${d$(p)})${dir < 0 ? " בשורט" : ""}.`}; }
+  const rtxt = (n, avg) => (sl != null ? `<br>אם יופעל Stop Loss: <b class="num ${cls(dir * (sl - avg))}">${d$(dir * (sl - avg) * n, 1)}</b>` : "") + (tp != null ? `<br>אם יופעל Take Profit: <b class="num ${cls(dir * (tp - avg))}">${d$(dir * (tp - avg) * n, 1)}</b>` : "");
   if (PM.d === "R") { if (!o) return {err:`אין מניות ${esc(s)} בתיק הדמה.`};
-    return {ok:1, s, p, sl, tp, txt:`מחיר עכשיו <b class="num">${d$(p)}</b> · ${fmtQ(o.q)} מניות${rtxt(o.q, o.p)}${sl == null && tp == null ? "<br>בלי Stop Loss ובלי Take Profit." : ""}`}; }
+    return {ok:1, s, p, sl, tp, txt:`מחיר עכשיו <b class="num">${d$(p)}</b> · ${fmtQ(Math.abs(have))} מניות${have < 0 ? " בשורט" : ""}${rtxt(Math.abs(have), o.p)}${sl == null && tp == null ? "<br>בלי Stop Loss ובלי Take Profit." : ""}`}; }
   if (!(q > 0)) return {s, p, err:"", txt:`מחיר <b class="num">${d$(p)}</b> (השהיה של כ-15 דקות). הקלידו כמות.`};
-  const amt = q * p;
-  if (PM.d === "B") { if (amt > d.cash + 0.005) return {s, p, err:`אין מספיק מזומן: העסקה ${d$(amt)}, ובתיק ${d$(d.cash)}.`};
-    const nq = have + q, avg = ((o ? o.q * o.p : 0) + amt) / nq;
-    return {ok:1, s, p, q, sl, tp, txt:`<span class="num">${fmtQ(q)} × ${d$(p)}</span> = <b class="num">${d$(amt)}</b><br>יישאר מזומן <b class="num">${d$(d.cash - amt)}</b>${rtxt(nq, avg)}`}; }
-  if (q > have + 1e-9) return {s, p, err: have ? `בתיק הדמה יש ${fmtQ(have)} מניות ${esc(s)}.` : `אין מניות ${esc(s)} בתיק הדמה.`};
-  const r = (p - o.p) * q;
-  return {ok:1, s, p, q, r, txt:`<span class="num">${fmtQ(q)} × ${d$(p)}</span> = <b class="num">${d$(amt)}</b><br>רווח/הפסד בעסקה <b class="num ${cls(r)}">${d$(r, 1)}</b>`};
+  const amt = q * p, line = `<span class="num">${fmtQ(q)} × ${d$(p)}</span> = <b class="num">${d$(amt)}</b>`;
+  if (close) { const n = Math.abs(have);
+    if (q > n + 1e-9) return {s, p, err: have < 0 ? `בשורט יש ${fmtQ(n)} מניות ${esc(s)}. אפשר לכסות עד הכמות הזאת.` : `בתיק הדמה יש ${fmtQ(n)} מניות ${esc(s)}. כדי לעשות שורט, מכרו קודם את כל ההחזקה.`};
+    const r = Math.sign(have) * (p - o.p) * q;
+    return {ok:1, s, p, q, r, close, txt:`${line}<br>רווח/הפסד בעסקה <b class="num ${cls(r)}">${d$(r, 1)}</b>`}; }
+  if (amt > free + 0.005) return {s, p, err:`אין מספיק מזומן פנוי: העסקה ${d$(amt)}, והפנוי ${d$(Math.max(0, free))}.`};
+  const n = Math.abs(have) + q, avg = (Math.abs(have) * (o ? o.p : 0) + amt) / n;
+  return {ok:1, s, p, q, sl, tp, dir, txt:`${line}<br>יישאר מזומן פנוי <b class="num">${d$(free - amt)}</b>${rtxt(n, avg)}`};
 }
 function pmUpd(){
   const c = pmCalc(), h = document.getElementById("pmhint"), b = document.getElementById("pmsave");
@@ -2488,10 +2498,12 @@ function pmSave(){
     const d = PF.demo, s = c.s, amt = c.q * c.p, o = d.pos[s];
     const setRisk = x => { if (c.sl != null) x.sl = +c.sl.toFixed(4); else delete x.sl; if (c.tp != null) x.tp = +c.tp.toFixed(4); else delete x.tp; };
     if (PM.d === "R") { setRisk(o); pfSave(); pmClose(); pfRefresh(); return; }
-    if (PM.d === "B") { const nq = (o ? o.q : 0) + c.q; d.pos[s] = {q: +nq.toFixed(6), p: +(((o ? o.q * o.p : 0) + amt) / nq).toFixed(4)}; setRisk(d.pos[s]); d.cash -= amt; }
-    else { const nq = +(o.q - c.q).toFixed(6); if (nq > 0) o.q = nq; else delete d.pos[s]; d.cash += amt; }
-    d.cash = Math.round(d.cash * 100) / 100;
-    d.tr.unshift(Object.assign({t: Date.now(), s, d: PM.d, q: c.q, p: +c.p.toFixed(4)}, PM.d === "S" ? {r: Math.round(c.r * 100) / 100} : {}));
+    const sgn = PM.d === "B" ? 1 : -1, have = o ? o.q : 0;
+    if (c.close) { const nq = +(have + sgn * c.q).toFixed(6); if (Math.abs(nq) < 1e-9) delete d.pos[s]; else o.q = nq; }
+    else { const n = Math.abs(have) + c.q; d.pos[s] = Object.assign({}, o || {}, {q: +(sgn * n).toFixed(6), p: +((Math.abs(have) * (o ? o.p : 0) + amt) / n).toFixed(4)}); setRisk(d.pos[s]); }
+    d.cash = Math.round((d.cash - sgn * amt) * 100) / 100;
+    d.tr.unshift(Object.assign({t: Date.now(), s, d: PM.d, q: c.q, p: +c.p.toFixed(4)}, c.close ? {r: Math.round(c.r * 100) / 100} : {},
+      PM.d === "S" && !c.close ? {k: "SS"} : PM.d === "B" && c.close ? {k: "BC"} : {}));
     d.tr = d.tr.slice(0, 200);
   }
   pfSave(); pmClose(); pfRefresh();
@@ -2517,7 +2529,8 @@ document.addEventListener("click", async e => {
     if (i) { i.value = +ds.pmr && p != null ? (p * (1 + ds.pmr / 100)).toFixed(2) : ""; pmUpd(); } }
   else if (ds.pmnow) { const {p} = pfQ(PM.s); const i = document.getElementById("pmp"); if (i && p != null) { i.value = p.toFixed(2); pmUpd(); } }
   else if (ds.pmk) { const s = PM.s || pmV("pms").trim().toUpperCase(), {p} = pfQ(s), d = PF.demo, i = document.getElementById("pmq"); if (!i || p == null) { pmUpd(); return; }
-    const k = +ds.pmk / 100, n = PM.d === "B" ? Math.floor(d.cash * k / p) : (d.pos[s] ? (k === 1 ? d.pos[s].q : Math.floor(d.pos[s].q * k)) : 0);
+    const k = +ds.pmk / 100, have = d.pos[s] ? d.pos[s].q : 0, close = (PM.d === "B" && have < 0) || (PM.d === "S" && have > 0);
+    const n = close ? (k === 1 ? Math.abs(have) : Math.floor(Math.abs(have) * k)) : Math.floor(Math.max(0, pfFree(d)) * k / p);
     i.value = n > 0 ? String(n) : ""; pmUpd(); }
 }, true);
 document.addEventListener("input", e => { if (PM && e.target.closest("#pfm")) { if (e.target.id === "pms") e.target.value = e.target.value.toUpperCase(); pmUpd(); } });
