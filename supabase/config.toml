@@ -6,3 +6,6 @@ verify_jwt = true
 
 [functions.grow-webhook]
 verify_jwt = false   # Grow cannot send a Supabase token; the function checks its own secret
+
+[functions.chart]
+verify_jwt = false   # public price data for the stock page chart; nothing about members

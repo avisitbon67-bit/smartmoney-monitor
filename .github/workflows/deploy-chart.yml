@@ -1,0 +1,38 @@
+# Deploys the stock page chart function (day and 5-day charts) to Supabase. Run once, and again after it changes:
+# Actions > "Deploy chart function (Supabase)" > Run workflow.
+# Needs one repository secret: SUPABASE_ACCESS_TOKEN (supabase.com > Account > Access Tokens > Generate new token).
+name: Deploy chart function (Supabase)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["supabase/functions/chart/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ secrets.SUPABASE_PROJECT_REF || 'xzdgzpgijnvzygcmsjly' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secret
+        if: env.SUPABASE_ACCESS_TOKEN == ''
+        run: |
+          echo "::warning::missing secret SUPABASE_ACCESS_TOKEN (supabase.com > Account > Access Tokens): nothing deployed"
+          [ "${{ github.event_name }}" = "push" ] || exit 1
+      - uses: supabase/setup-cli@v1
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        with:
+          version: latest
+      - name: Deploy
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: supabase functions deploy chart --project-ref "$REF" --no-verify-jwt
+      - name: Check
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: |
+          curl -fsS "https://$REF.supabase.co/functions/v1/chart?s=AAPL&r=5d" | head -c 300; echo

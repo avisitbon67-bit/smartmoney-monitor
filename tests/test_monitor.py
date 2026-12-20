@@ -637,8 +637,12 @@ class TestMembers(unittest.TestCase):
         self.assertTrue(ins["insiders"])
         self.assertTrue(all(a["type"].startswith("insider_") for a in ins["alerts"]))
         self.assertNotIn("holders", ins)                     # institutions are pro only
-        self.assertEqual(sum(1 for p in files if p.startswith("pro/px/")), len(all_symbols(DEFAULT_UNIVERSE)))
+        self.assertEqual(sum(1 for p in files if p.startswith("free/px/")), len(all_symbols(DEFAULT_UNIVERSE)))
         self.assertEqual(files["pro/core.json"]["next_run"], {"prices": "x"})
+        px = next(v for k, v in files.items() if k.startswith("free/px/"))
+        self.assertTrue(px["w"]["c"] and len(px["w"]["d"]) == len(px["w"]["c"]) <= 261)   # 5 years, weekly
+        self.assertGreaterEqual(px["h52"], max(px["c"][-252:]))                            # the 52-week high
+        self.assertLessEqual(px["l52"], min(px["c"][-252:]))
 
     def test_upload_uses_service_key_and_upsert(self):
         from quantbot.monitor.publish import SupabaseCfg, upload
@@ -727,8 +731,19 @@ class TestFocusSheets(unittest.TestCase):
         from pathlib import Path
         h = (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text()
         for key in ("focusSheet", "focusBody", "data-alert", "data-arec", "data-full", "drawer(t.dataset.sym, tab)",
-                    "כל דיווחי Form 4 ב-SEC", "לידיעה המלאה במקור", "fullProfile"):
+                    "כל דיווחי Form 4 ב-SEC", "לידיעה המלאה במקור", "stockPage"):
             self.assertIn(key, h)
+
+    def test_stock_page(self):
+        """One stock page: range chart, 52-week high, star, price alerts, and the free chart file."""
+        from pathlib import Path
+        h = (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text()
+        for key in ('["1d","יום"]', '["5y","5 שנים"]', "/functions/v1/chart", "מרחק מהשיא השנתי", "price_alerts",
+                    "data-pasave", 'n.startsWith("px/") ? "free/"', 'h.startsWith("s=")', '["price","התראות מחיר'):
+            self.assertIn(key, h)
+        self.assertNotIn("fullProfile(", h)
+        mig = (Path(__file__).resolve().parents[1] / "supabase/migrations/20261221000000_price_alerts.sql").read_text()
+        self.assertIn("enable row level security", mig); self.assertIn("< 50", mig)
 
 
 class TestNasdaqHeat(unittest.TestCase):
@@ -1239,6 +1254,41 @@ class TestGrantTesters(unittest.TestCase):
         self.assertIn("delete_my_account", sql)
         self.assertIn("'owner'", sql.split("function public.delete_my_account")[1])           # the owner cannot delete itself
         self.assertIn('sb.rpc("delete_my_account")', (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text(encoding="utf-8"))
+
+
+class TestPriceAlerts(unittest.TestCase):
+    """Price alerts: fire once when the price crosses the target in the alert's direction, only to the owner's devices."""
+    def setUp(self):
+        from quantbot.monitor import push, publish
+        self.p = push
+        self.cfg = publish.SupabaseCfg("https://x.supabase.co", "anon", "service-secret")
+
+    def test_fire_rules(self):
+        alerts = [{"id": 1, "user_id": "u1", "symbol": "AAPL", "target": 200, "dir": "up"},     # 201 >= 200: fires
+                  {"id": 2, "user_id": "u1", "symbol": "AAPL", "target": 190, "dir": "down"},   # 201 > 190: waits
+                  {"id": 3, "user_id": "u2", "symbol": "NVDA", "target": 150, "dir": "down"},   # 149 <= 150: fires
+                  {"id": 4, "user_id": "u3", "symbol": "ZZZZ", "target": 5, "dir": "up"}]       # no price: waits
+        subs = [{"endpoint": "a", "user_id": "u1", "sub": {"endpoint": "a"}, "prefs": {}},
+                {"endpoint": "b", "user_id": "u2", "sub": {"endpoint": "b"}, "prefs": {"price": False}},
+                {"endpoint": "c", "user_id": "u9", "sub": {"endpoint": "c"}, "prefs": {}}]
+        patched, sent, asked = [], [], []
+        def rest(url, key, path, method="GET", data=None):
+            if method == "PATCH": patched.append((path, data)); return None
+            if path.startswith("price_alerts"): self.assertIn("fired_at=is.null", path); return alerts
+            if path.startswith("push_subs"): self.assertIn("user_id=in.(u1,u2)", path); return subs
+            self.fail(path)
+        def quotes(syms): asked.append(syms); return {"AAPL": 201.0, "NVDA": 149.0}
+        n = self.p.run_price_alerts(self.cfg, rest=rest, send=lambda sub, m, k: sent.append((sub["endpoint"], m)) or 201, quotes=quotes)
+        self.assertEqual(n, 2)
+        self.assertEqual(asked, [["AAPL", "NVDA", "ZZZZ"]])               # one quote call for every open symbol
+        self.assertEqual([p for p, _ in patched], ["price_alerts?id=eq.1", "price_alerts?id=eq.3"])
+        self.assertEqual(patched[0][1]["fired_price"], 201.0)
+        self.assertEqual([e for e, _ in sent], ["a"])                       # u2 switched price alerts off; u9 has none
+        self.assertIn("AAPL", sent[0][1]["title"]); self.assertTrue(sent[0][1]["url"].endswith("#s=AAPL"))
+
+    def test_nothing_open_asks_for_no_prices(self):
+        n = self.p.run_price_alerts(self.cfg, rest=lambda *a, **k: [], quotes=lambda s: self.fail("no quotes needed"))
+        self.assertEqual(n, 0)
 
 
 class TestStorePush(unittest.TestCase):

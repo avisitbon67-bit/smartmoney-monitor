@@ -5,7 +5,8 @@ database (supabase/migrations/*_subscriptions.sql), not by the page.
   free/base.json            market strip, company list           everyone
   news/news.json            news (section to be filled later)    99 ILS and up
   insiders/insiders.json    Form 4 trades, summary, insider alerts 199 ILS and up
-  pro/core.json, pro/inst.json, pro/reports.json, pro/px/*.json    399 ILS
+  free/px/*.json            the stock page chart              everyone
+  pro/core.json, pro/inst.json, pro/reports.json, pro/wide/*.json   399 ILS
 """
 from __future__ import annotations
 
@@ -84,7 +85,9 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
     if "wpx" in parts:                                   # price and day change of every listed stock (free portfolio)
         files["free/wpx.json"] = parts["wpx"]
     for name, obj in parts.items():
-        if name.startswith("px/") or name.startswith("wide/"):
+        if name.startswith("px/"):                       # the stock page chart is free (prices are public)
+            files[f"free/{name}.json"] = obj
+        elif name.startswith("wide/"):
             files[f"pro/{name}.json"] = obj
     return files
 

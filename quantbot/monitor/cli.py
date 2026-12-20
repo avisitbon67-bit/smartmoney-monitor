@@ -240,6 +240,11 @@ def cmd_cloud_run(args) -> int:
                 print(f"push: {run_push(store, sb, load_analyses()['analyses'])} notifications sent")
             except Exception as exc:  # noqa: BLE001  (never fail the run over notifications)
                 print(f"push: failed ({type(exc).__name__})")
+            try:                                 # the members' own price alerts
+                from .push import run_price_alerts
+                print(f"price alerts: {run_price_alerts(sb)} reached")
+            except Exception as exc:  # noqa: BLE001
+                print(f"price alerts: failed ({type(exc).__name__})")
         else:
             export_site(store, cfg, args.out)
             print(f"public mode: site written to {args.out}")

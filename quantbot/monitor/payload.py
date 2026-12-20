@@ -4,7 +4,7 @@
   insiders       Form 4 transactions (enriched)
   inst           13D/13G filings + 13F changes
   reports        filings feed + quarterly series
-  px/<SYMBOL>    one year of closes for the company chart
+  px/<SYMBOL>    one year of daily closes, five years of weekly closes and the 52-week range (free: the stock page chart)
 
 ``build_payload`` merges everything into one dict (single-file export, tests)."""
 from __future__ import annotations
@@ -230,7 +230,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
         s200 = cc.rolling(200).mean().iloc[-260:]
         parts[f"px/{s}"] = {"d": [str(i.date()) for i in tail.index], "c": [round(float(x), 2) for x in tail["close"]],
                             "s50": [None if pd.isna(x) else round(float(x), 2) for x in s50],
-                            "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200]}
+                            "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200], **long_range(c)}
     from .wide import build_wide_parts
     parts.update(build_wide_parts(store))       # search index of every listed stock + light data by letter
     # last price and day change of every listed stock, free (a free account's portfolio shows price and % only)
@@ -244,6 +244,16 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     parts["news"] = build_news_part(store)       # Telegram news as infographic cards
     parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
     return {k: _clean(v) for k, v in parts.items()}
+
+
+def long_range(c: pd.DataFrame) -> dict:
+    """Weekly closes over up to five years (the 5Y chart) and the 52-week high and low (distance from the high)."""
+    wk = c["close"].resample("W-FRI").last().dropna().iloc[-261:]
+    yr = c.iloc[-252:]
+    hi = yr["high"] if "high" in yr and yr["high"].notna().any() else yr["close"]
+    lo = yr["low"] if "low" in yr and yr["low"].notna().any() else yr["close"]
+    return {"w": {"d": [str(i.date()) for i in wk.index], "c": [round(float(x), 2) for x in wk]},
+            "h52": round(float(max(hi.max(), yr["close"].max())), 2), "l52": round(float(min(lo.min(), yr["close"].min())), 2)}
 
 
 def optflow_block(options: list, companies: dict) -> dict:
