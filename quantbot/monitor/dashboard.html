@@ -1461,12 +1461,37 @@ function newsFeed(){
       return `<button class="nrow${mine?" mine":""}" data-tab="news"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${fresh?'<span class="nnew">חדש</span>':""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
   return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${body}</div><button class="more" data-tab="news">לכל החדשות ←</button></section>`;
 }
-/* news on the home screen stays fresh while it is open */
-setInterval(async () => {
-  if (document.hidden || tab !== "overview" || !D || (GATE && LEVEL < 1) || EMBED) return;
-  const old = JSON.stringify(P.news || null); delete P.news;
-  const j = await part("news"); if (j && JSON.stringify(j) !== old && tab === "overview") { const s = document.querySelector(".nfeed"); if (s) s.outerHTML = newsFeed(); }
-}, 120000);
+/* sections stay fresh while the app is open. load() refreshes the base data every 2 minutes and on return from the
+   background, but a section's file stayed in memory (P) until the app was restarted: the news never moved.
+   Now the news is fetched again every 2 minutes and on return; the other loaded sections every 10 minutes. */
+const partAt = {};
+async function freshParts(names){
+  if (!D || EMBED || !MEMBERS) return;
+  let changed = false;
+  for (const n of names) {
+    if (!P[n] || LEVEL < partLevel(n)) continue;
+    const t = await sgetT(MPATH(n)).catch(() => null);         // straight from the server, not the device copy
+    partAt[n] = Date.now();
+    if (!t) continue;
+    cputT(MPATH(n), t);
+    const j = JSON.parse(t);
+    if (JSON.stringify(j) === JSON.stringify(P[n])) continue;
+    P[n] = j; changed = true;
+  }
+  if (!changed) return;
+  if ($("#drawer").classList.contains("open") || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) return;
+  if (tab === "overview" && names.length === 1 && names[0] === "news") { const s = document.querySelector(".nfeed"); if (s) { s.outerHTML = newsFeed(); return; } }
+  view();
+}
+function freshTick(){
+  if (document.hidden) return;
+  const old = Object.keys(P).filter(n => { if (n === "news" || n.startsWith("px/") || n === "search" || n === "course") return false;
+    if (!partAt[n]) { partAt[n] = Date.now(); return false; }                  // just loaded: its 10 minutes start now
+    return Date.now() - partAt[n] > 10 * 60000; });
+  freshParts(["news"]).then(() => old.length && freshParts(old));
+}
+setInterval(freshTick, 120000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) freshTick(); });
 
 /* the biggest open-market buys by insiders (Form 4, 14 days) and by funds (13F, new and added positions) */
 function bigBuys(){
