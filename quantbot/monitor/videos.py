@@ -27,18 +27,20 @@ log = logging.getLogger(__name__)
 
 API = "https://graph.instagram.com"
 FB_API = "https://graph.facebook.com/v21.0"   # Instagram API with Facebook Login (page token, "EAA...")
-FIELDS = "id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp"
+FIELDS = "id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp"
 KEEP = 300                       # newest videos kept and published
 REFRESH_EVERY = timedelta(days=7)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS videos (id TEXT PRIMARY KEY, source TEXT, caption TEXT, permalink TEXT,
-  embed TEXT, thumb TEXT, ts TEXT);
+  embed TEXT, thumb TEXT, ts TEXT, src TEXT);
 """
 
 
 def ensure_schema(store: MonitorStore) -> None:
     store.db.executescript(SCHEMA)
+    if "src" not in {r[1] for r in store.db.execute("PRAGMA table_info(videos)")}:
+        store.db.execute("ALTER TABLE videos ADD COLUMN src TEXT")     # the video file itself: plays full screen
 
 
 def _get_json(url: str, timeout: float = 20.0) -> dict:
@@ -64,7 +66,7 @@ def parse_media(items: list[dict]) -> list[dict]:
             continue
         out.append({"id": f"ig:{it['id']}", "source": "instagram", "caption": (it.get("caption") or "").strip()[:600],
                     "permalink": it["permalink"], "embed": emb, "thumb": it.get("thumbnail_url") or "",
-                    "ts": (it.get("timestamp") or "")[:19]})
+                    "src": it.get("media_url") or "", "ts": (it.get("timestamp") or "")[:19]})
     return out
 
 
@@ -139,7 +141,7 @@ def job_videos(store: MonitorStore, cfg=None, fetch=_get_json, pages: int = 3) -
         if not url:
             break
     if rows:   # thumbnails are signed links that expire, so every run stores the fresh ones
-        store.upsert("videos", ["id", "source", "caption", "permalink", "embed", "thumb", "ts"], rows)
+        store.upsert("videos", ["id", "source", "caption", "permalink", "embed", "thumb", "ts", "src"], rows)
         store.db.execute("DELETE FROM videos WHERE id NOT IN (SELECT id FROM videos ORDER BY ts DESC LIMIT ?)", (KEEP,))
         store.db.commit()
     return len(rows)
@@ -147,5 +149,5 @@ def job_videos(store: MonitorStore, cfg=None, fetch=_get_json, pages: int = 3) -
 
 def build_video_part(store: MonitorStore) -> dict | None:
     ensure_schema(store)
-    rows = store.rows("SELECT id, source, caption, permalink, embed, thumb, ts FROM videos ORDER BY ts DESC LIMIT ?", (KEEP,))
+    rows = store.rows("SELECT id, source, caption, permalink, embed, thumb, ts, src FROM videos ORDER BY ts DESC LIMIT ?", (KEEP,))
     return {"videos": rows} if rows else None

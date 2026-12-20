@@ -575,6 +575,10 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 .clk{width:16px;height:16px;flex:none;fill:none;stroke:#8a6a2a;stroke-width:2}
 .vplayer{max-width:480px;margin:0 auto;border-radius:20px;overflow:hidden;border:1.5px solid #fff;box-shadow:var(--shadow);background:#fff}
 .vplayer iframe{display:block;width:100%;height:min(78vh,760px);border:0}
+.vfile{background:#000;position:relative}.vfile video{display:block;width:100%;max-height:min(78vh,760px);background:#000}
+.vfs{position:absolute;top:10px;inset-inline-start:10px;display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 12px;
+  background:#0b1430b3;color:#fff;font:700 13px inherit;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px)}
+.vfs svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* computer screens: the rail becomes a sidebar with every section listed (icon and name in a row), the content gets a comfortable width */
 @media (min-width:1180px){
   :root{--railw:224px;--pad:32px}
@@ -1543,9 +1547,15 @@ function videoSheet(i){
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2 style="direction:rtl">סרטון</h2><div class="sub" style="font-size:13px">${v.ts?dm(v.ts.slice(0,10)):""}</div></div></div>
-    <div class="vplayer"><iframe src="${esc(v.embed)}" title="סרטון" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    ${v.src ? `<div class="vplayer vfile"><video id="vfile" src="${esc(v.src)}" ${v.thumb?`poster="${esc(v.thumb)}"`:""} controls playsinline autoplay preload="metadata"></video>
+      <button class="vfs" data-vfs="1" aria-label="מסך מלא"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>מסך מלא</button></div>`
+      : `<div class="vplayer"><iframe src="${esc(v.embed)}" title="סרטון" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`}
     ${v.caption?`<div class="sec" style="margin-top:12px"><div class="note" style="white-space:pre-line;color:var(--ink);font-size:14px;padding:0">${esc(v.caption)}</div></div>`:""}
     <div class="pills" style="margin-top:10px">${ext(v.permalink,"פתיחה באינסטגרם")}</div><div style="height:40px"></div>`;
+  const vf = $("#vfile");
+  if (vf) vf.addEventListener("error", () => {           // the file link expired or was refused: Instagram's own player
+    const box = vf.closest(".vplayer"); box.className = "vplayer";
+    box.innerHTML = `<iframe src="${esc(v.embed)}" title="סרטון" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`; }, {once:true});
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"video"}, ""); }
   dr.scrollTop = 0;
 }
@@ -2112,7 +2122,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-vfs],[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -2136,6 +2146,8 @@ document.addEventListener("click", e=>{
   else if (t.dataset.wfull && t.dataset.sym){ fullProfile(t.dataset.sym); }
   else if (t.dataset.wlite){ liteProfile(t.dataset.wlite); }
   else if (t.dataset.vid != null && t.dataset.vid !== ""){ videoSheet(+t.dataset.vid); }
+  else if (t.dataset.vfs){ const vf = $("#vfile"); if (vf) { vf.play().catch(()=>{});
+      if (vf.requestFullscreen) vf.requestFullscreen().catch(()=>{}); else if (vf.webkitEnterFullscreen) vf.webkitEnterFullscreen(); } }
   else if (t.dataset.les != null && t.dataset.les !== ""){ lessonSheet(+t.dataset.les); }
   else if (t.dataset.full){ fullProfile(t.dataset.full); }
   else if (t.dataset.sym){ drawer(t.dataset.sym, tab); }
