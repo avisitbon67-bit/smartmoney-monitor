@@ -31,7 +31,7 @@ CHANNELS = (("interactiveil", "אינטראקטיב ישראל", False), ("Tradi
             ("Bizportal_il", "ביזפורטל", True))
 KEEP = 200
 RULES = 2          # bump when the news check changes: posts of the checked channels are judged again
-FEATURE_RULES = 2  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
+FEATURE_RULES = 3  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
 FEATURE_TEXT = ('ידיעה היא רק דיווח על משהו שקרה או פורסם עכשיו: נתון כלכלי, החלטת ריבית, דוח של חברה, עסקה, הנפקה, תנועה חדה במחיר, '
                 'הודעה רשמית או אירוע עם תאריך. אינם ידיעה: כתבות מגזין, כתבות עומק, טורי דעה, פרשנות, ניתוחי מגמות ארוכות טווח, '
                 'כתבות הסבר או לימוד, רשימות וטיפים, וכותרות בסגנון "מה X יודעים", "למה", "איך", "כל מה שצריך לדעת", "הגל ש..." או תחזיות כלליות. '
@@ -201,13 +201,16 @@ def recheck_features(store: MonitorStore, key: str, classify=classify_features) 
         return 0
     rows = store.rows("SELECT key, headline, summary FROM tg_posts WHERE keep=1 ORDER BY ts DESC LIMIT 400")
     hidden = set()
-    for i in range(0, len(rows), 40):
-        hidden |= classify(rows[i:i + 40], key)
+    for i in range(0, len(rows), 8):            # small batches: the model judges each line more carefully
+        hidden |= classify(rows[i:i + 8], key)
     if hidden:
         store.db.executemany("UPDATE tg_posts SET keep=0 WHERE key=?", [(k,) for k in hidden])
         store.db.commit()
     store.kv_set("news_features", FEATURE_RULES)
     print(f"news: {len(hidden)} feature stories hidden", flush=True)
+    for r in rows:
+        if r["key"] in hidden:
+            print(f"   hidden: {(r['headline'] or '')[:80]}", flush=True)
     return len(hidden)
 
 
