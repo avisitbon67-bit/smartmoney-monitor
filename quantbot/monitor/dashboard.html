@@ -737,6 +737,28 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .pffire{border-radius:14px;padding:11px 14px;margin-bottom:12px;font-size:14px;line-height:1.5;border:1px solid #fff;box-shadow:var(--shadow)}
 .pffire.sl{background:#fbe9ec}.pffire.tp{background:#e3f4ec}
 .pmdel{all:unset;cursor:pointer;display:block;margin:12px auto 0;color:var(--neg);font-size:13px;font-weight:700;padding:6px 10px}
+/* ---------- calculators (מחשבונים): compound interest, savings goal, trade P&L, position size ---------- */
+.calc .seg{flex-wrap:wrap}.calc .seg button{flex:1 1 40%;padding:9px 6px;font-size:14px}
+@media (min-width:620px){.calc .seg button{flex:1}}
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.cgrid .fld span{font-size:12px}
+.cgrid .fld input{direction:ltr;text-align:right;font-weight:700}
+.cgrid .fld.w2{grid-column:1/-1}
+.cin{position:relative}.cin i{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--sub);font-weight:700;pointer-events:none}
+.cin input{padding-inline-end:12px}.cin.u input{padding-left:30px}
+.cin.u i{inset-inline-end:auto;left:12px}
+.cout{margin-top:2px}
+.cout .pftot{font-size:30px;margin:4px 0 10px}
+.cout .pfkpi b{font-size:15.5px}
+.cwarn{border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13.5px;line-height:1.5;background:#fbf1de;color:#6b4a10;border:1px solid #fff}
+.cbars{margin-top:14px}.cbars svg{display:block;width:100%;height:auto}
+.cbars .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--sub);margin-top:6px}.cbars .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
+.cmil{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+.cmil th{color:var(--sub);font-weight:600;font-size:12px;text-align:right;padding:6px 4px;border-bottom:1px solid var(--sep)}
+.cmil td{padding:7px 4px;border-bottom:1px solid var(--sep)}.cmil td.num{text-align:right}
+.ccur{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 12px;color:var(--sub);font-size:13px;font-weight:600}
+.csym{display:flex;align-items:center;gap:8px;margin:-4px 0 12px;font-size:13.5px}.csym b{font-size:15px}
+.csym button{all:unset;cursor:pointer;color:var(--sub);font-weight:700;font-size:12.5px;padding:4px 8px;border-radius:8px}
 /* ---------- first-run tour (סיור היכרות) ---------- */
 .tourov{position:fixed;inset:0;z-index:400;pointer-events:auto}
 .tourhole{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(7,12,28,.62),0 0 0 2px #5ee4ff,0 0 22px #18c7f466;transition:all var(--t-move) cubic-bezier(.2,.85,.2,1);pointer-events:none}
@@ -807,7 +829,7 @@ const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_met
 let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, earn:3, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -834,9 +856,10 @@ const IC = {
   analyses:'<path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/><circle cx="19" cy="8" r="1.4"/>',
   earn:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 17v-3M12 17v-6M15 17v-4"/>',
   econ:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="M7 14h2M11 14h2M15 14h2M7 17.5h2M11 17.5h2"/>',
+  calc:'<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4"/>',
   course:'<path d="M3 8.5 12 4l9 4.5-9 4.5z"/><path d="M7 10.5V15c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.5M21 8.5V14"/>',
   account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
-const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["news","חדשות"],["videos","סרטונים"],["econ","יומן כלכלי"],["analyses","ניתוחים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["earn","דוחות"],["track","ביצועים"],["course","הקורס"]]
+const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["news","חדשות"],["videos","סרטונים"],["econ","יומן כלכלי"],["calc","מחשבונים"],["analyses","ניתוחים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["earn","דוחות"],["track","ביצועים"],["course","הקורס"]]
   .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
@@ -1030,7 +1053,7 @@ const SOC_IC = {
   tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'};
 function tabs(){
   const el = $("#tabs");
-  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "earn") { el.hidden = true; return; }   // legal pages: no chips
+  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn") { el.hidden = true; return; }   // legal pages: no chips
   if (tab === "videos") {        // the videos section: the owner's social profiles instead of the sector chips
     const so = (D && D.social) || {};
     const links = [["instagram","Instagram", so.instagram && `https://www.instagram.com/${so.instagram}/`],
@@ -1066,7 +1089,7 @@ function render(){
 async function view(){
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
-              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, earn:earnView}[tab];
+              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView}[tab];
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
@@ -1999,6 +2022,135 @@ function econView(){
     ${body}
     <div class="note">מקור: ${esc(E.source||"Forex Factory")}, עדכון אחרון ${E.fetched?new Date(E.fetched).toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}. מידת ההשפעה היא הערכה של המקור. המידע לצורך מעקב בלבד ואינו המלצה.</div></section>`;
 }
+/* ---------- calculators: free for everyone; the numbers stay on this device (lord_calc) ---------- */
+const CALC_TABS = [["grow","ריבית דריבית"],["goal","יעד חיסכון"],["trade","רווח והפסד לעסקה"],["size","גודל פוזיציה"]];
+const CALC_DEF = {tab:"grow", cur:"ils",
+  grow:{pv:"10000", pm:"1000", r:"7", y:"20"},
+  goal:{t:"500000", pv:"20000", r:"6", y:"15"},
+  trade:{side:"long", sym:"", e:"100", q:"50", x:"112", sl:"95", c:"0"},
+  size:{acct:"25000", risk:"1", e:"100", sl:"95", x:"112"}};
+let CALC = (() => { try { const j = JSON.parse(localStorage.getItem("lord_calc") || "null"); if (j) { const o = JSON.parse(JSON.stringify(CALC_DEF));
+  for (const k of Object.keys(o)) if (j[k] != null) o[k] = typeof o[k] === "object" ? Object.assign(o[k], j[k]) : j[k]; return o; } } catch(e) {} return JSON.parse(JSON.stringify(CALC_DEF)); })();
+const calcSave = () => { try { localStorage.setItem("lord_calc", JSON.stringify(CALC)); } catch(e) {} };
+const cnum = v => { const n = parseFloat(String(v == null ? "" : v).replace(/[,\s₪$%]/g, "")); return isFinite(n) ? n : null; };
+const cfmt = (v, d = 0) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d});
+const csym = () => CALC.cur === "usd" ? "$" : "₪";
+const cmoney = (v, d = 0, sym = csym()) => v == null || !isFinite(v) ? "–" : (v < 0 ? "-" : "") + sym + cfmt(Math.abs(v), d);
+const csign = (v, d = 0, sym) => v == null || !isFinite(v) ? "–" : (v > 0 ? "+" : "") + cmoney(v, d, sym);
+const cfld = (k, f, lbl, unit, opt) => { const o = opt || {}, u = unit === "$" || unit === "₪";
+  return `<label class="fld ${o.w2 ? "w2" : ""}"><span>${lbl}</span><span class="cin ${u ? "u" : ""}"><input data-cf="${k}.${f}" value="${esc(CALC[k][f] || "")}" inputmode="decimal" autocomplete="off" ${o.ph ? `placeholder="${esc(o.ph)}"` : ""} aria-label="${esc(lbl)}">${unit ? `<i>${unit}</i>` : ""}</span></label>`; };
+/* month by month: deposit at the end of each month; the yearly return is effective (r a year, compounded monthly) */
+function cgrow(pv, pm, r, y){
+  const m = Math.pow(1 + r / 100, 1 / 12) - 1, years = [];
+  let v = pv, dep = pv;
+  for (let i = 1; i <= Math.round(y * 12); i++) { v = v * (1 + m) + pm; dep += pm; if (i % 12 === 0) years.push({y: i / 12, v, dep}); }
+  return {v, dep, years};
+}
+function cbars(years){
+  if (years.length < 2) return "";
+  const W = 320, H = 150, pl = 4, pb = 18, n = years.length, bw = (W - pl * 2) / n, top = Math.max(...years.map(x => x.v)) || 1;
+  const sy = v => (H - pb) * (1 - v / top);
+  const lab = n <= 12 ? 1 : n <= 25 ? 5 : 10;
+  const bars = years.map((x, i) => { const X = W - pl - (i + 1) * bw + bw * .14, w = bw * .72, yd = sy(x.dep), yv = sy(x.v);
+    return `<g><title>שנה ${x.y}: ${cmoney(x.v)} (הפקדות ${cmoney(x.dep)})</title><rect x="${X.toFixed(1)}" y="${yd.toFixed(1)}" width="${w.toFixed(1)}" height="${(H - pb - yd).toFixed(1)}" rx="1.5" fill="#2f6fe8"/>${x.v > x.dep ? `<rect x="${X.toFixed(1)}" y="${yv.toFixed(1)}" width="${w.toFixed(1)}" height="${(yd - yv).toFixed(1)}" rx="1.5" fill="#c9a76f"/>` : ""}
+      ${x.y % lab === 0 || (lab === 1) ? `<text x="${(X + w / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9" fill="#53627a">${x.y}</text>` : ""}</g>`; }).join("");
+  return `<div class="cbars"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="שווי החיסכון בסוף כל שנה">${bars}<line x1="0" x2="${W}" y1="${H - pb}" y2="${H - pb}" stroke="#b7c8df"/></svg>
+    <div class="lg"><span><i style="background:#2f6fe8"></i>סך ההפקדות</span><span><i style="background:#c9a76f"></i>רווח מצטבר</span><span>שנים ←</span></div></div>`;
+}
+const cmiles = years => { const n = years.length, pick = years.filter(x => x.y % (n > 20 ? 10 : 5) === 0 || x.y === n);
+  return pick.length > 1 ? `<table class="cmil"><thead><tr><th>שנה</th><th>שווי</th><th>הפקדות</th><th>רווח</th></tr></thead><tbody>${pick.map(x =>
+    `<tr><td class="num">${x.y}</td><td class="num"><b>${cmoney(x.v)}</b></td><td class="num">${cmoney(x.dep)}</td><td class="num pos">${cmoney(x.v - x.dep)}</td></tr>`).join("")}</tbody></table>` : ""; };
+const ckpi = (lbl, v, c) => `<div><span>${lbl}</span><b class="num ${c || ""}">${v}</b></div>`;
+function calcOut(){
+  const k = CALC.tab, c = CALC[k], N = f => cnum(c[f]);
+  const bad = t => `<div class="cwarn">${t}</div>`;
+  if (k === "grow") {
+    const pv = N("pv") || 0, pm = N("pm") || 0, r = N("r"), y = N("y");
+    if (r == null || !(y > 0) || y > 60 || r <= -100) return bad("הקלידו תשואה שנתית ומספר שנים (עד 60).");
+    const g = cgrow(pv, pm, r, y), gain = g.v - g.dep;
+    return `<div class="pfsum"><div class="pfsh"><span>שווי החיסכון אחרי ${cfmt(y, y % 1 ? 1 : 0)} שנים</span></div><div class="pftot num">${cmoney(g.v)}</div>
+      <div class="pfkpi">${ckpi("סך ההפקדות", cmoney(g.dep))}${ckpi("רווח מצטבר", csign(gain), cls(gain))}${ckpi("פי כמה גדל הכסף", g.dep > 0 ? "×" + cfmt(g.v / g.dep, 2) : "–")}</div>
+      ${cbars(g.years)}${cmiles(g.years)}</div>`;
+  }
+  if (k === "goal") {
+    const t = N("t"), pv = N("pv") || 0, r = N("r"), y = N("y");
+    if (!(t > 0) || r == null || !(y > 0) || y > 60 || r <= -100) return bad("הקלידו סכום יעד, תשואה שנתית ומספר שנים (עד 60).");
+    const m = Math.pow(1 + r / 100, 1 / 12) - 1, n = Math.round(y * 12), f = Math.pow(1 + m, n);
+    const fv0 = pv * f, need = fv0 >= t ? 0 : m === 0 ? (t - pv) / n : (t - fv0) * m / (f - 1);
+    const g = cgrow(pv, need, r, y), gain = g.v - g.dep;
+    return `<div class="pfsum"><div class="pfsh"><span>${need ? "הפקדה חודשית שצריך" : "היעד מושג גם בלי הפקדות"}</span></div>
+      <div class="pftot num">${need ? cmoney(need) : cmoney(fv0)}</div>
+      ${need ? "" : `<div class="note" style="padding:0 0 10px">הסכום שכבר יש לכם יגדל ל-${cmoney(fv0)} בתשואה הזאת, יותר מהיעד.</div>`}
+      <div class="pfkpi">${ckpi("סך ההפקדות", cmoney(g.dep))}${ckpi("רווח מצטבר", csign(gain), cls(gain))}${ckpi("החלק של הרווח ביעד", g.v > 0 ? cfmt(Math.max(0, gain) / g.v * 100, 0) + "%" : "–")}</div>
+      ${cbars(g.years)}</div>`;
+  }
+  if (k === "trade") {
+    const L = c.side !== "short", e = N("e"), q = N("q"), x = N("x"), sl = N("sl"), fee = N("c") || 0, d = L ? 1 : -1;
+    if (!(e > 0) || !(q > 0)) return bad("הקלידו מחיר כניסה וכמות מניות.");
+    const cost = e * q, fees = fee * 2, warn = [];
+    const plx = x > 0 ? (x - e) * q * d - fees : null, pls = sl > 0 ? (sl - e) * q * d - fees : null;
+    if (sl > 0 && (L ? sl >= e : sl <= e)) warn.push(L ? "בעסקת לונג הסטופ צריך להיות מתחת למחיר הכניסה." : "בשורט הסטופ צריך להיות מעל מחיר הכניסה.");
+    if (x > 0 && (L ? x <= e : x >= e)) warn.push(L ? "היעד נמוך ממחיר הכניסה, ולכן בעסקת לונג זה הפסד." : "בשורט היעד צריך להיות מתחת למחיר הכניסה.");
+    const rr = plx > 0 && pls < 0 ? plx / -pls : null, be = e + d * fees / q;
+    return `${warn.map(bad).join("")}<div class="pfsum"><div class="pfsh"><span>${L ? "לונג" : "שורט"}${c.sym ? " · " + esc(c.sym) : ""} · ${cfmt(q, q % 1 ? 2 : 0)} מניות</span></div>
+      <div class="pftot num ${cls(plx)}">${plx != null ? csign(plx, 2, "$") : cmoney(cost, 2, "$")}</div>
+      ${plx != null ? `<div class="note" style="padding:0 0 10px">רווח או הפסד אם המניה מגיעה ליעד, ${cfmt(plx / cost * 100, 2)}% על ההשקעה${fees ? ", אחרי עמלות" : ""}.</div>` : ""}
+      <div class="pfkpi">${ckpi("גודל הפוזיציה", cmoney(cost, 2, "$"))}${pls != null ? ckpi("הפסד בסטופ", `${csign(pls, 2, "$")} <small>${cfmt(pls / cost * 100, 2)}%</small>`, cls(pls)) : ""}
+        ${rr != null ? ckpi("יחס סיכוי לסיכון", "1 : " + cfmt(rr, 2)) : ""}${ckpi("מחיר איזון", cmoney(be, be < 10 ? 3 : 2, "$"))}
+        ${x > 0 ? ckpi("תנועה עד היעד", cfmt((x / e - 1) * 100, 2) + "%") : ""}${sl > 0 ? ckpi("תנועה עד הסטופ", cfmt((sl / e - 1) * 100, 2) + "%") : ""}</div></div>`;
+  }
+  if (k === "size") {
+    const A = N("acct"), R = N("risk"), e = N("e"), sl = N("sl"), x = N("x");
+    if (!(A > 0) || !(R > 0) || !(e > 0) || !(sl > 0)) return bad("הקלידו גודל חשבון, אחוז סיכון, מחיר כניסה וסטופ.");
+    if (sl === e) return bad("הסטופ צריך להיות שונה ממחיר הכניסה.");
+    const L = sl < e, per = Math.abs(e - sl), riskD = A * R / 100, sh = Math.floor(riskD / per), val = sh * e;
+    const rr = x > 0 && (L ? x > e : x < e) ? Math.abs(x - e) / per : null, warn = [];
+    if (R > 5) warn.push("סיכון של יותר מ-5% מהחשבון בעסקה אחת הוא גבוה.");
+    if (val > A) warn.push(`הפוזיציה גדולה מהחשבון (${cfmt(val / A * 100, 0)}%), כלומר דורשת מינוף. בלי מינוף אפשר לקנות עד ${cfmt(Math.floor(A / e))} מניות.`);
+    if (!sh) warn.push("הסיכון שבחרתם קטן ממחיר של מניה אחת עד הסטופ.");
+    return `${warn.map(bad).join("")}<div class="pfsum"><div class="pfsh"><span>כמה מניות לקנות (${L ? "לונג" : "שורט"})</span></div>
+      <div class="pftot num">${cfmt(sh)} <small style="font-size:16px;color:var(--sub)">מניות</small></div>
+      <div class="pfkpi">${ckpi("סיכון בעסקה", cmoney(sh * per, 2, "$") + ` <small>${cfmt(sh * per / A * 100, 2)}%</small>`, "neg")}${ckpi("גודל הפוזיציה", cmoney(val, 0, "$"))}
+        ${ckpi("חלק מהחשבון", cfmt(val / A * 100, 1) + "%")}${ckpi("סיכון למניה", cmoney(per, 2, "$"))}
+        ${rr != null ? ckpi("יחס סיכוי לסיכון", "1 : " + cfmt(rr, 2)) + ckpi("רווח ביעד", csign(sh * Math.abs(x - e), 0, "$"), "pos") : ""}</div></div>`;
+  }
+  return "";
+}
+function calcForm(){
+  const k = CALC.tab, c = CALC[k];
+  const cur = `<div class="ccur"><span>מטבע</span><div class="pfcur" role="group" aria-label="מטבע">${[["ils","₪"],["usd","$"]].map(([v, l]) =>
+    `<button data-ccur="${v}" class="${CALC.cur === v ? "on" : ""}" aria-pressed="${CALC.cur === v}" aria-label="${v === "usd" ? "דולר" : "שקל"}">${l}</button>`).join("")}</div></div>`;
+  if (k === "grow") return cur + `<div class="cgrid">${cfld(k,"pv","סכום התחלתי",csym())}${cfld(k,"pm","הפקדה חודשית",csym())}${cfld(k,"r","תשואה שנתית","%")}${cfld(k,"y","מספר שנים","")}</div>`;
+  if (k === "goal") return cur + `<div class="cgrid">${cfld(k,"t","סכום היעד",csym())}${cfld(k,"pv","כמה כבר יש",csym())}${cfld(k,"r","תשואה שנתית","%")}${cfld(k,"y","בעוד כמה שנים","")}</div>`;
+  if (k === "trade") return `<div class="seg" role="group" aria-label="כיוון העסקה">${[["long","לונג (קנייה)"],["short","שורט"]].map(([v, l]) =>
+      `<button data-cside="${v}" class="${c.side === v ? "on" : ""}" aria-pressed="${c.side === v}">${l}</button>`).join("")}</div>
+    ${c.sym ? `<div class="csym">מניה: <b class="num">${esc(c.sym)}</b><button data-csymx="1" aria-label="ניקוי המניה">✕</button></div>` : ""}
+    <div class="cgrid">${cfld(k,"e","מחיר כניסה","$")}${cfld(k,"q","כמות מניות","")}${cfld(k,"x","מחיר יעד","$",{ph:"לא חובה"})}${cfld(k,"sl","Stop Loss","$",{ph:"לא חובה"})}${cfld(k,"c","עמלה לכל צד","$",{w2:1})}</div>`;
+  if (k === "size") return `<div class="cgrid">${cfld(k,"acct","גודל החשבון","$")}${cfld(k,"risk","סיכון לעסקה","%")}${cfld(k,"e","מחיר כניסה","$")}${cfld(k,"sl","Stop Loss","$")}${cfld(k,"x","מחיר יעד","$",{ph:"לא חובה",w2:1})}</div>`;
+  return "";
+}
+const CALC_NOTE = {grow:"החישוב מניח הפקדה בסוף כל חודש ותשואה שנתית קבועה, לפני מס, דמי ניהול ואינפלציה. בפועל התשואה משתנה משנה לשנה, ותשואה בעבר אינה מבטיחה תשואה בעתיד.",
+  goal:"החישוב מניח תשואה שנתית קבועה והפקדה בסוף כל חודש, לפני מס, דמי ניהול ואינפלציה. בפועל התשואה משתנה, ולכן כדאי לבדוק את התוכנית מדי פעם.",
+  trade:"החישוב לא כולל מס, ריבית על שורט, ופער בין המחיר המבוקש למחיר הביצוע. Stop Loss לא תמיד מתבצע בדיוק במחיר שנקבע, למשל כשהמניה נפתחת בפער.",
+  size:"השיטה: מחליטים כמה אחוז מהחשבון מוכנים להפסיד בעסקה, ומחלקים במרחק בין מחיר הכניסה לסטופ. הסטופ לא תמיד מתבצע בדיוק במחיר שנקבע, ולכן ההפסד בפועל יכול להיות גדול יותר."};
+function calcView(){
+  const k = CALC.tab;
+  return `<section class="sec calc"><div class="sech"><svg viewBox="0 0 24 24">${IC.calc}</svg>מחשבונים</div>
+    <div class="seg" role="tablist" aria-label="בחירת מחשבון">${CALC_TABS.map(([v, l]) => `<button data-ctab="${v}" role="tab" aria-selected="${k === v}" class="${k === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div id="cform">${calcForm()}</div><div class="cout" id="cout" aria-live="polite">${calcOut()}</div>
+    <div class="note">${CALC_NOTE[k]} המחשבון לצורך המחשה בלבד ואינו ייעוץ השקעות.</div></section>`;
+}
+const calcRe = (all) => { if (tab !== "calc") return; if (all) return view(); const o = document.getElementById("cout"); if (o) o.innerHTML = calcOut(); };
+document.addEventListener("input", e => { const f = e.target.dataset && e.target.dataset.cf; if (!f) return;
+  const [k, n] = f.split("."); CALC[k][n] = e.target.value; calcSave(); calcRe(false); });
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-ctab],[data-ccur],[data-cside],[data-csymx],[data-calcsym]"); if (!t) return;
+  const d = t.dataset;
+  if (d.ctab) CALC.tab = d.ctab; else if (d.ccur) CALC.cur = d.ccur; else if (d.cside) CALC.trade.side = d.cside; else if (d.csymx) CALC.trade.sym = "";
+  else if (d.calcsym) { const s = d.calcsym, {p} = pfQ(s); CALC.tab = "trade"; CALC.trade.sym = s; if (p != null) { CALC.trade.e = String(+p.toFixed(p < 10 ? 3 : 2)); CALC.trade.x = ""; CALC.trade.sl = ""; }
+    calcSave(); closeDrawer(); tabTo("calc").then(() => window.scrollTo(0, 0)); return; }
+  calcSave(); calcRe(true);
+});
 function msgBox(){ if (!authMsg) return ""; const [k,t] = authMsg; return `<div class="msg ${k}">${esc(t)}</div>`; }
 function account(){
   if (!MEMBERS) return moreTab();
@@ -2415,7 +2567,7 @@ function spPf(){
   const line = (lbl, x) => { const v = p != null ? x.q * p : null, pl = v != null ? v - x.q * x.p : null;
     return `<div class="pfsp"><span>${lbl}</span>${x.q < 0 ? '<span class="tag ts">שורט</span>' : ""}<span class="num">${fmtQ(Math.abs(x.q))} × ${px2(x.p)}</span>${pl != null ? `<b class="num ${cls(pl)}">${money(pl, 1)} (${pct(pl / Math.abs(x.q * x.p), 1)})</b>` : ""}</div>`; };
   el.innerHTML = `<div class="sech">בתיק שלי</div>${h ? line("התיק שלי", h) : ""}${dp ? line("תיק הדמה", dp).replace("</div>", `${dp.sl ? `<span class="wchip neg">SL <b class="num">${px2(dp.sl)}</b></span>` : ""}${dp.tp ? `<span class="wchip pos">TP <b class="num">${px2(dp.tp)}</b></span>` : ""}</div>`) : ""}
-    <div class="pfbtns"><button class="wbtn" data-pfedit="${esc(s)}">${h ? "✎ עריכת פרטי הקנייה" : "+ פרטי קנייה בתיק שלי"}</button><button class="wbtn alt" data-pftrade="${esc(s)}">תיק דמה: קנייה / מכירה</button></div>`;
+    <div class="pfbtns"><button class="wbtn" data-pfedit="${esc(s)}">${h ? "✎ עריכת פרטי הקנייה" : "+ פרטי קנייה בתיק שלי"}</button><button class="wbtn alt" data-pftrade="${esc(s)}">תיק דמה: קנייה / מכירה</button><button class="wbtn alt" data-calcsym="${esc(s)}">מחשבון עסקה</button></div>`;
 }
 const pfRefresh = () => { if (tab === "watch" && D) view(); spPf(); };
 /* ---------- the window for buy details and practice trades ---------- */
@@ -3065,7 +3217,7 @@ const TOUR = [
   {s:['section[aria-label="קניות גדולות של בעלי עניין"]','section[aria-label="קניות גדולות של מוסדיים"]'], t:"הכסף החכם", p:"מנהלים שקונים מניות של החברה שלהם, וקרנות גדולות שמגדילות החזקות. כאן רואים את הקניות הבולטות של השבועיים האחרונים."},
   {s:["#q","#qbtn"], t:"חיפוש מניה", p:"מקלידים סימול או שם חברה ומגיעים לעמוד המניה: גרף, מרחק מהשיא, והתראת מחיר לטלפון כשהמניה מגיעה למחיר שבחרתם."},
   {s:['#rail [data-tab="watch"]'], t:"התיק שלי", p:"המניות שסימנתם בכוכב, עם רווח והפסד. יש גם תיק דמה של 100,000$ לתרגול, בלי סיכון."},
-  {s:['#rail [data-tab="account"]','#rail .menu'], t:"חשבון והתראות", p:"במסך ״חשבון״ מפעילים התראות לטלפון ובוחרים אילו לקבל. שאר המדורים, כמו יומן כלכלי וניתוחים, נמצאים ב״עוד״.", last:true}];
+  {s:['#rail [data-tab="account"]','#rail .menu'], t:"חשבון והתראות", p:"במסך ״חשבון״ מפעילים התראות לטלפון ובוחרים אילו לקבל. שאר המדורים, כמו יומן כלכלי, מחשבונים וניתוחים, נמצאים ב״עוד״.", last:true}];
 /* plan tours: what each plan opens, shown once after the plan becomes active (levels already seen are skipped) */
 const PLAN_TOUR = {
   1:[{tab:"news", t:"חדשות מלאות", p:"כל הידיעות, עם הפרטים והמספרים, בלי כתבות מגזין. ידיעה על מניה שבתיק שלכם מודגשת."},
