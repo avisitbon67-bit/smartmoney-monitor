@@ -31,13 +31,28 @@ CHANNELS = (("interactiveil", "אינטראקטיב ישראל", False), ("Tradi
             ("Bizportal_il", "ביזפורטל", True))
 KEEP = 200
 RULES = 2          # bump when the news check changes: posts of the checked channels are judged again
-FEATURE_RULES = 3  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
+FEATURE_RULES = 4  # bump when the feature-story check changes: stored posts are checked again (kept or hidden, never refetched)
 MODEL = "claude-haiku-5-5"
 FEATURE_TEXT = ('כתבה שלא מציגים היא כתבת מגזין כללית שלא קשורה לחברה, נייר ערך או אירוע מסוים: מגמות ארוכות טווח בחברה או בכלכלה, '
                 'התנהגות של משקיעים או מנהלים באופן כללי, הסברים ולימוד, טורי דעה כלליים. '
                 'דוגמאות: "מה מנהלים יודעים על בכירים שמוכרים לפני נפילות", "הגל הדמוגרפי מגיע עכשיו לכלכלה האמריקאית". '
                 'כל מה שעוסק בחברה, מניה, סקטור, מדד, נתון, החלטה, עסקה, המלצת אנליסט, תמחור שוק או אירוע מסוים הוא ידיעה, '
-                'גם אם הכותרת בסגנון "מדוע" או "מה". בספק, זו ידיעה. ')
+                'גם אם הכותרת בסגנון "מדוע" או "מה". בספק, זו ידיעה. '
+                'גם את אלה לא מציגים, ומסמנים אותם ככתבה: '
+                '(1) פרסומת או הודעה על שירות, מוצר או מבצע של ברוקר, בנק או חברה, למשל "אפשרות להשקיע גם בסופי שבוע בשירות 24/7"; '
+                '(2) פוסט שהוא רק כותרת או הפניה לכתבה בלי עובדה מסוימת (מספר, החלטה, תוצאה או אירוע של חברה, מניה או שוק), '
+                'כך שהתקציר יכול רק לומר על מה הכתבה, למשל "גילוי סרטן שד בפחות מחצי שעה: מה מעכב את הבדיקה", '
+                '"חברות משרדים נשענות על שוק המגורים להצלה"; '
+                '(3) סיפור היסטורי או יום שנה, למשל "מקסיקו מפחיתה את ערך הפסו ונזכרת באירוע מלפני 32 שנה". ')
+
+VAGUE = re.compile(r"(?:^|[\s,(])(?:לפי ה?כתבה|ה?כתבה (?:עוסקת|מזכירה|מתארת|בוחנת|דנה)|הידיעה (?:מתמקדת|עוסקת)|לפי הכותרת|"
+                   r"פרטים נוספים[^.]{0,40}באתר)")
+
+
+def vague(summary: str) -> bool:
+    # a summary that only says what an article is about (the post had a headline and a link, no facts)
+    return bool(VAGUE.search(summary or ""))
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tg_news (id INTEGER PRIMARY KEY, ts TEXT, headline TEXT, summary TEXT,
@@ -146,7 +161,8 @@ def summarise(post: dict, key: str, judge: bool = False) -> dict | None:
               '{"headline": "כותרת קצרה עד 70 תווים", "summary": "שניים-שלושה משפטים קצרים", '
               '"tickers": ["סימבולים של מניות אמריקאיות אם מוזכרות"], '
               '"figures": [{"v": "+4.2%", "l": "תיאור של עד 30 תווים", "d": "pos|neg|"}]} '
-              "עד 3 מספרים, רק כאלה שמופיעים בידיעה. בלי המלצות ובלי תחזיות משלך. אם בידיעה יש רק כותרת, סכם אותה בלי לציין שחסר מידע. "
+              "עד 3 מספרים, רק כאלה שמופיעים בידיעה. בלי המלצות ובלי תחזיות משלך. התקציר מוסר את העובדות עצמן, "
+              "ולעולם לא מתאר את הכתבה (בלי 'הכתבה עוסקת', 'לפי הכתבה', 'לפי הכותרת'). "
               "בתוך הטקסט אל תשתמש במירכאות כפולות; לקיצורים כתוב גרשיים ״ (למשל נאסד״ק).\n\nהידיעה:\n" + post["text"][:3000])
     body = json.dumps({"model": MODEL, "max_tokens": 1500, "messages": [{"role": "user", "content": prompt}]}).encode()
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
@@ -217,7 +233,7 @@ def recheck_features(store: MonitorStore, key: str, classify=classify_features) 
     if not key or store.kv_get("news_features") == FEATURE_RULES:
         return 0
     rows = store.rows("SELECT key, headline, summary FROM tg_posts WHERE keep=1 ORDER BY ts DESC LIMIT 400")
-    hidden = set()
+    hidden = {r["key"] for r in rows if vague(r["summary"])}
     for i in range(0, len(rows), 8):            # small batches: the model judges each line more carefully
         hidden |= classify(rows[i:i + 8], key)
     if hidden:
@@ -264,7 +280,7 @@ def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai
             ai_used += bool(key)
             if judge and not s:
                 continue                              # no verdict: try again next run
-            if s and str(s.get("news")).lower() == "false":
+            if s and (str(s.get("news")).lower() == "false" or vague(s.get("summary", ""))):
                 rows.append({"key": k, "ch": ch, "pid": p["id"], "ts": p["ts"], "url": p["url"], "link": p["link"],
                              "headline": "", "summary": "", "tickers": "[]", "figures": "[]", "ai": 1, "keep": 0})
                 continue                              # a promotion: remembered, never shown

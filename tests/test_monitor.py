@@ -1315,3 +1315,19 @@ class TestNewsAiCalls(unittest.TestCase):
             n.classify_features([{"key": "a/1", "headline": "h", "summary": ""}], "k")
         self.assertEqual(out["headline"], "כותרת")
         self.assertEqual({b["model"] for b in sent}, {n.MODEL})
+
+
+class TestNewsVague(unittest.TestCase):
+    """Teasers, promotions and anniversary stories: a summary that only describes an article is never shown."""
+
+    def test_vague_and_recheck(self):
+        from quantbot.monitor import tgnews as T
+        st = MonitorStore(":memory:")
+        T.ensure_schema(st)
+        rows = [("a", "גילוי סרטן שד", "הכתבה עוסקת בפיתוח שיטה לגילוי סרטן."),
+                ("b", "השקעה 24/7", "החברה מודיעה שניתן להשקיע בסופי שבוע. פרטים נוספים על השירות מופיעים באתר החברה."),
+                ("c", "אנבידיה עלתה", "המניה עלתה 4% אחרי שהחברה דיווחה על הכנסות של 57 מיליארד דולר.")]
+        st.db.executemany("INSERT INTO tg_posts (key, ts, headline, summary, keep) VALUES (?, '2026-12-20', ?, ?, 1)", rows)
+        T.recheck_features(st, "k", classify=lambda items, key: set())
+        self.assertEqual([r["key"] for r in st.rows("SELECT key FROM tg_posts WHERE keep=1")], ["c"])
+        self.assertIn("24/7", T.FEATURE_TEXT)
