@@ -19,6 +19,7 @@ import pandas as pd
 
 from ..smartmoney import role_of
 from .econ import econ_block
+from .earnings import earn_block
 from .config import MonitorConfig
 from .db import MonitorStore, now_utc
 from .fundamentals import fund_score, metrics, sector_medians, valuation
@@ -208,7 +209,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
             "quotes": quotes,
             "scores": scores, "fundamentals": fundamentals, "sector_medians": sec_med,
             "insider_summary": insider_summary, "options": options, "last_report": last_report,
-            "earnings_cal": cal, "fund_names": cfg.funds, "indices": indices_block(store), "econ": econ_block(store),
+            "earnings_cal": cal, "fund_names": cfg.funds, "indices": indices_block(store), "econ": econ_block(store), "earn": earn_block(store),
             "optflow": optflow_block(options, comps),
             "settings": {"insider_days": cfg.insider_days, "holders_days": cfg.holders_days,
                          "options_provider": cfg.options.provider}}

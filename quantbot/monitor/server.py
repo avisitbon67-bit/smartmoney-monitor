@@ -21,6 +21,7 @@ from . import videos as V
 from . import course as CO
 from . import tgnews as TN
 from . import econ as EC
+from . import earnings as ER
 from .config import MonitorConfig, is_local
 from .db import MonitorStore
 from .payload import build_parts
@@ -30,7 +31,7 @@ log = logging.getLogger(__name__)
 HTML = Path(__file__).with_name("dashboard.html")
 # The next design, published side by side as preview.html until it is approved (production stays index.html).
 HTML_NEXT = Path(__file__).with_name("dashboard_next.html")
-JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices", "econ")
+JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices", "econ", "earn")
 
 
 def ui_version() -> str:
@@ -110,6 +111,7 @@ class Scheduler:
                  "news": lambda: TN.job_tgnews(store, self.cfg),
                  "indices": lambda: C.job_indices(store, self.cfg, self.price_provider),
                  "econ": lambda: EC.job_econ(store, self.cfg),
+                 "earn": lambda: ER.job_earn(store, client, self.cfg),
                  "reports": lambda: C.job_reports(client, store, self.cfg)}[job]()
             store.job_end(job, True, n, f"{n} new rows")
         except Exception as exc:  # noqa: BLE001 - a failing job must not kill the bot

@@ -523,6 +523,20 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 .sw.on{background:#0549de}.sw.on::after{inset-inline-end:23px}.sw:disabled{cursor:default;opacity:.85}
 .sw:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
 .ecal{display:grid;gap:8px}
+/* earnings ("דוחות") */
+.ern .eday2{margin:14px 2px 6px;display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:15px}
+.ern .eday2 span{color:var(--sub);font-size:12px;font-weight:600}.ern .eday2.today b::after{content:" · היום";color:var(--info);font-size:12px}
+.erc{border-bottom:1px solid #bacbe16e;padding:10px 4px}.erc:last-child{border-bottom:0}
+.erh{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:10px}
+.erh .tk{font-weight:800;direction:ltr;min-width:54px;font-size:15px}.erh .nm{flex:1;min-width:0;color:var(--sub);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:right}
+.est{font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;background:#f1f4f9;color:var(--sub)}
+.est.done{background:#e3f6ec;color:var(--pos)}.est.wait{background:#fff4dc;color:#9a6700}
+.esum{margin-top:8px;padding:12px;border-radius:14px;background:#f7faff;border:1px solid #e3eaf6}
+.esum h4{margin:0 0 8px;font-size:14.5px;line-height:1.4}.esum.t-pos{border-inline-start:3px solid var(--pos)}.esum.t-neg{border-inline-start:3px solid var(--neg)}
+.efig{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.efig span{font-size:12px;color:var(--sub);background:#fff;border:1px solid #e3eaf6;border-radius:8px;padding:4px 8px}
+.efig b{color:var(--ink);direction:ltr;unicode-bidi:isolate}
+.esum ul{margin:0;padding-inline-start:18px;font-size:13.5px;line-height:1.55}.esum .eg{font-size:13px;margin:8px 0 0}
+.esum a{display:inline-block;margin-top:8px;font-size:12px;color:var(--sub)}
 /* economic calendar */
 .eco .eday2{margin:14px 2px 6px;display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:15px}
 .eco .eday2 span{color:var(--sub);font-size:12px;font-weight:600}.eco .eday2.today b::after{content:" · היום";color:var(--info);font-size:12px}
@@ -623,7 +637,7 @@ const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_met
 let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, earn:3, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -648,10 +662,11 @@ const IC = {
   more:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   news:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h6"/>',
   analyses:'<path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/><circle cx="19" cy="8" r="1.4"/>',
+  earn:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 17v-3M12 17v-6M15 17v-4"/>',
   econ:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="M7 14h2M11 14h2M15 14h2M7 17.5h2M11 17.5h2"/>',
   course:'<path d="M3 8.5 12 4l9 4.5-9 4.5z"/><path d="M7 10.5V15c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.5M21 8.5V14"/>',
   account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
-const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["videos","סרטונים"],["insiders","בעלי עניין"],["analyses","ניתוחים"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["course","הקורס"],["news","חדשות"],["econ","יומן כלכלי"]]
+const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["videos","סרטונים"],["insiders","בעלי עניין"],["analyses","ניתוחים"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["track","ביצועים"],["course","הקורס"],["news","חדשות"],["econ","יומן כלכלי"],["earn","דוחות"]]
   .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
@@ -844,7 +859,7 @@ const SOC_IC = {
   tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'};
 function tabs(){
   const el = $("#tabs");
-  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ") { el.hidden = true; return; }   // legal pages: no chips
+  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "earn") { el.hidden = true; return; }   // legal pages: no chips
   if (tab === "videos") {        // the videos section: the owner's social profiles instead of the sector chips
     const so = (D && D.social) || {};
     const links = [["instagram","Instagram", so.instagram && `https://www.instagram.com/${so.instagram}/`],
@@ -875,7 +890,7 @@ function render(){
 async function view(){
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
-              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView}[tab];
+              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, earn:earnView}[tab];
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
@@ -1558,6 +1573,39 @@ async function news(){
     ${N.length > n ? `<button class="more" data-more="news">עוד ידיעות ▾</button>` : ""}</section>`;
 }
 /* ---------- economic calendar: this week's US events, in Hebrew, free for everyone ---------- */
+/* ---------- earnings ("דוחות"): this week and next, and an AI summary of each results release ---------- */
+let earnWk = "this", earnDay = "", earnOpen = new Set();
+function earnView(){
+  const E = (D && D.earn) || {}, all = E.ev || [];
+  const today = E.today || new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+  const t0 = new Date(today+"T12:00:00Z"), wd = t0.getUTCDay();          // Mon–Fri; on the weekend "this week" is the coming one
+  const mon = new Date(t0.getTime() + (wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd) * 864e5);
+  const start = new Date(mon.getTime() + (earnWk === "next" ? 7 : 0) * 864e5);
+  const wdays = [0,1,2,3,4].map(i => new Date(start.getTime() + i*864e5).toISOString().slice(0,10));
+  const L = all.filter(e => wdays.includes(e.d));
+  if (!earnDay) earnDay = earnWk === "this" && wdays.includes(today) && L.some(e=>e.d===today) ? today : "all";
+  const DOW = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"], dow = d => DOW[new Date(d+"T12:00:00Z").getUTCDay()];
+  const card = e => { const k = e.s+"|"+e.d, s = e.sum, open = earnOpen.has(k) || (s && earnOpen.size === 0 && e.d === today);
+    const st = e.f ? `<span class="est done">${s ? "יש סיכום" : "הדוח פורסם"}</span>` : e.d < today ? `<span class="est wait">ממתין לדוח</span>` : `<span class="est">צפוי</span>`;
+    const figs = s ? [["הכנסות", s.rev, s.rev_yoy], ["רווח למניה", s.eps, s.eps_note]].filter(([,v])=>v) : [];
+    return `<div class="erc"><button class="erh" ${e.f?`data-eopen="${esc(k)}"`:""}><span class="tk">${esc(e.s)}</span><span class="nm">${esc(e.n)}</span>${st}</button>
+      ${e.f && open ? `<div class="esum ${s && s.tone ? "t-"+esc(s.tone) : ""}">${s ? `<h4>${esc(s.h)}</h4>
+        ${figs.length?`<div class="efig">${figs.map(([l,v,x])=>`<span>${l} <b class="num">${esc(v)}</b>${x?` · <span dir="ltr">${esc(x)}</span>`:""}</span>`).join("")}</div>`:""}
+        ${(s.pts||[]).length?`<ul>${s.pts.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
+        ${s.guide?`<p class="eg"><b>תחזית החברה:</b> ${esc(s.guide)}</p>`:""}` : `<p class="eg">הדוח פורסם ב-${dm(e.f)}. הסיכום יופיע כאן אחרי הריצה הבאה.</p>`}
+        ${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener">ההודעה המלאה ב-SEC ↗</a>`:""}</div>` : ""}</div>`; };
+  const days = earnDay === "all" ? wdays : [earnDay];
+  const body = !L.length ? `<div class="empty">${all.length ? "אין דוחות של החברות שבמעקב בשבוע הזה." : "לוח הדוחות יתמלא אוטומטית אחרי הריצה הבאה של הבוט."}</div>`
+    : days.map(d => { const R = L.filter(e=>e.d===d); if (!R.length && earnDay === "all") return "";
+      return `<div class="eday2 ${d===today?"today":""}"><b>יום ${dow(d)}</b><span class="num">${dm(d)} · ${R.length} חברות</span></div>
+        <div class="list">${R.map(card).join("") || '<div class="empty">אין דוחות ביום הזה</div>'}</div>`; }).join("");
+  const dayPills = [["all","כל השבוע"]].concat(wdays.map(d=>[d, "אבגדהוש"[new Date(d+"T12:00:00Z").getUTCDay()] + "׳ " + dm(d) + (L.some(e=>e.d===d) ? "" : "")]));
+  return `<section class="sec ern"><div class="sech"><svg viewBox="0 0 24 24">${IC.earn}</svg>דוחות<span class="r">${dm(wdays[0])}–${dm(wdays[4])}</span></div>
+    ${pills([["this","השבוע"],["next","שבוע הבא"]],"ewk",earnWk)}
+    ${pills(dayPills,"erd",earnDay).replace('class="pills"','class="pills ipills"')}
+    ${body}
+    <div class="note">החברות שבמעקב באפליקציה. מועדי הדוחות לפי Yahoo Finance ועשויים להשתנות. כשחברה מגישה את הודעת התוצאות ל-SEC, מופיע כאן סיכום אוטומטי בעברית שנכתב בבינה מלאכותית ממספרי ההודעה בלבד. זה מידע כללי ולא ייעוץ השקעות.</div></section>`;
+}
 let ecoDay = "", ecoImp = "all";
 const IMP_HE = {low:"נמוכה", medium:"בינונית", high:"גבוהה", holiday:"חג"};
 const impBars = k => `<span class="imp ${k}" role="img" aria-label="השפעה ${IMP_HE[k]||""}"><i></i><i></i><i></i></span>`;
@@ -1637,7 +1685,7 @@ function delPanel(){
 }
 /* ---------- push notifications: one switch per category; videos and analyses always on ---------- */
 const PUSH_CATS = [["econ","יומן כלכלי: כחצי שעה לפני אירוע בהשפעה גבוהה",0,true],["videos","סרטונים חדשים",1,false],["analyses","ניתוחים חדשים",1,false],["news","חדשות",1,true],
-  ["insiders","בעלי עניין",2,true],["watch","התיק שלי",2,true],["inst","מוסדיים",3,true],["options","אופציות חריגות",3,true],["reports","דוחות",3,true]];
+  ["insiders","בעלי עניין",2,true],["watch","התיק שלי",2,true],["inst","מוסדיים",3,true],["options","אופציות חריגות",3,true],["reports","דוחות: סיכום של דוח חדש",3,true]];
 let PUSH = {on:false, prefs:{}, busy:false, msg:""};
 /* inside the App Store / Google Play app (Capacitor shell): native push through Firebase Cloud Messaging */
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -2046,7 +2094,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-eday],[data-eimp],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
+  const t = e.target.closest("[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy]"); if(!t) return;
   if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
@@ -2060,6 +2108,9 @@ document.addEventListener("click", e=>{
   else if (t.dataset.heat){ heatBy = t.dataset.heat; view(); }
   else if (t.dataset.wstar){ wlToggle(t.dataset.wstar); }
   else if (t.dataset.idxk){ idxKind = t.dataset.idxk; view(); }
+  else if (t.dataset.ewk){ earnWk = t.dataset.ewk; earnDay = ""; view(); }
+  else if (t.dataset.erd){ earnDay = t.dataset.erd; view(); }
+  else if (t.dataset.eopen){ const k = t.dataset.eopen; earnOpen.has(k) ? earnOpen.delete(k) : earnOpen.add(k); view(); }
   else if (t.dataset.eday){ ecoDay = t.dataset.eday; view(); }
   else if (t.dataset.eimp){ ecoImp = t.dataset.eimp; view(); }
   else if (t.dataset.wsearch){ const i=$("#q"); i.classList.add("open"); i.focus(); window.scrollTo(0,0); }
