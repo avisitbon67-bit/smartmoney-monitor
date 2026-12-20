@@ -408,13 +408,13 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices", "econ"])
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course", "news", "indices"])  # every run
+                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices", "econ", "earn"])
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course", "news", "indices", "earn"])  # every run
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
-        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course", "news", "indices"])   # 15/30-minute jobs only
+        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course", "news", "indices", "earn"])   # 15/30-minute jobs only
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos", "course", "news", "indices"])
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices", "econ"})
+        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "indices", "econ", "earn"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
@@ -1315,3 +1315,73 @@ class TestNewsAiCalls(unittest.TestCase):
             n.classify_features([{"key": "a/1", "headline": "h", "summary": ""}], "k")
         self.assertEqual(out["headline"], "כותרת")
         self.assertEqual({b["model"] for b in sent}, {n.MODEL})
+
+
+class TestEarnings(unittest.TestCase):
+    """Earnings section: schedule kept per week, results 8-K (item 2.02) found and summarised once, push on a new summary."""
+    NOW = __import__("datetime").datetime(2026, 12, 22, 23, 0, tzinfo=__import__("datetime").timezone.utc)   # Tue 18:00 ET
+
+    def setUp(self):
+        self.st = MonitorStore(":memory:")
+        self.st.upsert("companies", ["symbol", "sector", "cik", "title"],
+                       [{"symbol": "AAA", "sector": "technology", "cik": 1, "title": "Aaa Inc"},
+                        {"symbol": "BBB", "sector": "energy", "cik": 2, "title": "Bbb Corp"}])
+        self.st.upsert("earnings_cal", ["symbol", "next_date", "updated"],
+                       [{"symbol": "AAA", "next_date": "2026-12-22", "updated": "x"}, {"symbol": "BBB", "next_date": "2026-12-30", "updated": "x"}])
+
+    def client(self):
+        sub = {"filings": {"recent": {"accessionNumber": ["0001-26-1", "0001-26-0"], "form": ["8-K", "8-K"],
+                                      "filingDate": ["2026-12-22", "2026-11-01"], "items": ["2.02,9.01", "5.02"],
+                                      "primaryDocument": ["aaa-8k.htm", "x.htm"], "reportDate": ["", ""]}}}
+        c = mock.Mock()
+        c.submissions.return_value = sub
+        c.doc_url = EdgarClient.doc_url
+        idx = json.dumps({"directory": {"item": [{"name": "aaa-8k.htm", "size": 900}, {"name": "aaa-ex991.htm", "size": 50000}]}})
+        c._get.side_effect = lambda url: idx if url.endswith("index.json") else "<p>" + "Revenue was $5.0 billion. " * 40 + "</p>"
+        return c
+
+    def test_pick_exhibit_and_strip(self):
+        from quantbot.monitor.earnings import pick_exhibit, strip_html
+        self.assertEqual(pick_exhibit([("a-8k.htm", 9), ("a-ex99_1.htm", 5), ("R1.htm", 99)], "a-8k.htm"), "a-ex99_1.htm")
+        self.assertEqual(pick_exhibit([("a-8k.htm", 9)], "a-8k.htm"), "a-8k.htm")
+        self.assertEqual(strip_html("<p>A&amp;B</p><script>x</script>"), "A&B")
+
+    def test_job_summarises_once_and_block(self):
+        from quantbot.monitor import earnings as ER
+        calls = []
+        summ = lambda s, n, t, k: calls.append((s, n)) or {"h": "תוצאות", "rev": "$5.0B", "pts": ["א"]}
+        c = self.client()
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
+            self.assertEqual(ER.job_earn(self.st, c, summ=summ, now=self.NOW), 1)
+            self.assertEqual(ER.job_earn(self.st, c, summ=summ, now=self.NOW), 0)     # done once
+        self.assertEqual(calls, [("AAA", "Aaa Inc")])
+        b = ER.earn_block(self.st, now=self.NOW)
+        self.assertEqual(b["today"], "2026-12-22")
+        ev = {e["s"]: e for e in b["ev"]}
+        self.assertEqual(ev["AAA"]["sum"]["rev"], "$5.0B")
+        self.assertTrue(ev["AAA"]["url"].endswith("aaa-ex991.htm"))
+        self.assertIsNone(ev["BBB"]["sum"])                       # next week, not due yet
+        self.assertEqual(c.submissions.call_count, 1)            # BBB is never checked before its date; AAA once
+        self.assertEqual(ER.new_summaries(self.st, "2000-01-01T00:00:00")[0][0], "AAA")
+
+    def test_old_8k_is_not_the_release(self):
+        from quantbot.monitor.earnings import find_release
+        sub = {"filings": {"recent": {"accessionNumber": ["x"], "form": ["8-K"], "filingDate": ["2026-10-01"], "items": ["2.02"]}}}
+        self.assertIsNone(find_release(sub, "2026-12-22"))
+
+    def test_summary_without_key_keeps_link(self):
+        from quantbot.monitor import earnings as ER
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
+            ER.job_earn(self.st, self.client(), summ=lambda *a: self.fail("no AI without a key"), now=self.NOW)
+        e = [e for e in ER.earn_block(self.st, now=self.NOW)["ev"] if e["s"] == "AAA"][0]
+        self.assertEqual(e["f"], "2026-12-22")
+        self.assertIsNone(e["sum"])
+
+    def test_wired(self):
+        from quantbot.monitor.server import JOBS
+        from quantbot.monitor.push import TAB
+        self.assertIn("earn", JOBS)
+        self.assertEqual(TAB["reports"], "earn")
+        html = (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text(encoding="utf-8")
+        self.assertIn('["earn","דוחות"]', html)
+        self.assertIn("earn:earnView", html)
