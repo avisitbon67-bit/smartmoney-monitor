@@ -1385,3 +1385,37 @@ class TestEarnings(unittest.TestCase):
         html = (Path(__file__).resolve().parents[1] / "quantbot/monitor/dashboard.html").read_text(encoding="utf-8")
         self.assertIn('["earn","דוחות"]', html)
         self.assertIn("earn:earnView", html)
+
+
+class TestEarningsVsConsensus(unittest.TestCase):
+    """Revenue, EPS and guidance against the consensus taken before the report."""
+
+    def test_compare(self):
+        from quantbot.monitor.earnings import compare, verdict_line
+        s = {"rev_usd": 11.0e9, "eps_adj": 0.40, "eps_gaap": 0.37, "g_period": "q", "g_rev_lo": 11.5e9, "g_rev_hi": 11.7e9}
+        c = compare(s, {"rev": 10.5e9, "eps": 0.40, "rev_next": 12.0e9})
+        self.assertEqual(c["rev"]["v"], "beat")
+        self.assertEqual((c["eps"]["v"], c["eps"]["k"]), ("inline", "adj"))     # adjusted EPS against the consensus
+        self.assertEqual((c["guide"]["v"], c["guide"]["kind"]), ("miss", "rev"))
+        self.assertEqual(verdict_line(c), "הכנסות מעל הצפי · רווח בהתאם לצפי · תחזית מתחת לצפי")
+        self.assertEqual(compare(s, None), {})
+
+    def test_snapshot_before_and_eps_after(self):
+        from quantbot.monitor import earnings as ER
+        t = TestEarnings("test_wired"); t.setUp()
+        est = mock.Mock()
+        est.estimates.return_value = {"rev": 4.0e9, "eps": 1.0}
+        est.eps_estimate_reported.return_value = 1.1
+        before = __import__("datetime").datetime(2026, 12, 21, 15, 0, tzinfo=__import__("datetime").timezone.utc)
+        ER.job_earn(t.st, mock.Mock(**{"submissions.return_value": {}}), now=before, est=est)
+        self.assertEqual(est.estimates.call_count, 1)                    # AAA (22.12) yes; BBB (30.12) not yet
+        ER.job_earn(t.st, mock.Mock(**{"submissions.return_value": {}}), now=before, est=est)
+        self.assertEqual(est.estimates.call_count, 1)                    # once a day
+        summ = lambda *a: {"h": "x", "rev": "$5.0B", "rev_usd": 5.0e9, "eps_adj": 0.9, "pts": []}
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
+            ER.job_earn(t.st, t.client(), summ=summ, now=t.NOW, est=est)
+        e = [e for e in ER.earn_block(t.st, now=t.NOW)["ev"] if e["s"] == "AAA"][0]
+        self.assertEqual(e["cmp"]["rev"]["v"], "beat")
+        self.assertEqual(e["cmp"]["eps"]["e"], 1.0)                       # the snapshot wins over the later figure
+        self.assertEqual(e["sum"]["tone"], "")                            # one beat, one miss
+        self.assertIn("הכנסות מעל הצפי", ER.new_summaries(t.st, "2000-01-01T00:00:00")[0][1])

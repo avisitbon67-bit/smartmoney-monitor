@@ -533,6 +533,14 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 .est.done{background:#e3f6ec;color:var(--pos)}.est.wait{background:#fff4dc;color:#9a6700}
 .esum{margin-top:8px;padding:12px;border-radius:14px;background:#f7faff;border:1px solid #e3eaf6}
 .esum h4{margin:0 0 8px;font-size:14.5px;line-height:1.4}.esum.t-pos{border-inline-start:3px solid var(--pos)}.esum.t-neg{border-inline-start:3px solid var(--neg)}
+.ekps{display:grid;gap:6px;margin-bottom:10px}
+.ekp{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:2px 8px;align-items:center;background:#fff;border:1px solid #e3eaf6;border-radius:12px;padding:8px 10px}
+.ekp .l{font-size:12.5px;color:var(--sub);font-weight:700;grid-row:span 2}
+.ekp .a{font-weight:800;font-size:15px;direction:ltr;text-align:right;unicode-bidi:isolate}.ekp .a small{font-size:11px;color:var(--sub);font-weight:600}
+.ekp .e{font-size:12px;color:var(--sub)}.ekp .e b{color:var(--ink);direction:ltr;unicode-bidi:isolate}
+.ekp .vd{grid-column:3;grid-row:1 / span 2;font-size:12px;font-weight:800;border-radius:999px;padding:5px 10px;white-space:nowrap;text-align:center;line-height:1.3}
+.ekp .vd bdi{display:block;font-size:11px;font-weight:700}
+.vd.beat{background:#e3f6ec;color:var(--pos)}.vd.miss{background:#fde8ea;color:var(--neg)}.vd.inline{background:#eef2f8;color:var(--sub)}
 .efig{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.efig span{font-size:12px;color:var(--sub);background:#fff;border:1px solid #e3eaf6;border-radius:8px;padding:4px 8px}
 .efig b{color:var(--ink);direction:ltr;unicode-bidi:isolate}
 .esum ul{margin:0;padding-inline-start:18px;font-size:13.5px;line-height:1.55}.esum .eg{font-size:13px;margin:8px 0 0}
@@ -1587,12 +1595,22 @@ function earnView(){
   const DOW = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"], dow = d => DOW[new Date(d+"T12:00:00Z").getUTCDay()];
   const card = e => { const k = e.s+"|"+e.d, s = e.sum, open = earnOpen.has(k) || (s && earnOpen.size === 0 && e.d === today);
     const st = e.f ? `<span class="est done">${s ? "יש סיכום" : "הדוח פורסם"}</span>` : e.d < today ? `<span class="est wait">ממתין לדוח</span>` : `<span class="est">צפוי</span>`;
-    const figs = s ? [["הכנסות", s.rev, s.rev_yoy], ["רווח למניה", s.eps, s.eps_note]].filter(([,v])=>v) : [];
+    const C = e.cmp || {}, VD = {beat:"מעל הצפי", miss:"מתחת לצפי", inline:"בהתאם לצפי"};
+    const usd = v => v == null ? "" : Math.abs(v) >= 1e9 ? "$" + (v/1e9).toFixed(v >= 1e11 ? 1 : 2) + "B" : Math.abs(v) >= 1e6 ? "$" + (v/1e6).toFixed(0) + "M" : "$" + (+v).toFixed(2);
+    const pc = x => (x > 0 ? "+" : "") + x + "%";
+    const line = (lab, act, sub, c, fmt) => !act && !c ? "" : `<div class="ekp"><span class="l">${lab}</span>
+      <span class="a num">${esc(act || fmt(c.a))}${sub?` <small>${esc(sub)}</small>`:""}</span>
+      ${c ? `<span class="e">צפי <b class="num">${esc(fmt(c.e))}</b></span><span class="vd ${c.v}">${VD[c.v]} <bdi dir="ltr">${pc(c.pct)}</bdi></span>` : `<span class="e">אין צפי</span>`}</div>`;
+    const gtxt = C.guide ? (C.guide.lo != null && C.guide.hi != null && C.guide.lo !== C.guide.hi ? (C.guide.kind==="rev"?usd:(v=>"$"+(+v).toFixed(2)))(C.guide.lo) + "–" + (C.guide.kind==="rev"?usd:(v=>"$"+(+v).toFixed(2)))(C.guide.hi) : "") : "";
+    const kpis = s ? line("הכנסות", s.rev, s.rev_yoy ? "שנתי " + s.rev_yoy : "", C.rev, usd)
+      + line("רווח למניה", s.eps, s.eps_note, C.eps, v => "$" + (+v).toFixed(2))
+      + (C.guide ? line("תחזית", gtxt, (C.guide.kind==="rev"?"הכנסות":"רווח למניה") + (C.guide.per==="q"?" לרבעון הבא":" לשנה"), C.guide, C.guide.kind==="rev"?usd:(v=>"$"+(+v).toFixed(2)))
+         : s.guide ? `<div class="ekp"><span class="l">תחזית</span><span class="a" style="font-size:13px;font-weight:600">${esc(s.guide)}</span></div>` : "") : "";
     return `<div class="erc"><button class="erh" ${e.f?`data-eopen="${esc(k)}"`:""}><span class="tk">${esc(e.s)}</span><span class="nm">${esc(e.n)}</span>${st}</button>
       ${e.f && open ? `<div class="esum ${s && s.tone ? "t-"+esc(s.tone) : ""}">${s ? `<h4>${esc(s.h)}</h4>
-        ${figs.length?`<div class="efig">${figs.map(([l,v,x])=>`<span>${l} <b class="num">${esc(v)}</b>${x?` · <bdi dir="ltr">${esc(x)}</bdi>`:""}</span>`).join("")}</div>`:""}
+        ${kpis?`<div class="ekps">${kpis}</div>`:""}
         ${(s.pts||[]).length?`<ul>${s.pts.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
-        ${s.guide?`<p class="eg"><b>תחזית החברה:</b> ${esc(s.guide)}</p>`:""}` : `<p class="eg">הדוח פורסם ב-${dm(e.f)}. הסיכום יופיע כאן אחרי הריצה הבאה.</p>`}
+        ${s.guide && C.guide?`<p class="eg"><b>תחזית החברה:</b> ${esc(s.guide)}</p>`:""}` : `<p class="eg">הדוח פורסם ב-${dm(e.f)}. הסיכום יופיע כאן אחרי הריצה הבאה.</p>`}
         ${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener">ההודעה המלאה ב-SEC ↗</a>`:""}</div>` : ""}</div>`; };
   const days = earnDay === "all" ? wdays : [earnDay];
   const body = !L.length ? `<div class="empty">${all.length ? "אין דוחות של החברות שבמעקב בשבוע הזה." : "לוח הדוחות יתמלא אוטומטית אחרי הריצה הבאה של הבוט."}</div>`
