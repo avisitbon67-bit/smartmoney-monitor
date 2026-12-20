@@ -727,6 +727,10 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
   -webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .cap8.capped.end{-webkit-mask-image:none;mask-image:none}
 .mktwide:empty{display:none}
+/* "all:unset" puts box-sizing back to content-box, so a 100%-wide button with padding came out wider than the screen */
+*,*::before,*::after{box-sizing:border-box!important}
+.drawer{overflow-x:hidden}
+
 html,body{overflow-x:clip}               /* the page never moves sideways; wide rows scroll inside themselves */
 
 @media (min-width:620px){
