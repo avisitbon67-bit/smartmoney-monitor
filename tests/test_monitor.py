@@ -1137,6 +1137,11 @@ class TestPush(unittest.TestCase):
         self.assertEqual(got["e-ins"], ["analyses", "insiders"])       # analyses cannot be switched off; no options on this plan
         self.assertEqual(got["e-gone"], ["analyses"])
         self.assertEqual(len(deleted), 1)
+        # the owner has no plan row, yet is told about everything (like Pro)
+        subs[:] = [{"endpoint": "e-own", "user_id": "u9", "sub": {"endpoint": "e-own"}, "prefs": {}}]
+        sent.clear(); st.kv_set("push_since", since)
+        self.p.run_push(st, self.cfg, analyses, rest=rest, send=send, owners_fn=lambda u, k: {"u9"})
+        self.assertEqual(sorted(t for _, t in sent), ["analyses", "insiders"])
 
 
 class TestEconCalendar(unittest.TestCase):
