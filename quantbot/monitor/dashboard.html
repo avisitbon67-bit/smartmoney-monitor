@@ -691,6 +691,9 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .secpick select.on{color:#fff;background:var(--blue);border-color:var(--blue)}
 .secx{all:unset;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;font-size:12px;font-weight:800;color:var(--sub);background:#ffffffc0;box-shadow:inset 0 0 0 1px #c9d7ea}
 .secbar{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--sub);padding:0 4px}
+.cap8.capped{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-inline-end:4px;
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+.cap8.capped.end{-webkit-mask-image:none;mask-image:none}
 .mktwide:empty{display:none}
 @media (min-width:620px){
   .ovtop>.nfeed{display:flex;flex-direction:column}
@@ -1099,9 +1102,19 @@ async function view(){
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
-  if (t === tab) { $("#view").innerHTML = (SEC_TABS.has(t) && !(GATE && LEVEL < (NEED[t]||0)) ? secBar() : "") + html; fitOv(); }
+  if (t === tab) { $("#view").innerHTML = (SEC_TABS.has(t) && !(GATE && LEVEL < (NEED[t]||0)) ? secBar() : "") + html; fitOv(); capRows(); }
 }
 /* unfolded screen: the two side panels of the overview end at the bottom of the screen (no page scroll to see them) */
+/* a list that shows N rows and scrolls inside for the rest (the alerts center: 8) */
+function capRows(){
+  document.querySelectorAll("[data-cap]").forEach(b => {
+    const n = +b.dataset.cap, r = [...b.children].filter(x => x.classList.contains("row"));
+    b.style.maxHeight = r.length > n ? (r[n].offsetTop - r[0].offsetTop + 2) + "px" : "";
+    b.classList.toggle("capped", r.length > n);
+  });
+}
+addEventListener("resize", () => capRows());
+document.addEventListener("scroll", e => { const b = e.target; if (b.classList && b.classList.contains("capped")) b.classList.toggle("end", b.scrollTop + b.clientHeight >= b.scrollHeight - 4); }, true);
 function fitOv(){
   const o = document.querySelector(".ovtop");
   if (!o || getComputedStyle(o).gridTemplateColumns.split(" ").length < 2) return;
@@ -1161,7 +1174,7 @@ function overview(){
       <div class="repline"><span style="display:flex;gap:7px;align-items:center"><svg viewBox="0 0 24 24">${IC.cal}</svg>דוחות ב-14 יום</span><strong class="num">${ern.length}</strong></div>
       <div class="note">ספירת ההתראות החשובות היא ל-7 הימים האחרונים.</div></section>
     <section class="sec" aria-label="מרכז התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.track}</svg>מרכז התראות</div>${pills([["imp","חשובות"],["high","גבוהות"],["all","הכול"]],"sev",sev)}
-      <div class="list">${feed||'<div class="empty">אין התראות בסינון הזה</div>'}</div>${A.length>(more.feed||25)?`<button class="more" data-more="feed">עוד התראות ▾</button>`:""}</section>
+      <div class="list cap8" data-cap="8">${feed||'<div class="empty">אין התראות בסינון הזה</div>'}${A.length>(more.feed||25)?`<button class="more" data-more="feed">עוד התראות ▾</button>`:""}</div></section>
     <div class="cols two">
       <section class="sec"><div class="sech">הכי חיוביים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(0,8).map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
       <section class="sec"><div class="sech">הכי שליליים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(-8).reverse().map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
