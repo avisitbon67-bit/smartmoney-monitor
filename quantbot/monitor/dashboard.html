@@ -736,6 +736,12 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .pmrisk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pmrisk .fld span{font-size:12px}
 .pffire{border-radius:14px;padding:11px 14px;margin-bottom:12px;font-size:14px;line-height:1.5;border:1px solid #fff;box-shadow:var(--shadow)}
 .pffire.sl{background:#fbe9ec}.pffire.tp{background:#e3f4ec}
+.pmsug{display:flex;flex-direction:column;gap:2px;margin:-6px 0 10px;max-height:260px;overflow:auto;border-radius:14px}
+.pmsug:empty{display:none}
+.pmsi{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#ffffffb3;border:1px solid #fff;font-size:14px}
+.pmsi:hover,.pmsi:focus-visible{background:#dbe7fb}
+.pmsi b{min-width:52px}.pmsi span:not(.num){flex:1;color:var(--sub);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmsi .num{font-size:12.5px}.pmsi i{font-style:normal}
 .pmdel{all:unset;cursor:pointer;display:block;margin:12px auto 0;color:var(--neg);font-size:13px;font-weight:700;padding:6px 10px}
 /* ---------- calculators (מחשבונים): compound interest, savings goal, trade P&L, position size ---------- */
 .calc .seg{flex-wrap:wrap}.calc .seg button{flex:1 1 40%;padding:9px 6px;font-size:14px}
@@ -2604,8 +2610,9 @@ function pmDraw(){
     const sLbl = have > 0 ? "מכירה" : "מכירה / שורט", bLbl = have < 0 ? "קנייה / כיסוי" : "קנייה";
     body = `<h3>תיק דמה · ${({B: have < 0 ? "כיסוי שורט" : "קנייה", S: have > 0 ? "מכירה" : "שורט (מכירה בחסר)", R:"Stop Loss ו-Take Profit"})[PM.d]}</h3><div class="sub">מזומן פנוי <b class="num">${d$(pfFree(d))}</b> · כסף וירטואלי</div>
       <div class="seg">${[["B",bLbl],["S",sLbl]].concat(op ? [["R","SL / TP"]] : []).map(([k, l]) => `<button data-pmd="${k}" class="${PM.d === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      ${PM.s ? `<div class="pfsp"><span>${esc(PM.s)}</span><span class="mute">${esc(pfName(PM.s))}</span>${op ? `<span class="mute">${have < 0 ? "בשורט" : "בתיק"}: <b class="num">${fmtQ(Math.abs(have))}</b></span>` : ""}</div>`
-        : `<label class="fld"><span>סימול המניה (למשל AAPL)</span><input id="pms" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" dir="ltr" value="${esc(keepS)}"></label>`}
+      ${PM.s ? `<div class="pfsp"><span>${esc(PM.s)}</span><span class="mute">${esc(pfName(PM.s))}</span>${op ? `<span class="mute">${have < 0 ? "בשורט" : "בתיק"}: <b class="num">${fmtQ(Math.abs(have))}</b></span>` : ""}${PM.pick ? `<button class="pfed" data-pmclr="1">החלפת מניה</button>` : ""}</div>`
+        : `<label class="fld"><span>שם או סימבול של מניה (למשל AAPL)</span><input id="pms" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" dir="ltr" value="${esc(keepS)}" role="combobox" aria-controls="pmsug" aria-autocomplete="list"></label>
+          <div class="pmsug" id="pmsug" role="listbox" aria-label="מניות מתאימות"></div>`}
       ${PM.d === "R" ? "" : `<label class="fld"><span>כמות מניות</span><input id="pmq" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepQ)}"></label>
       <div class="pmq">${[25,50,100].map(k => `<button class="pill" data-pmk="${k}">${k}%${closing ? (have < 0 ? " מהשורט" : " מההחזקה") : " מהמזומן"}</button>`).join("")}</div>`}
       ${risk}
@@ -2655,6 +2662,13 @@ function pmCalc(){
   const n = Math.abs(have) + q, avg = (Math.abs(have) * (o ? o.p : 0) + amt) / n;
   return {ok:1, s, p, q, sl, tp, dir, txt:`${line}<br>יישאר מזומן פנוי <b class="num">${d$(free - amt)}</b>${rtxt(n, avg)}`};
 }
+/* suggestions under the symbol box, as in the main search: every letter narrows the list */
+function pmSug(){
+  const box = document.getElementById("pmsug"); if (!box) return;
+  const hits = qMatches(pmV("pms"));
+  box.innerHTML = hits.map(h => { const {p, c} = pfQ(h.s);
+    return `<button class="pmsi" role="option" data-pmsym="${esc(h.s)}"><b class="num">${esc(h.s)}</b><span>${esc(h.n || "")}</span>${p != null ? `<span class="num">${px2(p)} <i class="${cls(c)}">${pct(c)}</i></span>` : ""}</button>`; }).join("");
+}
 function pmUpd(){
   const c = pmCalc(), h = document.getElementById("pmhint"), b = document.getElementById("pmsave");
   if (h) { h.innerHTML = c.err || c.txt || ""; h.classList.toggle("err", !!c.err); }
@@ -2681,7 +2695,7 @@ function pmSave(){
   pfSave(); pmClose(); pfRefresh();
 }
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-pfv],[data-pfc],[data-pfedit],[data-pftrade],[data-pfreset],[data-pfrow],[data-pmclose],[data-pmsave],[data-pmdel],[data-pmmode],[data-pmd],[data-pmk],[data-pmnow],[data-pmrk]");
+  const t = e.target.closest("[data-pfv],[data-pfc],[data-pfedit],[data-pftrade],[data-pfreset],[data-pfrow],[data-pmclose],[data-pmsave],[data-pmdel],[data-pmmode],[data-pmd],[data-pmk],[data-pmnow],[data-pmrk],[data-pmsym],[data-pmclr]");
   if (!t) { if (e.target.id === "pfm") pmClose(); else if (e.target.closest("#pfm [data-goto]")) pmClose(); return; }
   e.stopPropagation(); e.preventDefault();
   const ds = t.dataset;
@@ -2689,7 +2703,7 @@ document.addEventListener("click", async e => {
   else if (ds.pfc) { PFC = ds.pfc; lsSet("lord_pfc", PFC); pfRefresh(); }
   else if (ds.pfrow) stockPage(ds.pfrow);
   else if (ds.pfedit != null) { if (!D.companies[ds.pfedit]) await part("wpx"); pmOpen({k:"edit", s:ds.pfedit, mode:"set"}); }
-  else if (ds.pftrade != null) { await part("wpx"); const s = ds.pftrade; pmOpen({k:"trade", s, d: s && !PF.demo.pos[s] ? "B" : (PM && PM.d) || "B"}); }
+  else if (ds.pftrade != null) { await part("wpx"); if (!ds.pftrade) await loadSearch(); const s = ds.pftrade; pmOpen({k:"trade", s, d: s && !PF.demo.pos[s] ? "B" : (PM && PM.d) || "B"}); }
   else if (ds.pfreset) { if (!t.classList.contains("arm")) { t.classList.add("arm"); t.textContent = "לחצו שוב כדי לאפס: כל העסקאות יימחקו"; setTimeout(() => { t.classList.remove("arm"); t.textContent = "איפוס תיק הדמה"; }, 4000); return; }
     PF.demo = pfNew().demo; pfSave(); view(); }
   else if (ds.pmclose) pmClose();
@@ -2697,6 +2711,8 @@ document.addEventListener("click", async e => {
   else if (ds.pmdel) { delete PF.h[PM.s]; pfSave(); pmClose(); pfRefresh(); }
   else if (ds.pmmode) { PM.mode = ds.pmmode; const q = document.getElementById("pmq"), p = document.getElementById("pmp"); if (q) q.value = ""; if (p) p.value = ""; pmDraw(); }
   else if (ds.pmd) { PM.d = ds.pmd; pmDraw(); }
+  else if (ds.pmsym) { PM.s = ds.pmsym; PM.pick = 1; const q = pmV("pmq"); pmDraw(); const i = document.getElementById("pmq"); if (i) { i.value = q; i.focus(); pmUpd(); } }
+  else if (ds.pmclr) { PM.s = ""; PM.pick = 0; pmDraw(); const i = document.getElementById("pms"); if (i) i.focus(); }
   else if (ds.pmrk) { const s = PM.s || pmV("pms").trim().toUpperCase(), {p} = pfQ(s), i = document.getElementById(ds.pmrk === "sl" ? "pmsl" : "pmtp");
     if (i) { i.value = +ds.pmr && p != null ? (p * (1 + ds.pmr / 100)).toFixed(2) : ""; pmUpd(); } }
   else if (ds.pmnow) { const {p} = pfQ(PM.s); const i = document.getElementById("pmp"); if (i && p != null) { i.value = p.toFixed(2); pmUpd(); } }
@@ -2705,9 +2721,10 @@ document.addEventListener("click", async e => {
     const n = close ? (k === 1 ? Math.abs(have) : Math.floor(Math.abs(have) * k)) : Math.floor(Math.max(0, pfFree(d)) * k / p);
     i.value = n > 0 ? String(n) : ""; pmUpd(); }
 }, true);
-document.addEventListener("input", e => { if (PM && e.target.closest("#pfm")) { if (e.target.id === "pms") e.target.value = e.target.value.toUpperCase(); pmUpd(); } });
+document.addEventListener("input", e => { if (PM && e.target.closest("#pfm")) { if (e.target.id === "pms") { e.target.value = e.target.value.toUpperCase(); pmSug(); } pmUpd(); } });
 document.addEventListener("keydown", e => { if (!PM) return;
-  if (e.key === "Escape") { e.stopPropagation(); pmClose(); } else if (e.key === "Enter" && e.target.closest("#pfm input")) { e.preventDefault(); pmSave(); } }, true);
+  if (e.key === "Escape") { e.stopPropagation(); pmClose(); } else if (e.key === "Enter" && e.target.id === "pms") { e.preventDefault(); const f = document.querySelector("#pmsug .pmsi"); if (f) f.click(); }
+  else if (e.key === "Enter" && e.target.closest("#pfm input")) { e.preventDefault(); pmSave(); } }, true);
 /* light profile: any NYSE/Nasdaq stock outside full tracking (daily price, insiders, 13D/G, reports) */
 async function wideData(sym){ const sh = await part(shardOf(sym)); return {sh, px:(sh&&sh.px||{})[sym], ins:(sh&&sh.ins||{})[sym]||[], hold:(sh&&sh.hold||{})[sym]||[], rep:(sh&&sh.rep||{})[sym]||[]}; }
 function wideName(sym){ const r = (SRCH||[]).find(x=>x[0]===sym); return r ? {n:r[1], x:r[2]==="N"?"Nasdaq":"NYSE"} : {n:"", x:""}; }
