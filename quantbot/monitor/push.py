@@ -40,9 +40,10 @@ CATS = {
     "inst":     (3, True, "מוסדיים"),
     "options":  (3, True, "אופציות חריגות"),
     "reports":  (3, True, "דוחות"),
+    "price":    (0, True, "התראת מחיר"),     # the member's own price alerts (run_price_alerts), any plan
 }
 TAB = {"econ": "econ", "videos": "videos", "analyses": "analyses", "news": "news", "insiders": "insiders", "watch": "watch",
-       "inst": "inst", "options": "options", "reports": "earn"}
+       "inst": "inst", "options": "options", "reports": "earn", "price": "watch"}
 APP = "https://avisitbon67-bit.github.io/smartmoney-monitor/"
 PLAN_LEVEL = {"news": 1, "insiders": 2, "pro": 3}
 
@@ -129,9 +130,12 @@ def message(cat: str, items: list) -> dict:
 
 
 # ---------- Supabase ----------
-def _rest(url: str, key: str, path: str, method: str = "GET"):
-    req = urllib.request.Request(f"{url}/rest/v1/{path}", method=method,
-                                 headers={"apikey": key, "Authorization": f"Bearer {key}"})
+def _rest(url: str, key: str, path: str, method: str = "GET", data: dict | None = None):
+    h = {"apikey": key, "Authorization": f"Bearer {key}"}
+    if data is not None:
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(f"{url}/rest/v1/{path}", method=method, headers=h,
+                                 data=None if data is None else json.dumps(data).encode())
     with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
         raw = r.read()
         return json.loads(raw) if raw else None
@@ -280,7 +284,7 @@ def run_push(store: MonitorStore, cfg, analyses: list[dict], rest=_rest, send=_s
         level, prefs = lv.get(s["user_id"], 0), s.get("prefs") or {}
         msgs = []
         for cat, (need, optional, _) in CATS.items():
-            if cat == "watch" or level < need or (optional and prefs.get(cat) is False):
+            if cat in ("watch", "price") or level < need or (optional and prefs.get(cat) is False):
                 continue
             if new[cat]:
                 msgs.append(message(cat, new[cat]))
@@ -295,3 +299,49 @@ def run_push(store: MonitorStore, cfg, analyses: list[dict], rest=_rest, send=_s
                 break
             sent += 200 <= code < 300
     return sent
+
+
+# ---------- price alerts: "tell me when AAPL reaches $200" ----------
+def price_hit(a: dict, price: float) -> bool:
+    t = float(a["target"])
+    return price >= t if a["dir"] == "up" else price <= t
+
+
+def price_message(sym: str, a: dict, price: float) -> dict:
+    up = a["dir"] == "up"
+    return {"title": f"התראת מחיר: {sym}",
+            "body": f"{sym} {'עלתה' if up else 'ירדה'} ל-${price:,.2f}. היעד שלך: ${float(a['target']):,.2f}.",
+            "url": APP + "#s=" + urllib.parse.quote(sym), "tag": "price-" + sym}
+
+
+def _yahoo_quotes(symbols: list[str]) -> dict[str, float]:
+    from .prices import YFinancePrices
+    return {s: p for s, (p, _) in YFinancePrices().quotes(symbols).items()}
+
+
+def run_price_alerts(cfg, rest=_rest, send=_send, quotes=_yahoo_quotes) -> int:
+    """Check every open price alert against the latest price (Yahoo, ~15 min delayed); a reached alert is pushed
+    to the member's devices once and stamped fired. Returns how many alerts fired."""
+    if not cfg.enabled:
+        return 0
+    open_ = rest(cfg.url, cfg.service_key, "price_alerts?select=id,user_id,symbol,target,dir&fired_at=is.null&limit=5000") or []
+    if not open_:
+        return 0
+    px = quotes(sorted({a["symbol"] for a in open_}))
+    hits = [(a, px[a["symbol"]]) for a in open_ if px.get(a["symbol"]) and price_hit(a, px[a["symbol"]])]
+    if not hits:
+        return 0
+    users = sorted({a["user_id"] for a, _ in hits})
+    subs = rest(cfg.url, cfg.service_key, "push_subs?select=endpoint,user_id,sub,prefs&user_id=in.(" + ",".join(users) + ")") or []
+    priv = vapid_keys(cfg.service_key)[0]
+    now, gone = now_utc(), set()
+    for a, p in hits:
+        rest(cfg.url, cfg.service_key, f"price_alerts?id=eq.{int(a['id'])}", "PATCH", {"fired_at": now, "fired_price": round(p, 4)})
+        msg = price_message(a["symbol"], a, p)
+        for s in subs:
+            if s["user_id"] != a["user_id"] or s["endpoint"] in gone or (s.get("prefs") or {}).get("price") is False:
+                continue
+            if send(s["sub"], msg, priv) in (404, 410):     # the device unsubscribed: forget it
+                gone.add(s["endpoint"])
+                rest(cfg.url, cfg.service_key, "push_subs?endpoint=eq." + urllib.parse.quote(s["endpoint"], safe=""), "DELETE")
+    return len(hits)
