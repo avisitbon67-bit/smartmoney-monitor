@@ -696,6 +696,44 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
   .ovtop>.nfeed{display:flex;flex-direction:column}
   .ovtop>.nfeed .nlist{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-inline-end:4px}
 }
+
+/* ---------- my portfolio: holdings, P&L and the practice (demo) portfolio ---------- */
+.pfseg{margin-bottom:14px}
+.pfsum{position:relative;border:1.5px solid #ffffffe6;border-radius:var(--r-panel);background:var(--glass);box-shadow:var(--shadow),0 0 0 1px #8fc2ff26,0 14px 34px -18px #1f6fff40;padding:15px;margin-bottom:14px}
+.pfsh{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--sub);font-size:13px;font-weight:700}
+.pftot{font-size:32px;font-weight:800;letter-spacing:-.8px;margin:6px 0 10px;text-align:right}
+.pfkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.pfkpi>div{background:#ffffffa8;border:1px solid #fff;border-radius:12px;padding:9px 11px}
+.pfkpi span{display:block;color:var(--sub);font-size:12px;font-weight:600}.pfkpi b{display:block;font-size:16px;margin-top:3px}
+.pfkpi small{font-size:12px;font-weight:700;opacity:.9}
+.pfcur{display:flex;gap:3px;padding:3px;border-radius:10px;background:#eaf1fb;box-shadow:inset 0 0 0 1px #cfdcee}
+.pfcur button{all:unset;cursor:pointer;min-width:30px;text-align:center;padding:4px 8px;border-radius:8px;font-weight:800;font-size:13px;color:var(--tab)}
+.pfcur button.on{background:var(--activeg);color:#fff}
+.pfbar{display:flex;height:12px;border-radius:7px;overflow:hidden;margin-top:12px;background:#dfe7f3}.pfbar i{display:block;height:100%}
+.pfleg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12px;color:var(--sub)}
+.pfleg span{display:inline-flex;align-items:center;gap:5px}.pfleg i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.pfl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:12.5px;color:var(--sub)}
+.pfl b{font-size:13px}
+.pfed,.pfadd{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--blue);padding:6px 9px;margin:-6px 0;border-radius:9px}
+.pfadd{display:inline-block;margin-top:2px;padding:6px 0}
+.pfed:hover,.pfadd:hover{background:#e3ecfb}
+.pfbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pfbtns .wbtn.alt,.wbtn.alt{background:var(--glass);color:var(--ink);border:1px solid #fff;box-shadow:var(--shadow)}
+.pfsp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 12px;border:1px solid #fff;border-radius:12px;background:var(--glass);box-shadow:var(--shadow);margin-bottom:8px;font-size:13.5px}
+.pfsp>span:first-child{font-weight:700}
+.pftr .t .tag.tb{background:#e3f4ec;color:var(--pos)}.pftr .t .tag.ts{background:#f9e5e8;color:var(--neg)}
+.pfreset{all:unset;cursor:pointer;display:block;margin:14px auto 0;color:var(--sub);font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px}
+.pfreset.arm{color:#fff;background:var(--neg)}
+.pfm{position:fixed;inset:0;z-index:80;background:#1a2b4c66;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center}
+.pfm-in{width:100%;max-width:480px;max-height:92vh;overflow:auto;box-sizing:border-box;border-radius:22px 22px 0 0;border:1px solid #fff;background:linear-gradient(155deg,#fbfdff,#e0eaf9);box-shadow:0 -10px 40px #142f5d33;padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:up var(--t-move) ease}
+@media (min-width:620px){.pfm{align-items:center}.pfm-in{border-radius:22px}}
+.pfm h3{margin:0 0 2px;font-size:20px}.pfm .sub{color:var(--sub);font-size:13px;margin-bottom:14px}
+.pfm .seg{margin-bottom:14px}.pfm .seg button{padding:9px 6px;font-size:14px}
+.pfm .fld input{direction:ltr;text-align:right}
+.pmrow{display:flex;gap:8px;align-items:flex-end}.pmrow .fld{flex:1}.pmrow .pill{min-height:46px;margin-bottom:12px;padding:0 12px}
+.pmq{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}.pmq .pill{min-height:36px;padding:5px 12px}
+.pmhint{min-height:20px;font-size:13.5px;line-height:1.55;margin:2px 0 14px;color:var(--ink)}.pmhint.err{color:var(--neg)}
+.pmbtns{display:flex;gap:8px}.pmbtns .cta{flex:1}
+.pmdel{all:unset;cursor:pointer;display:block;margin:12px auto 0;color:var(--neg);font-size:13px;font-weight:700;padding:6px 10px}
 </style>
 </head>
 <body>
@@ -2132,13 +2170,15 @@ function chart(px, events){
 let WL = wlLoad(), DRSYM = null;
 function wlLoad(){ try { const a = JSON.parse(localStorage.getItem("lord_watchlist") || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x==="string").slice(0,100) : []; } catch(e) { return []; } }
 function wlStore(){ try { localStorage.setItem("lord_watchlist", JSON.stringify(WL)); } catch(e) {} }
-function wlSave(){ wlStore(); if (MEMBERS && sb && session) sb.from("watchlists").upsert({user_id: session.user.id, symbols: WL, updated_at: new Date().toISOString()}).then(()=>{}, ()=>{}); }
+function wlSave(){ wlStore(); acctPush(); }
 async function wlPull(){
   if (!(MEMBERS && sb && session)) return;
-  try { const r = await sb.from("watchlists").select("symbols").maybeSingle();
+  try { let r = await sb.from("watchlists").select("symbols,portfolio").maybeSingle();
+    if (r.error) r = await sb.from("watchlists").select("symbols").maybeSingle();     // before the portfolio column exists
     const remote = r.data && Array.isArray(r.data.symbols) ? r.data.symbols : [];
-    const merged = [...new Set(remote.concat(WL))].slice(0,100);
-    WL = merged; wlStore(); if (merged.length !== remote.length) wlSave();
+    const merged = [...new Set(remote.concat(WL))].slice(0,100), rp = r.data && r.data.portfolio, ru = (rp && rp.u) || 0;
+    if (ru > (PF.u || 0)) { PF = pfClean(rp); lsSet("lord_pf", JSON.stringify(PF)); }       // the account's copy is newer (another device)
+    WL = merged; wlStore(); if (merged.length !== remote.length || (PF.u || 0) > ru) acctPush();
   } catch(e) {}
 }
 const inWL = s => WL.includes(s);
@@ -2149,11 +2189,13 @@ const starBtn = sym => `<button class="iconbtn wstar ${inWL(sym)?"on":""}" data-
 new MutationObserver(()=>{ const dh = document.querySelector("#drawer .dh"); if (DRSYM && dh && !dh.querySelector(".wstar")) dh.insertAdjacentHTML("beforeend", starBtn(DRSYM)); })
   .observe(document.getElementById("drawer"), {childList:true});
 async function watch(){
+  if (PFV === "demo") return pfTabs() + await pfDemo();
   const syms = WL.filter(s=>D.companies[s]);
   const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>התיק שלי<span class="r">${WL.length} מניות</span></div>`;
   if (!WL.length) return `<section class="sec">${head}<div class="empty">התיק עוד ריק.<br>חפשו מניה (🔍 למעלה) ופתחו אותה, ואז לחצו על הכוכב ☆ בראש הכרטיס כדי להוסיף אותה לתיק.<br>כאן יופיעו המחירים שלה וכל הפעילות עליה: בעלי עניין, מוסדיים, אופציות ודוחות.</div>
-    <div style="text-align:center;margin-top:12px"><button class="wbtn" data-wsearch="1">חיפוש מניה להוספה</button></div></section>`;
-  if (GATE && LEVEL < 1) return watchFree(head);
+    <div style="text-align:center;margin-top:12px"><button class="wbtn" data-wsearch="1">חיפוש מניה להוספה</button></div></section>`.replace("<section", pfTabs() + "<section");
+  const sum = await pfRealSum();
+  if (GATE && LEVEL < 1) return pfTabs() + sum + await watchFree(head);
   const [pi, pn, pr] = await need("insiders", "inst", "reports");
   const since = new Date(Date.now()-30*864e5).toISOString().slice(0,10), S = new Set(syms);
   const ins = pi ? pi.insiders.filter(r=>S.has(r.symbol) && (r.code==="P"||r.code==="S")) : [];
@@ -2168,7 +2210,7 @@ async function watch(){
     const chips = [b?`<span class="wchip pos">${b} קניות בעלי עניין</span>`:"", sl?`<span class="wchip neg">${sl} מכירות בעלי עניין</span>`:"", h?`<span class="wchip">${h} מוסדיים</span>`:"",
       o?`<span class="wchip">${o.n_flagged} אופציות חריגות</span>`:"", rp?`<span class="wchip">${rp} דוחות</span>`:""].join("");
     return `<div class="row" data-sym="${esc(s)}" data-wfull="1"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="mute" style="font-weight:400;font-size:12.5px">${esc(c.title||"")}</span></div>
-      <div class="s">${esc(secName(c.sector))}${sc!=null?` | ציון <span class="num ${cls(sc)}">${sc>0?"+":""}${sc.toFixed(2)}</span>`:""}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}</div>
+      <div class="s">${esc(secName(c.sector))}${sc!=null?` | ציון <span class="num ${cls(sc)}">${sc>0?"+":""}${sc.toFixed(2)}</span>`:""}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}${pfLine(s)}</div>
       <div class="v"><div class="a num">${x.p!=null?px2(x.p):"–"}</div><div class="b num ${cls(x.c)}">${pct(x.c)}</div><div class="b">${starBtn(s)}</div></div></div>`; };
   // one chronological feed of everything that happened on the portfolio's stocks
   const ev = []
@@ -2194,14 +2236,14 @@ async function watch(){
     const b = w ? w.ins.filter(r=>r.code==="P"&&r.filing_date>=since).length : 0, sl = w ? w.ins.filter(r=>r.code==="S"&&r.filing_date>=since).length : 0;
     const h = w ? w.hold.filter(r=>r.filing_date>=since).length : 0, rp = w ? w.rep.filter(r=>r.filing_date>=since).length : 0;
     const chips = [b?`<span class="wchip pos">${b} קניות בעלי עניין</span>`:"", sl?`<span class="wchip neg">${sl} מכירות בעלי עניין</span>`:"", h?`<span class="wchip">${h} 13D/G</span>`:"", rp?`<span class="wchip">${rp} דוחות</span>`:""].join("");
-    return `<div class="row" data-wlite="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="tag">סריקה קלה</span></div><div class="s">${esc(nm.n)}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}</div>
+    return `<div class="row" data-wlite="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="tag">סריקה קלה</span></div><div class="s">${esc(nm.n)}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}${pfLine(s)}</div>
       <div class="v"><div class="a num">${wpxOf(s,w)[0]!=null?px2(wpxOf(s,w)[0]):"–"}</div><div class="b num ${cls(wpxOf(s,w)[1])}">${pct(wpxOf(s,w)[1])}</div><div class="b">${starBtn(s)}</div></div></div>`; };
-  return `<section class="sec">${head}<div class="list">${syms.map(card).join("")}${wl.map(liteCard).join("")}</div>
+  return `${pfTabs()}${sum}<section class="sec">${head}<div class="list">${syms.map(card).join("")}${wl.map(liteCard).join("")}</div>
       <div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div></section>
     <section class="sec"><div class="sech">עדכונים על התיק<span class="r">מהחדש לישן</span></div>
       <div class="list">${feed || '<div class="empty">אין עדכונים על המניות בתיק בתקופה.</div>'}</div>${ev.length>n?`<button class="more" data-more="wfeed">עוד עדכונים ▾</button>`:""}
       ${GATE && LEVEL < 3 ? `<div class="note">${LEVEL < 2 ? "פעילות בעלי עניין על המניות שלך נכללת במסלול בעלי עניין; " : ""}מוסדיים, אופציות ודוחות על המניות שלך נכללים במסלול פרו.</div>` : ""}</section>
-    <div class="foot">התיק נשמר במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. זה כלי מעקב בלבד, לא המלצה.</div>`;
+    <div class="foot">התיק, הכמויות ומחירי הקנייה נשמרים במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. הרווח וההפסד מחושבים לפי מחיר בהשהיה של כ-15 דקות, בלי עמלות ומס. זה כלי מעקב בלבד, לא המלצה.</div>`;
 }
 /* price and day change of a stock outside full tracking: its letter file (pro) or the free price list */
 /* in a locked stock card: price, day change and the button that adds it to the portfolio (free) */
@@ -2214,14 +2256,232 @@ const quoteOf = s => { const t = (D.tech||{})[s] || (D.px1||{})[s]; if (t) { con
 async function watchFree(head){
   if (WL.some(s => !D.companies[s])) await part("wpx");
   const rows = WL.map(s => { const c = D.companies[s], [p, ch] = quoteOf(s), nm = c ? c.title : wideName(s).n;
-    return `<div class="row" ${c?`data-sym="${esc(s)}" data-wfull="1"`:`data-wlite="${esc(s)}"`}><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(nm||"")}</div></div>
+    return `<div class="row" ${c?`data-sym="${esc(s)}" data-wfull="1"`:`data-wlite="${esc(s)}"`}><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(nm||"")}</div>${pfLine(s)}</div>
       <div class="v"><div class="a num">${p!=null?px2(p):"–"}</div><div class="b num ${cls(ch)}">${pct(ch)}</div><div class="b">${starBtn(s)}</div></div></div>`; }).join("");
   return `<section class="sec">${head}<div class="list">${rows}</div>
       <div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div>
       <div class="note">שער אחרון ושינוי יומי. במסלול החינמי מוצגים רק השער והשינוי באחוזים.</div></section>
     <section class="sec"><div class="sech">עדכונים על התיק</div>${lockMini(2, "קניות ומכירות של בעלי עניין, מוסדיים ודוחות על המניות שלך")}</section>
-    <div class="foot">התיק נשמר במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. זה כלי מעקב בלבד, לא המלצה.</div>`;
+    <div class="foot">התיק, הכמויות ומחירי הקנייה נשמרים במכשיר הזה${MEMBERS?" ובחשבון שלכם (כשאתם מחוברים)":""}. הרווח וההפסד מחושבים לפי מחיר בהשהיה של כ-15 דקות, בלי עמלות ומס. זה כלי מעקב בלבד, לא המלצה.</div>`;
 }
+/* ---------- my portfolio: holdings (shares and average buy price) and a practice portfolio with virtual money ----------
+   Kept on this device ("lord_pf") and, for a signed-in member, in the account (watchlists.portfolio).
+   h: {SYM: {q, p}}  ·  demo: {cash, start, pos: {SYM: {q, p}}, tr: [{t, s, d: "B"|"S", q, p, r}], t0}  ·  u: last change (ms) */
+const PF_START = 100000;
+const lsGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch(e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch(e) {} };
+let PF = pfLoad(), PFV = lsGet("lord_pfv", "real") === "demo" ? "demo" : "real", PFC = lsGet("lord_pfc", "usd") === "ils" ? "ils" : "usd", PM = null;
+function pfNew(){ return {h:{}, demo:{cash:PF_START, start:PF_START, pos:{}, tr:[], t0:Date.now()}, u:0}; }
+function pfClean(o){
+  const n = pfNew(); if (!o || typeof o !== "object") return n;
+  const num = v => typeof v === "number" && isFinite(v) ? v : null;
+  const pos = src => { const r = {}; if (src && typeof src === "object") for (const [s, v] of Object.entries(src)) { const q = num(v && v.q), p = num(v && v.p);
+    if (/^[A-Z0-9.\-]{1,12}$/.test(s) && q > 0 && p > 0) r[s] = {q, p}; } return r; };
+  const d = o.demo || {};
+  n.h = pos(o.h);
+  n.demo = {cash: num(d.cash) ?? PF_START, start: num(d.start) || PF_START, pos: pos(d.pos), t0: num(d.t0) || Date.now(),
+    tr: Array.isArray(d.tr) ? d.tr.filter(x => x && typeof x.s === "string" && (x.d === "B" || x.d === "S") && num(x.q) > 0 && num(x.p) > 0).slice(0, 200) : []};
+  n.u = num(o.u) || 0; return n;
+}
+function pfLoad(){ try { return pfClean(JSON.parse(localStorage.getItem("lord_pf") || "null")); } catch(e) { return pfNew(); } }
+function pfSave(){ PF.u = Date.now(); lsSet("lord_pf", JSON.stringify(PF)); acctPush(); }
+/* the account copy: symbols always; the portfolio too once its column exists (before the migration the first write fails and the symbols go alone) */
+function acctPush(){
+  if (!(MEMBERS && sb && session)) return;
+  const row = {user_id: session.user.id, symbols: WL, updated_at: new Date().toISOString()};
+  sb.from("watchlists").upsert({...row, portfolio: PF}).then(r => { if (r && r.error) sb.from("watchlists").upsert(row).then(()=>{}, ()=>{}); }, () => {});
+}
+const pfQ = s => { const [p, c] = quoteOf(s); return {p, c}; };
+const fxRate = () => { const I = (D && D.indices) || {}; for (const g of ["fx","idx","fut","cmd","cry"]) for (const r of (I[g] || [])) if (r.s === "ILS=X" && r.v > 0) return r.v; return null; };
+const fmtQ = q => (+q).toLocaleString("en-US", {maximumFractionDigits:4});
+const d$ = (v, sign) => v == null || isNaN(v) ? "–" : (sign ? (v > 0.004 ? "+" : v < -0.004 ? "-" : "") : (v < 0 ? "-" : "")) + "$" + px2(Math.abs(v));
+/* money in the chosen currency ($ or ₪ at the latest dollar rate) */
+const money = (v, sign) => { if (v == null || isNaN(v)) return "–"; const fx = PFC === "ils" ? fxRate() : null, x = fx ? v * fx : v, a = Math.abs(x), big = a >= 100000;
+  return (sign ? (x > 0.004 ? "+" : x < -0.004 ? "-" : "") : (x < 0 ? "-" : "")) + (fx ? "₪" : "$") + a.toLocaleString("en-US", {minimumFractionDigits: big ? 0 : 2, maximumFractionDigits: big ? 0 : 2}); };
+const pfName = s => (D.companies[s] || {}).title || wideName(s).n || "";
+function pfStats(pos, cash){
+  let val = 0, cost = 0, day = 0; const rows = [];
+  for (const [s, h] of Object.entries(pos)) { const {p, c} = pfQ(s);
+    if (p == null) { rows.push({s, h, p:null}); continue; }
+    const v = h.q * p, k = h.q * h.p, dy = c != null ? v - v / (1 + c) : 0;
+    val += v; cost += k; day += dy; rows.push({s, h, p, c, v, k, pl: v - k, plp: v / k - 1, dy}); }
+  return {val, cost, day, pl: val - cost, plp: cost ? val / cost - 1 : null, dayp: val - day ? day / (val - day) : null, rows, tot: val + (cash || 0)};
+}
+const PF_COL = ["#0549de","#18c7f4","#b69a75","#087a52","#7b61ff","#e08a00","#8fa3bf"];
+function pfAlloc(items){
+  const it = items.filter(x => x.v > 0).sort((a, b) => b.v - a.v), tot = it.reduce((a, x) => a + x.v, 0); if (!tot || it.length < 2 && !it.some(x => x.cash)) return "";
+  const top = it.length > 7 ? it.slice(0, 6).concat([{n:"אחרות", v: it.slice(6).reduce((a, x) => a + x.v, 0)}]) : it;
+  return `<div class="pfbar" aria-hidden="true">${top.map((x, i) => `<i style="width:${(x.v / tot * 100).toFixed(2)}%;background:${x.cash ? "#c9d5e6" : PF_COL[i % PF_COL.length]}"></i>`).join("")}</div>
+    <div class="pfleg">${top.map((x, i) => `<span><i style="background:${x.cash ? "#c9d5e6" : PF_COL[i % PF_COL.length]}"></i>${esc(x.n)} <b class="num">${(x.v / tot * 100).toFixed(0)}%</b></span>`).join("")}</div>`;
+}
+const pfTabs = () => `<div class="seg pfseg" role="tablist" aria-label="סוג התיק">${[["real","התיק שלי"],["demo","תיק דמה לתרגול"]].map(([k, l]) =>
+  `<button data-pfv="${k}" role="tab" aria-selected="${PFV === k}" class="${PFV === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+const pfCur = () => fxRate() ? `<div class="pfcur" role="group" aria-label="מטבע התצוגה">${[["usd","$"],["ils","₪"]].map(([k, l]) =>
+  `<button data-pfc="${k}" class="${PFC === k ? "on" : ""}" aria-pressed="${PFC === k}" aria-label="${k === "usd" ? "דולר" : "שקל"}">${l}</button>`).join("")}</div>` : "";
+const pfKpi = (lbl, v, p, d) => `<div><span>${lbl}</span><b class="num ${cls(v)}">${money(v, 1)}${p != null ? ` <small>${pct(p, d)}</small>` : ""}</b></div>`;
+/* the summary above "my portfolio": value, total and daily profit or loss, and the split between the stocks */
+async function pfRealSum(){
+  const held = WL.filter(s => PF.h[s]);
+  if (!held.length) return WL.length ? `<div class="note" style="padding:0 4px 12px">כדי לראות רווח והפסד, לחצו על <b>+ פרטי קנייה</b> ליד מניה והקלידו כמות ומחיר קנייה.</div>` : "";
+  if (held.some(s => !D.companies[s])) await part("wpx");
+  const pos = {}; held.forEach(s => pos[s] = PF.h[s]);
+  const st = pfStats(pos, 0);
+  return `<div class="pfsum" aria-label="סיכום התיק"><div class="pfsh"><span>שווי ההחזקות · ${held.length} מניות</span>${pfCur()}</div>
+    <div class="pftot num">${money(st.val)}</div>
+    <div class="pfkpi">${pfKpi("רווח/הפסד כולל", st.pl, st.plp, 1)}${pfKpi("שינוי היום", st.day, st.dayp, 2)}</div>
+    ${pfAlloc(st.rows.map(r => ({n:r.s, v:r.v})))}</div>`;
+}
+/* one line under a stock in "my portfolio": shares × average price and its profit or loss, or the button to add them */
+const pfLine = s => { const h = PF.h[s];
+  if (!h) return `<button class="pfadd" data-pfedit="${esc(s)}">+ פרטי קנייה</button>`;
+  const {p} = pfQ(s), v = p != null ? h.q * p : null, pl = v != null ? v - h.q * h.p : null;
+  return `<div class="pfl"><span class="num">${fmtQ(h.q)} × ${px2(h.p)}</span>${pl != null ? `<b class="num ${cls(pl)}">${money(pl, 1)} (${pct(v / (h.q * h.p) - 1, 1)})</b>` : ""}
+    <button class="pfed" data-pfedit="${esc(s)}" aria-label="עריכת פרטי הקנייה של ${esc(s)}">✎ עריכה</button></div>`; };
+/* the practice portfolio: $100,000 of virtual money, trades at the last (delayed) price */
+async function pfDemo(){
+  const d = PF.demo;
+  if (Object.keys(d.pos).concat(d.tr.slice(0, 20).map(x => x.s)).some(s => !D.companies[s])) { await part("wpx"); if (!SRCH) await loadSearch(); }
+  const st = pfStats(d.pos, d.cash), pl = st.tot - d.start;
+  const rows = st.rows.sort((a, b) => (b.v || 0) - (a.v || 0)).map(r => `<div class="row" data-pfrow="${esc(r.s)}"><div class="av">${esc(r.s)}</div>
+    <div class="nm"><div class="t">${esc(r.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${esc(pfName(r.s))}</span></div>
+      <div class="pfl"><span class="num">${fmtQ(r.h.q)} × ${px2(r.h.p)}</span>${r.pl != null ? `<b class="num ${cls(r.pl)}">${money(r.pl, 1)} (${pct(r.plp, 1)})</b>` : ""}
+      <button class="pfed" data-pftrade="${esc(r.s)}">קנייה / מכירה</button></div></div>
+    <div class="v"><div class="a num">${r.v != null ? money(r.v) : "–"}</div><div class="b num ${cls(r.c)}">${pct(r.c)}</div></div></div>`).join("");
+  const tr = d.tr.slice(0, 20).map(x => { const dt = new Date(x.t);
+    return `<div class="row pftr" data-pfrow="${esc(x.s)}"><div class="av">${esc(x.s)}</div><div class="nm"><div class="t"><span class="num">${esc(x.s)}</span> <span class="tag ${x.d === "B" ? "tb" : "ts"}">${x.d === "B" ? "קנייה" : "מכירה"}</span></div>
+      <div class="s"><span class="num">${fmtQ(x.q)} × ${px2(x.p)}</span> · ${dt.toLocaleDateString("he-IL", {day:"numeric", month:"numeric"})} ${hhmm(dt, "Asia/Jerusalem")}</div></div>
+      <div class="v"><div class="a num">${d$(x.q * x.p)}</div>${x.r != null ? `<div class="b num ${cls(x.r)}">${d$(x.r, 1)}</div>` : ""}</div></div>`; }).join("");
+  const real = d.tr.filter(x => x.r != null).reduce((a, x) => a + x.r, 0);
+  return `<div class="pfsum" aria-label="סיכום תיק הדמה"><div class="pfsh"><span>תיק דמה · כסף וירטואלי</span>${pfCur()}</div>
+      <div class="pftot num">${money(st.tot)}</div>
+      <div class="pfkpi">${pfKpi("רווח/הפסד מההתחלה", pl, pl / d.start, 1)}${pfKpi("שינוי היום", st.day, st.tot - st.day ? st.day / (st.tot - st.day) : null, 2)}
+        <div><span>מזומן פנוי</span><b class="num">${money(d.cash)}</b></div></div>
+      ${pfAlloc(st.rows.map(r => ({n:r.s, v:r.v})).concat([{n:"מזומן", v:d.cash, cash:1}]))}</div>
+    <section class="sec"><div class="sech">החזקות<span class="r">${st.rows.length} מניות</span></div>
+      <div class="list">${rows || '<div class="empty">עוד לא קניתם כלום.<br>קנו מניה בכסף וירטואלי ועקבו אחרי הרווח וההפסד, בלי סיכון.</div>'}</div>
+      <div class="pfbtns"><button class="wbtn" data-pftrade="">+ קנייה חדשה</button></div></section>
+    ${tr ? `<section class="sec"><div class="sech">עסקאות אחרונות<span class="r">${real ? `רווח ממומש <b class="num ${cls(real)}">${d$(real, 1)}</b>` : `${d.tr.length}`}</span></div><div class="list">${tr}</div></section>` : ""}
+    <button class="pfreset" data-pfreset="1">איפוס תיק הדמה</button>
+    <div class="foot">תיק דמה לתרגול בלבד: ${d$(d.start).replace(".00", "")} וירטואליים, בלי עמלות, במחיר האחרון (בהשהיה של כ-15 דקות). התיק נשמר במכשיר הזה${MEMBERS ? " ובחשבון שלכם" : ""}. זה לא ייעוץ ולא המלצה.</div>`;
+}
+/* the box on the stock page */
+function spPf(){
+  const el = document.getElementById("sppf"); if (!el || !SP.sym) return;
+  const s = SP.sym, h = PF.h[s], dp = PF.demo.pos[s], {p} = pfQ(s);
+  const line = (lbl, x) => { const v = p != null ? x.q * p : null, pl = v != null ? v - x.q * x.p : null;
+    return `<div class="pfsp"><span>${lbl}</span><span class="num">${fmtQ(x.q)} × ${px2(x.p)}</span>${pl != null ? `<b class="num ${cls(pl)}">${money(pl, 1)} (${pct(v / (x.q * x.p) - 1, 1)})</b>` : ""}</div>`; };
+  el.innerHTML = `<div class="sech">בתיק שלי</div>${h ? line("התיק שלי", h) : ""}${dp ? line("תיק הדמה", dp) : ""}
+    <div class="pfbtns"><button class="wbtn" data-pfedit="${esc(s)}">${h ? "✎ עריכת פרטי הקנייה" : "+ פרטי קנייה בתיק שלי"}</button><button class="wbtn alt" data-pftrade="${esc(s)}">תיק דמה: קנייה / מכירה</button></div>`;
+}
+const pfRefresh = () => { if (tab === "watch" && D) view(); spPf(); };
+/* ---------- the window for buy details and practice trades ---------- */
+const pmV = id => { const i = document.getElementById(id); return i ? i.value : ""; };
+function pmOpen(o){
+  PM = o; let m = document.getElementById("pfm");
+  if (!m) { m = document.createElement("div"); m.id = "pfm"; m.className = "pfm"; document.body.appendChild(m); }
+  pmDraw(); const f = m.querySelector("input"); if (f) setTimeout(() => f.focus(), 60);
+}
+function pmClose(){ PM = null; const m = document.getElementById("pfm"); if (m) m.remove(); }
+function pmDraw(){
+  const m = document.getElementById("pfm"); if (!m || !PM) return;
+  const keepQ = pmV("pmq"), keepP = pmV("pmp"), keepS = pmV("pms");
+  let body;
+  if (PM.k === "edit") {
+    const s = PM.s, h = PF.h[s], {p} = pfQ(s), mode = h ? PM.mode : "set";
+    body = `<h3>${esc(s)} · פרטי קנייה</h3><div class="sub">${esc(pfName(s))}${p != null ? ` · מחיר עכשיו <b class="num">${d$(p)}</b>` : ""}</div>
+      ${h ? `<div class="seg">${[["set","עדכון"],["add","קנייה נוספת"],["sell","מכירה"]].map(([k, l]) => `<button data-pmmode="${k}" class="${mode === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+      <label class="fld"><span>${mode === "sell" ? "כמה מניות מכרתם" : mode === "add" ? "כמה מניות קניתם עכשיו" : "כמות מניות"}</span><input id="pmq" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepQ || (mode === "set" && h ? String(h.q) : ""))}"></label>
+      ${mode === "sell" ? "" : `<div class="pmrow"><label class="fld"><span>${mode === "add" ? "מחיר הקנייה ($)" : "מחיר קנייה ממוצע למניה ($)"}</span><input id="pmp" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepP || (mode === "set" && h ? String(+h.p.toFixed(4)) : ""))}"></label>
+        ${p != null ? `<button class="pill" data-pmnow="1">המחיר עכשיו</button>` : ""}</div>`}
+      <div class="pmhint" id="pmhint"></div>
+      <div class="pmbtns"><button class="cta" id="pmsave" data-pmsave="1">שמירה</button><button class="cta alt" data-pmclose="1">ביטול</button></div>
+      ${h ? `<button class="pmdel" data-pmdel="1">מחיקת פרטי הקנייה</button>` : ""}`;
+  } else {
+    const d = PF.demo;
+    body = `<h3>תיק דמה · ${PM.d === "B" ? "קנייה" : "מכירה"}</h3><div class="sub">מזומן פנוי <b class="num">${d$(d.cash)}</b> · כסף וירטואלי</div>
+      <div class="seg">${[["B","קנייה"],["S","מכירה"]].map(([k, l]) => `<button data-pmd="${k}" class="${PM.d === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      ${PM.s ? `<div class="pfsp"><span>${esc(PM.s)}</span><span class="mute">${esc(pfName(PM.s))}</span>${d.pos[PM.s] ? `<span class="mute">בתיק: <b class="num">${fmtQ(d.pos[PM.s].q)}</b></span>` : ""}</div>`
+        : `<label class="fld"><span>סימול המניה (למשל AAPL)</span><input id="pms" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" dir="ltr" value="${esc(keepS)}"></label>`}
+      <label class="fld"><span>כמות מניות</span><input id="pmq" type="number" inputmode="decimal" min="0" step="any" value="${esc(keepQ)}"></label>
+      <div class="pmq">${[25,50,100].map(k => `<button class="pill" data-pmk="${k}">${k}%${PM.d === "B" ? " מהמזומן" : " מההחזקה"}</button>`).join("")}</div>
+      <div class="pmhint" id="pmhint"></div>
+      <div class="pmbtns"><button class="cta" id="pmsave" data-pmsave="1">${PM.d === "B" ? "ביצוע קנייה" : "ביצוע מכירה"}</button><button class="cta alt" data-pmclose="1">ביטול</button></div>`;
+  }
+  m.innerHTML = `<div class="pfm-in" role="dialog" aria-modal="true" aria-labelledby="pmh">${body.replace("<h3>", '<h3 id="pmh">')}</div>`;
+  pmUpd();
+}
+function pmCalc(){
+  const q = parseFloat(pmV("pmq")), pin = parseFloat(pmV("pmp"));
+  if (PM.k === "edit") {
+    const h = PF.h[PM.s], mode = h ? PM.mode : "set";
+    if (mode === "sell") { if (!(q > 0)) return {err:"הקלידו כמה מניות מכרתם."};
+      if (q > h.q + 1e-9) return {err:`בתיק יש ${fmtQ(h.q)} מניות.`};
+      const nq = +(h.q - q).toFixed(6);
+      return {ok:1, nq, np:h.p, txt: nq > 0 ? `יישארו <b class="num">${fmtQ(nq)}</b> מניות, במחיר ממוצע <b class="num">${d$(h.p)}</b>.` : "כל המניות נמכרו. פרטי הקנייה יימחקו, והמניה תישאר ברשימה."}; }
+    if (!(q > 0) || !(pin > 0)) return {err:"הקלידו כמות ומחיר."};
+    if (mode === "add") { const nq = h.q + q, np = (h.q * h.p + q * pin) / nq;
+      return {ok:1, nq, np, txt:`אחרי השמירה: <b class="num">${fmtQ(nq)}</b> מניות, במחיר ממוצע <b class="num">${d$(np)}</b>.`}; }
+    const {p} = pfQ(PM.s), v = p != null ? q * p : null;
+    return {ok:1, nq:q, np:pin, txt:`עלות <b class="num">${d$(q * pin)}</b>${v != null ? ` · שווי היום <b class="num">${d$(v)}</b> · <b class="num ${cls(v - q * pin)}">${d$(v - q * pin, 1)}</b>` : ""}`};
+  }
+  const s = PM.s || pmV("pms").trim().toUpperCase();
+  if (!s) return {err:"הקלידו סימול של מניה."};
+  const {p} = pfQ(s); if (p == null) return {err:`אין לנו מחיר ל-${esc(s)}. בדקו את הסימול.`};
+  const d = PF.demo, o = d.pos[s], have = o ? o.q : 0;
+  if (!(q > 0)) return {s, p, err:"", txt:`מחיר <b class="num">${d$(p)}</b> (השהיה של כ-15 דקות). הקלידו כמות.`};
+  const amt = q * p;
+  if (PM.d === "B") { if (amt > d.cash + 0.005) return {s, p, err:`אין מספיק מזומן: העסקה ${d$(amt)}, ובתיק ${d$(d.cash)}.`};
+    return {ok:1, s, p, q, txt:`<span class="num">${fmtQ(q)} × ${d$(p)}</span> = <b class="num">${d$(amt)}</b><br>יישאר מזומן <b class="num">${d$(d.cash - amt)}</b>`}; }
+  if (q > have + 1e-9) return {s, p, err: have ? `בתיק הדמה יש ${fmtQ(have)} מניות ${esc(s)}.` : `אין מניות ${esc(s)} בתיק הדמה.`};
+  const r = (p - o.p) * q;
+  return {ok:1, s, p, q, r, txt:`<span class="num">${fmtQ(q)} × ${d$(p)}</span> = <b class="num">${d$(amt)}</b><br>רווח/הפסד בעסקה <b class="num ${cls(r)}">${d$(r, 1)}</b>`};
+}
+function pmUpd(){
+  const c = pmCalc(), h = document.getElementById("pmhint"), b = document.getElementById("pmsave");
+  if (h) { h.innerHTML = c.err || c.txt || ""; h.classList.toggle("err", !!c.err); }
+  if (b) b.disabled = !c.ok;
+}
+function pmSave(){
+  const c = pmCalc(); if (!c.ok) return;
+  if (PM.k === "edit") {
+    const s = PM.s;
+    if (c.nq > 0) PF.h[s] = {q: +c.nq.toFixed(6), p: +c.np.toFixed(4)}; else delete PF.h[s];
+    if (!inWL(s)) { WL = [s].concat(WL).slice(0, 100); wlStore(); document.querySelectorAll(`[data-wstar="${CSS.escape(s)}"]`).forEach(x => { x.classList.add("on"); x.setAttribute("aria-pressed", "true"); }); }
+  } else {
+    const d = PF.demo, s = c.s, amt = c.q * c.p, o = d.pos[s];
+    if (PM.d === "B") { const nq = (o ? o.q : 0) + c.q; d.pos[s] = {q: +nq.toFixed(6), p: +((o ? o.q * o.p : 0) + amt) / nq}; d.cash -= amt; }
+    else { const nq = +(o.q - c.q).toFixed(6); if (nq > 0) o.q = nq; else delete d.pos[s]; d.cash += amt; }
+    d.cash = Math.round(d.cash * 100) / 100;
+    d.tr.unshift(Object.assign({t: Date.now(), s, d: PM.d, q: c.q, p: +c.p.toFixed(4)}, PM.d === "S" ? {r: Math.round(c.r * 100) / 100} : {}));
+    d.tr = d.tr.slice(0, 200);
+  }
+  pfSave(); pmClose(); pfRefresh();
+}
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-pfv],[data-pfc],[data-pfedit],[data-pftrade],[data-pfreset],[data-pfrow],[data-pmclose],[data-pmsave],[data-pmdel],[data-pmmode],[data-pmd],[data-pmk],[data-pmnow]");
+  if (!t) { if (e.target.id === "pfm") pmClose(); return; }
+  e.stopPropagation(); e.preventDefault();
+  const ds = t.dataset;
+  if (ds.pfv) { PFV = ds.pfv; lsSet("lord_pfv", PFV); view(); }
+  else if (ds.pfc) { PFC = ds.pfc; lsSet("lord_pfc", PFC); pfRefresh(); }
+  else if (ds.pfrow) stockPage(ds.pfrow);
+  else if (ds.pfedit != null) { if (!D.companies[ds.pfedit]) await part("wpx"); pmOpen({k:"edit", s:ds.pfedit, mode:"set"}); }
+  else if (ds.pftrade != null) { await part("wpx"); const s = ds.pftrade; pmOpen({k:"trade", s, d: s && !PF.demo.pos[s] ? "B" : (PM && PM.d) || "B"}); }
+  else if (ds.pfreset) { if (!t.classList.contains("arm")) { t.classList.add("arm"); t.textContent = "לחצו שוב כדי לאפס: כל העסקאות יימחקו"; setTimeout(() => { t.classList.remove("arm"); t.textContent = "איפוס תיק הדמה"; }, 4000); return; }
+    PF.demo = pfNew().demo; pfSave(); view(); }
+  else if (ds.pmclose) pmClose();
+  else if (ds.pmsave) pmSave();
+  else if (ds.pmdel) { delete PF.h[PM.s]; pfSave(); pmClose(); pfRefresh(); }
+  else if (ds.pmmode) { PM.mode = ds.pmmode; const q = document.getElementById("pmq"), p = document.getElementById("pmp"); if (q) q.value = ""; if (p) p.value = ""; pmDraw(); }
+  else if (ds.pmd) { PM.d = ds.pmd; pmDraw(); }
+  else if (ds.pmnow) { const {p} = pfQ(PM.s); const i = document.getElementById("pmp"); if (i && p != null) { i.value = p.toFixed(2); pmUpd(); } }
+  else if (ds.pmk) { const s = PM.s || pmV("pms").trim().toUpperCase(), {p} = pfQ(s), d = PF.demo, i = document.getElementById("pmq"); if (!i || p == null) { pmUpd(); return; }
+    const k = +ds.pmk / 100, n = PM.d === "B" ? Math.floor(d.cash * k / p) : (d.pos[s] ? (k === 1 ? d.pos[s].q : Math.floor(d.pos[s].q * k)) : 0);
+    i.value = n > 0 ? String(n) : ""; pmUpd(); }
+}, true);
+document.addEventListener("input", e => { if (PM && e.target.closest("#pfm")) { if (e.target.id === "pms") e.target.value = e.target.value.toUpperCase(); pmUpd(); } });
+document.addEventListener("keydown", e => { if (!PM) return;
+  if (e.key === "Escape") { e.stopPropagation(); pmClose(); } else if (e.key === "Enter" && e.target.closest("#pfm input")) { e.preventDefault(); pmSave(); } }, true);
 /* light profile: any NYSE/Nasdaq stock outside full tracking (daily price, insiders, 13D/G, reports) */
 async function wideData(sym){ const sh = await part(shardOf(sym)); return {sh, px:(sh&&sh.px||{})[sym], ins:(sh&&sh.ins||{})[sym]||[], hold:(sh&&sh.hold||{})[sym]||[], rep:(sh&&sh.rep||{})[sym]||[]}; }
 function wideName(sym){ const r = (SRCH||[]).find(x=>x[0]===sym); return r ? {n:r[1], x:r[2]==="N"?"Nasdaq":"NYSE"} : {n:"", x:""}; }
@@ -2469,13 +2729,14 @@ async function stockPage(sym, keepRange){
     <div class="spw"><div class="quote" id="spq"></div>
     <div class="spchart" id="spchart"></div>
     <div id="sphi"></div>
+    <div id="sppf"></div>
     <div class="sech">התראת מחיר</div><div class="spal" id="spal"></div>
     <div id="spmore"><div class="empty">טוען…</div></div>
     <div class="pills" style="margin-top:6px">${ext("https://finance.yahoo.com/quote/"+encodeURIComponent(sym),"Yahoo Finance")}${ext("https://www.tradingview.com/symbols/"+encodeURIComponent(sym.replace("-","."))+"/","גרף מלא ב-TradingView")}</div>
     <div class="foot">מידע ציבורי בלבד, לא המלצה. המחירים בהשהיה של כ-15 דקות.</div></div><div style="height:40px"></div>`;
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:sym}, ""); }
   dr.scrollTop = 0;
-  spHead(); spAlerts(); spChartArea(); spHi();
+  spHead(); spAlerts(); spChartArea(); spHi(); spPf();
   paLoad().then(() => { if (SP.sym === sym) spAlerts(); });
   const more = await spMore(sym);
   if (SP.sym === sym && document.getElementById("spmore")) $("#spmore").innerHTML = more;
