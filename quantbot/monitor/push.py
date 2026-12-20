@@ -237,7 +237,8 @@ def _send(sub: dict, payload: dict, priv) -> int:
     v = Vapid(private_key=priv)
     try:
         r = webpush(subscription_info=sub, data=json.dumps(payload, ensure_ascii=False), vapid_private_key=v,
-                    vapid_claims={"sub": SUBJECT}, ttl=6 * 3600)
+                    vapid_claims={"sub": SUBJECT}, ttl=6 * 3600,
+                    headers={"Urgency": "high"})   # deliver at once, even when the phone is idle
         return getattr(r, "status_code", 201)
     except WebPushException as e:
         return getattr(e.response, "status_code", 0) or 0
