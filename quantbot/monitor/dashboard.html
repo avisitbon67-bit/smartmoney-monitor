@@ -737,6 +737,23 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .pffire{border-radius:14px;padding:11px 14px;margin-bottom:12px;font-size:14px;line-height:1.5;border:1px solid #fff;box-shadow:var(--shadow)}
 .pffire.sl{background:#fbe9ec}.pffire.tp{background:#e3f4ec}
 .pmdel{all:unset;cursor:pointer;display:block;margin:12px auto 0;color:var(--neg);font-size:13px;font-weight:700;padding:6px 10px}
+/* ---------- first-run tour (סיור היכרות) ---------- */
+.tourov{position:fixed;inset:0;z-index:400;pointer-events:auto}
+.tourhole{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(7,12,28,.62),0 0 0 2px #5ee4ff,0 0 22px #18c7f466;transition:all var(--t-move) cubic-bezier(.2,.85,.2,1);pointer-events:none}
+.tourhole.none{width:0!important;height:0!important;left:50%!important;top:50%!important;box-shadow:0 0 0 9999px rgba(7,12,28,.62)}
+.tourbub{position:fixed;z-index:401;width:min(340px,calc(100vw - 24px));box-sizing:border-box;padding:16px 16px 12px;border-radius:18px;background:var(--glass),#f4f8fe;border:1px solid #fff;
+  box-shadow:0 18px 44px rgba(7,12,28,.38),inset 0 1px 0 #fff;color:var(--text);transition:top var(--t-move),left var(--t-move),opacity .2s;direction:rtl}
+.tourbub h3{margin:0 0 6px;font-size:17px;font-weight:800;color:var(--ink)}
+.tourbub p{margin:0;font-size:14.5px;line-height:1.55;color:#22304d}
+.tourft{display:flex;align-items:center;gap:8px;margin-top:14px}
+.tourdots{display:flex;gap:5px;margin-inline-end:auto}.tourdots i{width:7px;height:7px;border-radius:50%;background:#b7c8df}.tourdots i.on{background:var(--blue);width:18px;border-radius:4px}
+.tourbtn{all:unset;cursor:pointer;font-weight:800;font-size:14px;padding:9px 16px;border-radius:11px}
+.tourbtn.go{color:#fff;background:var(--activeg);box-shadow:var(--activesh)}
+.tourbtn.bk{color:var(--blue2);background:var(--pill)}
+.tourskip{all:unset;cursor:pointer;font-size:13px;color:var(--sub);text-decoration:underline;text-underline-offset:3px;padding:6px 2px}
+.tourbtn:focus-visible,.tourskip:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
+.tourwel{text-align:center}.tourwel img{width:54px;height:auto;margin:2px auto 8px;display:block;filter:drop-shadow(0 4px 8px #6b4e0f44)}
+@media (prefers-reduced-motion:reduce){.tourhole,.tourbub{transition:none}}html.a11y-still .tourhole,html.a11y-still .tourbub{transition:none}
 </style>
 </head>
 <body>
@@ -766,7 +783,7 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
   <div class="qres" id="qres" role="listbox" aria-label="תוצאות חיפוש" hidden></div>
 </header>
 <main id="view"></main>
-<footer class="legal"><button data-a11y="1">נגישות</button><span aria-hidden="true">·</span><button data-goto="a11ystmt">הצהרת נגישות</button><span aria-hidden="true">·</span><button data-goto="terms">תנאי שימוש</button></footer>
+<footer class="legal"><button data-a11y="1">נגישות</button><span aria-hidden="true">·</span><button data-goto="a11ystmt">הצהרת נגישות</button><span aria-hidden="true">·</span><button data-goto="terms">תנאי שימוש</button><span aria-hidden="true">·</span><button data-tour="1">סיור באפליקציה</button></footer>
 </div>
 <button class="a11yfab" data-a11y="1" aria-label="תפריט נגישות" title="נגישות"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.2" r="2"/><path d="M5 8.5c2.4.7 4.6 1 7 1s4.6-.3 7-1M12 9.5v5m0 0-3.2 6.3M12 14.5l3.2 6.3"/></svg></button>
 <div class="a11yp" id="a11yp" role="dialog" aria-modal="true" aria-labelledby="a11yh" hidden></div>
@@ -3035,6 +3052,93 @@ document.addEventListener("click", async e => {
   if (e.target.id === "runAll") { await fetch("api/run/all",{method:"POST"}); e.target.textContent = "נשלח לבוט ✓"; setTimeout(load, 4000); }
 });
 new MutationObserver(()=>{ const b=$("#install"); if (b) b.hidden = !deferred; }).observe($("#view"), {childList:true});
+/* ---------- first-run tour: shown once (per device) on the overview; "סיור באפליקציה" in the footer runs it again ---------- */
+const TOUR_KEY = "lord_tour_v1";
+const vis = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+const pick = sels => { for (const s of sels) for (const el of document.querySelectorAll(s)) if (vis(el)) return el; return null; };
+const TOUR = [
+  {t:"ברוכים הבאים ל-Lord’s Alerts", p:"סיור קצר של חצי דקה: מה יש באפליקציה ואיפה למצוא כל דבר. אפשר לדלג בכל רגע."},
+  {s:["#clockbar"], t:"שעון ומצב המסחר", p:"השעה בישראל ובניו יורק, האם וול סטריט פתוחה עכשיו, והאירוע הכלכלי החשוב הבא."},
+  {s:[".icards"], t:"מדדים ושווקים", p:"המדדים המרכזיים עם גרף יומי. כשוול סטריט סגורה מוצגים החוזים העתידיים. לחיצה על כרטיס פותחת את כל השווקים: מט״ח, סחורות וקריפטו."},
+  {s:[".nfeed"], t:"חדשות חיות", p:"הידיעות האחרונות, עם שעה ליד כל אחת. הרשימה מתעדכנת לבד כל 2 דקות."},
+  {s:[".bbp"], t:"שוורים מול דובים", p:"לאן הולך הכסף הגדול באופציות: פרמיה על Calls מול Puts. אפשר לבחור סקטור מהבורר שבכותרת."},
+  {s:['section[aria-label="קניות גדולות של בעלי עניין"]','section[aria-label="קניות גדולות של מוסדיים"]'], t:"הכסף החכם", p:"מנהלים שקונים מניות של החברה שלהם, וקרנות גדולות שמגדילות החזקות. כאן רואים את הקניות הבולטות של השבועיים האחרונים."},
+  {s:["#q","#qbtn"], t:"חיפוש מניה", p:"מקלידים סימול או שם חברה ומגיעים לעמוד המניה: גרף, מרחק מהשיא, והתראת מחיר לטלפון כשהמניה מגיעה למחיר שבחרתם."},
+  {s:['#rail [data-tab="watch"]'], t:"התיק שלי", p:"המניות שסימנתם בכוכב, עם רווח והפסד. יש גם תיק דמה של 100,000$ לתרגול, בלי סיכון."},
+  {s:['#rail [data-tab="account"]','#rail .menu'], t:"חשבון והתראות", p:"במסך ״חשבון״ מפעילים התראות לטלפון ובוחרים אילו לקבל. שאר המדורים, כמו יומן כלכלי וניתוחים, נמצאים ב״עוד״.", last:true}];
+let TR = null;
+function tourStart(force){
+  if (TR) return;
+  if (!force) { try { if (localStorage.getItem(TOUR_KEY)) return; } catch(e) { return; } }
+  if (tab !== "overview") { tab = "overview"; rail(); tabs(); mkt(); view(); }
+  closeDrawer(); a11yPanel(false); $("#sheet").hidden = true;
+  setTimeout(() => {
+    const steps = TOUR.filter(st => !st.s || pick(st.s));
+    if (steps.length < 3) return;
+    const ov = document.createElement("div"); ov.className = "tourov";
+    ov.innerHTML = '<div class="tourhole none"></div>';
+    const b = document.createElement("div"); b.className = "tourbub"; b.setAttribute("role","dialog"); b.setAttribute("aria-modal","true"); b.setAttribute("aria-labelledby","tourh");
+    document.body.append(ov, b);
+    TR = {i:0, steps, ov, b, hole: ov.firstChild, prev: document.activeElement};
+    addEventListener("resize", tourPlace); addEventListener("scroll", tourPlace, {passive:true});
+    tourShow();
+  }, force ? 60 : 0);
+}
+function tourEnd(){
+  if (!TR) return;
+  try { localStorage.setItem(TOUR_KEY, new Date().toISOString()); } catch(e) {}
+  removeEventListener("resize", tourPlace); removeEventListener("scroll", tourPlace);
+  TR.ov.remove(); TR.b.remove(); const p = TR.prev; TR = null; window.scrollTo(0,0); if (p && p.focus) try { p.focus({preventScroll:true}); } catch(e) {}
+}
+function tourShow(){
+  const {i, steps, b} = TR, st = steps[i], n = steps.length, last = i === n - 1;
+  b.innerHTML = `<div class="${st.s ? "" : "tourwel"}">${st.s ? "" : '<img src="static/mark.png" alt="">'}<h3 id="tourh">${st.t}</h3><p>${st.p}</p></div>
+    <div class="tourft"><span class="tourdots" aria-label="צעד ${i+1} מתוך ${n}">${steps.map((_,k)=>`<i class="${k===i?"on":""}"></i>`).join("")}</span>
+    ${last ? "" : '<button class="tourskip" data-tourx="skip">דלג</button>'}${i ? '<button class="tourbtn bk" data-tourx="back">הקודם</button>' : ""}
+    <button class="tourbtn go" data-tourx="next">${last ? "סיום" : i ? "הבא" : "בואו נתחיל"}</button></div>`;
+  const el = st.s && pick(st.s);
+  if (el && el.closest("header")) window.scrollTo({top: 0, behavior: "instant"});           // the search box sits in the header
+  else if (el && !el.closest("#rail")) {
+    const r = el.getBoundingClientRect(), room = innerHeight - 230;
+    const y = r.height <= room ? r.top + scrollY - (room - r.height) / 2 : r.top + scrollY - 70;
+    window.scrollTo({top: Math.max(0, y), behavior: "instant"});
+  }
+  tourPlace();
+  b.querySelector('[data-tourx="next"]').focus({preventScroll:true});
+}
+function tourPlace(){
+  if (!TR) return;
+  const st = TR.steps[TR.i], el = st.s && pick(st.s), h = TR.hole, b = TR.b, bw = b.offsetWidth, bh = b.offsetHeight, W = innerWidth, H = innerHeight, m = 12, pad = 6;
+  if (!el) { h.className = "tourhole none"; b.style.left = (W - bw) / 2 + "px"; b.style.top = Math.max(m, (H - bh) / 2) + "px"; return; }
+  const r = el.getBoundingClientRect(), top = Math.max(r.top - pad, 4), bot = Math.min(r.bottom + pad, H - 4);
+  h.className = "tourhole"; Object.assign(h.style, {left: r.left - pad + "px", top: top + "px", width: r.width + 2*pad + "px", height: Math.max(0, bot - top) + "px"});
+  const below = H - bot, above = top;
+  let y = below >= bh + m*2 ? bot + m : above >= bh + m*2 ? top - m - bh : H - bh - m;
+  const cx = r.left + r.width / 2; let x = Math.min(Math.max(m, cx - bw / 2), W - bw - m);
+  b.style.left = x + "px"; b.style.top = Math.max(m, y) + "px";
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-tour]")) { tourStart(true); return; }
+  const t = e.target.closest("[data-tourx]"); if (!t || !TR) return;
+  const a = t.dataset.tourx;
+  if (a === "skip" || (a === "next" && TR.i === TR.steps.length - 1)) tourEnd();
+  else { TR.i += a === "back" ? -1 : 1; tourShow(); }
+});
+document.addEventListener("keydown", e => {
+  if (!TR) return;
+  if (e.key === "Escape") { e.stopPropagation(); tourEnd(); }
+  else if (e.key === "ArrowLeft" && TR.i < TR.steps.length - 1) { TR.i++; tourShow(); }
+  else if (e.key === "ArrowRight" && TR.i > 0) { TR.i--; tourShow(); }
+  else if (e.key === "Tab") { const f = [...TR.b.querySelectorAll("button")]; const k = f.indexOf(document.activeElement);
+    e.preventDefault(); f[(k + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+}, true);
+/* first open: wait for the splash and the overview to be on screen; never over a notification link, the editor or a payment return */
+if (!location.hash && !/[?&]paid=/.test(location.search)) {
+  const t0 = Date.now(), iv = setInterval(() => {
+    if (Date.now() - t0 > 25000 || tab !== "overview" && D) { clearInterval(iv); return; }
+    if (D && !document.getElementById("splash") && document.querySelector("#clockbar")) { clearInterval(iv); setTimeout(() => tourStart(false), 700); }
+  }, 300);
+}
 load();
 if (!EMBED) {
   setInterval(load, 120000);
