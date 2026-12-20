@@ -218,12 +218,22 @@ RESTORE = ("ההסכם של רדיט עם גוגל בספירה לאחור: מד
            "מדד PCE בארה״ב וסגירה מוקדמת לפני חג המולד", "השוק מתמחר העלאת ריבית בארה״ב מחר")
 
 
+RESTORE2 = ("הימור בנקי וול סטריט על מניות סין השתבש", "גופים מוסדיים תובעים את הנהלת וויקס על הטעיית משקיעים",
+            "רובינהוד מחברת את ChatGPT לחשבונות המסחר", "בנק אוף אמריקה: ירידות דצמבר נתפסות כאות קנייה",
+            "המיזוג בין טסלה ל-SpaceX עוד לא הוכרע", "סוף עידן בוול סטריט: מניית אייקן צונחת ב-22%",
+            "דיסני מהמרת 700 מיליון דולר על הנוקמים; המשקיעים בוחנים רשת ביטחון")
+
+
 def restore_once(store: MonitorStore) -> int:
-    if store.kv_get("news_restore") == 1:
+    n = 0
+    for flag, titles in (("news_restore", RESTORE), ("news_restore2", RESTORE2)):
+        if store.kv_get(flag) == 1:
+            continue
+        n += store.db.execute(f"UPDATE tg_posts SET keep=1 WHERE headline IN ({','.join('?' * len(titles))})", titles).rowcount
+        store.db.commit()
+        store.kv_set(flag, 1)
+    if not n:
         return 0
-    n = store.db.execute(f"UPDATE tg_posts SET keep=1 WHERE headline IN ({','.join('?' * len(RESTORE))})", RESTORE).rowcount
-    store.db.commit()
-    store.kv_set("news_restore", 1)
     print(f"news: {n} posts restored", flush=True)
     return n
 
