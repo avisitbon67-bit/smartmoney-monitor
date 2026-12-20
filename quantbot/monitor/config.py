@@ -43,6 +43,7 @@ class Intervals:            # minutes between runs of each job
     course: int = 5         # the course's Vimeo folder: lock new uploads, name them, list them (when VIMEO_TOKEN is set)
     indices: int = 5        # US indices and index futures for the overview (free)
     econ: int = 60          # this week's US economic calendar (free)
+    earn: int = 10          # earnings: this week's and next week's schedule, and a summary of each results release
     news: int = 5           # Telegram news (Interactive Israel), summarised when ANTHROPIC_API_KEY is set
     wide: int = 30          # light scan of every NYSE/Nasdaq stock (insiders, 13D/G, reports; prices once a day)
 

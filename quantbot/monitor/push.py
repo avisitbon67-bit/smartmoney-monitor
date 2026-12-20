@@ -42,7 +42,7 @@ CATS = {
     "reports":  (3, True, "דוחות"),
 }
 TAB = {"econ": "econ", "videos": "videos", "analyses": "analyses", "news": "news", "insiders": "insiders", "watch": "watch",
-       "inst": "inst", "options": "options", "reports": "fund"}
+       "inst": "inst", "options": "options", "reports": "earn"}
 APP = "https://avisitbon67-bit.github.io/smartmoney-monitor/"
 PLAN_LEVEL = {"news": 1, "insiders": 2, "pro": 3}
 
@@ -94,6 +94,11 @@ def collect(store: MonitorStore, since: str, analyses: list[dict]) -> dict:
     try:
         for n in store.rows("SELECT headline, ts FROM tg_posts WHERE keep=1 AND ts > ? ORDER BY ts", (since[:19],)):
             out["news"].append(("", n["headline"], ""))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from .earnings import new_summaries
+        out["reports"] = new_summaries(store, since)     # the earnings summary replaces the bare "report filed" alert
     except Exception:  # noqa: BLE001
         pass
     try:
