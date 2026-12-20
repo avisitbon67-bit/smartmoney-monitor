@@ -132,6 +132,24 @@ def _rest(url: str, key: str, path: str, method: str = "GET"):
         return json.loads(raw) if raw else None
 
 
+def owners(url: str, key: str, get=None) -> set:
+    """User ids whose role is owner (set by the Grant owner workflow): they get every category, like Pro."""
+    out, page = set(), 1
+    while page < 50:
+        if get is None:
+            req = urllib.request.Request(f"{url}/auth/v1/admin/users?page={page}&per_page=200",
+                                         headers={"apikey": key, "Authorization": f"Bearer {key}"})
+            with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
+                users = (json.loads(r.read() or b"{}") or {}).get("users") or []
+        else:
+            users = get(page)
+        out |= {u["id"] for u in users if (u.get("app_metadata") or {}).get("role") == "owner"}
+        if len(users) < 200:
+            return out
+        page += 1
+    return out
+
+
 def levels(subs: list[dict], today: str) -> dict:
     out = {}
     for s in subs:
@@ -225,7 +243,7 @@ def _send(sub: dict, payload: dict, priv) -> int:
         return getattr(e.response, "status_code", 0) or 0
 
 
-def run_push(store: MonitorStore, cfg, analyses: list[dict], rest=_rest, send=_send) -> int:
+def run_push(store: MonitorStore, cfg, analyses: list[dict], rest=_rest, send=_send, owners_fn=None) -> int:
     """Send this run's notifications. Returns how many went out."""
     if not cfg.enabled:
         return 0
@@ -242,6 +260,13 @@ def run_push(store: MonitorStore, cfg, analyses: list[dict], rest=_rest, send=_s
     if not subs:
         return 0
     lv = levels(rest(cfg.url, cfg.service_key, "subscriptions?select=user_id,plan,status,current_period_end") or [], now[:10])
+    if owners_fn is None and rest is _rest:
+        owners_fn = owners
+    try:
+        for uid in (owners_fn(cfg.url, cfg.service_key) if owners_fn else ()):
+            lv[uid] = 3                           # the owner sees everything, so is told about everything
+    except Exception:  # noqa: BLE001  (without the list, the owner is treated by plan)
+        pass
     wls = {w["user_id"]: set(w.get("symbols") or []) for w in (rest(cfg.url, cfg.service_key, "watchlists?select=user_id,symbols") or [])}
     priv = vapid_keys(cfg.service_key)[0]
     sent = 0
