@@ -247,13 +247,13 @@ def job_ratings(store, cfg, fetch=yahoo_actions, batch: int = 60, days: int = 30
     i = int(store.kv_get("ratings_i", 0) or 0) % len(syms)
     chunk = (syms[i:] + syms[:i])[:batch]
     since = (date.today() - timedelta(days=days)).isoformat()
-    n = 0
+    n, got, errs = 0, 0, {}
     for s in chunk:
         try:
             rows = fetch(s)
+            got += bool(rows)
         except Exception as exc:  # noqa: BLE001  (Yahoo has no history for some symbols: YFDataException)
-            if not type(exc).__name__.startswith("YF"):
-                print(f"ratings {s}: {type(exc).__name__}", flush=True)
+            errs[type(exc).__name__] = errs.get(type(exc).__name__, 0) + 1
             continue
         for r in rows:
             if r["date"] < since or r["action"] not in ("up", "down", "init", "main", "reit"):
@@ -264,6 +264,7 @@ def job_ratings(store, cfg, fetch=yahoo_actions, batch: int = 60, days: int = 30
     store.db.execute("DELETE FROM analyst_actions WHERE date<?", (since,))
     store.db.commit()
     store.kv_set("ratings_i", (i + batch) % len(syms))
+    print(f"analyst ratings: {len(chunk)} symbols, {got} with history, {n} recent rows, errors {errs or 'none'}", flush=True)
     return n
 
 
