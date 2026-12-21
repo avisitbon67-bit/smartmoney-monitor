@@ -10,7 +10,10 @@ database (supabase/migrations/*_subscriptions.sql), not by the page.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from time import sleep
 import logging
 import os
@@ -92,29 +95,54 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
     return files
 
 
-def upload(cfg: SupabaseCfg, files: dict[str, dict], session=None) -> int:
-    """Upsert every file into the private bucket with the service-role key (server side only)."""
-    if session is None:
-        import requests  # lazy
+def upload(cfg: SupabaseCfg, files: dict[str, dict], session=None, seen: dict | None = None, workers: int = 8) -> int:
+    """Upsert the files into the private bucket with the service-role key (server side only). Returns how many were sent.
 
-        session = requests.Session()
+    The price files (px/..., one per company, ~500) are sent ``workers`` at a time, and only when their content changed
+    since the last run: ``seen`` is {path: digest}, updated here as files arrive. Everything else is always sent, first."""
     headers = {"Authorization": f"Bearer {cfg.service_key}", "apikey": cfg.service_key,
                "Content-Type": "application/json", "x-upsert": "true", "cache-control": "max-age=60"}
-    n = 0
-    for path, obj in files.items():
-        body = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        for attempt in range(4):   # Supabase answers 5xx now and then for a moment: wait and try again
+    local = threading.local()
+
+    def client():
+        if session is not None:
+            return session
+        if not hasattr(local, "s"):
+            import requests  # lazy
+
+            local.s = requests.Session()                     # one connection per thread
+        return local.s
+
+    def send(path: str, body: bytes) -> None:
+        for attempt in range(4):   # Supabase answers 5xx (or 429) now and then for a moment: wait and try again
             try:
-                r = session.post(f"{cfg.url}/storage/v1/object/{BUCKET}/{path}", data=body, headers=headers, timeout=60)
+                r = client().post(f"{cfg.url}/storage/v1/object/{BUCKET}/{path}", data=body, headers=headers, timeout=60)
             except Exception as exc:  # noqa: BLE001  (connection reset, timeout)
                 if attempt == 3:
                     raise RuntimeError(f"upload {path}: {type(exc).__name__}") from None
                 sleep(5 * (attempt + 1))
                 continue
-            if r.status_code < 500 or attempt == 3:
+            if (r.status_code < 500 and r.status_code != 429) or attempt == 3:
                 break
             sleep(5 * (attempt + 1))
         if r.status_code >= 300:
             raise RuntimeError(f"upload {path}: HTTP {r.status_code} {r.text[:200]}")
-        n += 1
+
+    n, many = 0, []
+    for path, obj in files.items():
+        body = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if "px/" not in path:
+            send(path, body)
+            n += 1
+            continue
+        digest = hashlib.sha1(body).hexdigest()
+        if seen is None or seen.get(path) != digest:
+            many.append((path, body, digest))
+    if many:
+        def one(x):
+            send(x[0], x[1])
+            if seen is not None:
+                seen[x[0]] = x[2]
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            n += len(list(pool.map(one, many)))
     return n
