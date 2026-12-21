@@ -752,6 +752,28 @@ html.a11y-contrast .abox{background:#fff!important;border-color:#1a2440!importan
 .cap8.capped{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-inline-end:4px;
   -webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .cap8.capped.end{-webkit-mask-image:none;mask-image:none}
+/* fear & greed under bulls vs bears; the bars take half the height they had */
+.fg{margin-top:10px;padding:12px 12px 6px;border-top:1px solid #bacbe1aa;position:relative;z-index:3}
+.fghead{display:flex;align-items:center;justify-content:space-between;gap:8px}.fghead b{font-size:16px;font-weight:800}
+.fginfo{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--blue);padding:4px 8px;border-radius:8px}
+.fgbody{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;align-items:center;margin-top:4px}
+.fgdial{width:100%;max-width:260px;display:block;margin-inline:auto;overflow:visible}
+.fgarcs path{fill:none;stroke-width:16;stroke-linecap:butt}
+.fgneedle{stroke:#1d2a3d;stroke-width:3.5;stroke-linecap:round}.fghub{fill:#1d2a3d}
+.fgnum{font-size:34px;font-weight:800;text-anchor:middle}
+.fglab{font-size:19px;font-weight:800;margin-bottom:6px}
+.fgthen{display:grid;gap:4px}.fgthen div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--sub);font-weight:600;border-bottom:1px dashed #c9d6e8;padding-bottom:3px}
+.fgthen b{font-size:14px;font-weight:800}
+.fgparts{margin-top:10px;display:grid;gap:8px}
+.fgp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 30px;gap:8px;align-items:center}
+.fgp b{display:block;font-size:13px}.fgp small{display:block;font-size:11px;color:var(--sub)}.fgp .num{font-weight:800;font-size:13px;text-align:end}
+.fgbar{height:7px;border-radius:5px;background:#dfe7f2;overflow:hidden}.fgbar i{display:block;height:100%;border-radius:5px}
+@media (max-width:619px){.hometop .bbp .stage{--bh:66px;min-height:128px}}
+@media (min-width:620px){
+  .ovtop .bbp .stage,.ovtop.ovlite .bbp .stage{height:calc((var(--ovh,630px) - 66px) * .46)}
+  .ovtop .bbp .fgdial{max-width:210px}
+  .ovtop .bbp .fg{flex:1}
+}
 .mktwide:empty{display:none}
 /* "all:unset" puts box-sizing back to content-box, so a 100%-wide button with padding came out wider than the screen */
 *,*::before,*::after{box-sizing:border-box!important}
@@ -1383,7 +1405,7 @@ function bullBearPanel(){
   const secName = sector === "all" ? "כל השוק" : ((D.sectors||[]).find(x=>x.key===sector)||{}).name || "";
   if (!F.all) return "";
   const head = `<div class="sech">שוורים מול דובים<span class="r">${secPick()}</span></div>`;
-  if (!d || !(d.bull + d.bear)) return `<section class="sec smart bbp" aria-label="שוורים מול דובים">${head}<div class="empty">אין פעילות חריגה באופציות בסקטור הזה כרגע</div></section>`;
+  if (!d || !(d.bull + d.bear)) return `<section class="sec smart bbp" aria-label="שוורים מול דובים">${head}<div class="empty">אין פעילות חריגה באופציות בסקטור הזה כרגע</div>${fgGauge()}</section>`;
   const bull = d.bull, bear = d.bear, mx = Math.max(bull, bear), t = bull + bear;
   const vb = bull / mx * 100, vs = bear / mx * 100, pb = bull / t * 100;
   const ratio = bull > 0 && bear > 0 ? mx / Math.min(bull, bear) : null;
@@ -1398,7 +1420,31 @@ function bullBearPanel(){
       <div class="blabel buy"><span>שוורים <i>Calls</i></span><strong>${usd(bull)}</strong></div>
       <div class="blabel sell"><span>דובים <i>Puts</i></span><strong>${usd(bear)}</strong></div>
     </div>
-    <div class="smart-foot"><span>אופציות חריגות · <span class="num">${d.n}</span> מניות${d.asof?` · ${dm(d.asof)}`:""}</span><span class="${Math.abs(pb-50)<5?"":pb>50?"pos":"neg"}" style="font-weight:800">${verdict}</span></div></section>`;
+    <div class="smart-foot"><span>אופציות חריגות · <span class="num">${d.n}</span> מניות${d.asof?` · ${dm(d.asof)}`:""}</span><span class="${Math.abs(pb-50)<5?"":pb>50?"pos":"neg"}" style="font-weight:800">${verdict}</span></div>${fgGauge()}</section>`;
+}
+/* fear & greed gauge (ours, from market data): a half dial 0-100 in five bands, the needle, then and now */
+const FG_BANDS = [[0,25,"#d23a52","פחד קיצוני"],[25,45,"#f08a4b","פחד"],[45,55,"#a9b4c4","ניטרלי"],[55,75,"#5fbf8a","חמדנות"],[75,100,"#12935d","חמדנות קיצונית"]];
+function fgColor(v){ const b = FG_BANDS.find(b => v < b[1]) || FG_BANDS[4]; return b[2]; }
+function fgGauge(){
+  const g = D.fg || {};
+  if (g.score == null) return "";
+  const R = 80, cx = 100, cy = 92, pt = (v, r) => { const a = Math.PI * (1 - v / 100); return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; };
+  const arc = (a, b) => { const [x1,y1] = pt(a + .6, R), [x2,y2] = pt(b - .6, R); return `<path d="M${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2}" stroke="${FG_BANDS.find(x=>x[0]===a)[2]}"/>`; };
+  const [nx, ny] = pt(g.score, R - 22);
+  const then = [["סגירה קודמת", g.prev], ["לפני שבוע", g.week], ["לפני חודש", g.month], ["לפני שנה", g.year]].filter(x => x[1] != null);
+  return `<div class="fg" role="img" aria-label="מד פחד וחמדנות: ${g.score} מתוך 100, ${esc(g.label)}">
+    <div class="fghead"><b>מד פחד וחמדנות</b><button class="fginfo" data-fgmore="1" aria-expanded="false">מה זה?</button></div>
+    <div class="fgbody">
+      <svg viewBox="0 0 200 132" class="fgdial" aria-hidden="true"><g class="fgarcs">${FG_BANDS.map(b => arc(b[0], b[1])).join("")}</g>
+        <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" class="fgneedle"/><circle cx="${cx}" cy="${cy}" r="6" class="fghub"/>
+        <text x="${cx}" y="${cy + 36}" class="fgnum" style="fill:${fgColor(g.score)}">${g.score}</text></svg>
+      <div class="fgside"><div class="fglab" style="color:${fgColor(g.score)}">${esc(g.label)}</div>
+        <div class="fgthen">${then.map(([l, v]) => `<div><span>${l}</span><b class="num" style="color:${fgColor(v)}">${v}</b></div>`).join("")}</div></div>
+    </div>
+    <div class="fgparts" hidden>${(g.parts||[]).map(p => `<div class="fgp"><div><b>${esc(p.name)}</b><small>${esc(p.hint)}</small></div>
+      <div class="fgbar"><i style="width:${p.score}%;background:${fgColor(p.score)}"></i></div><span class="num">${Math.round(p.score)}</span></div>`).join("")}
+      <div class="note">מחושב לפי שבעת הרכיבים המקובלים של מדד פחד וחמדנות, מנתוני שוק פומביים שהבוט אוסף. כל רכיב מקבל ציון 0–100 לפי המיקום שלו מול השנה האחרונה, והמד הוא הממוצע. לא קשור ל-CNN, ולא המלצה.</div></div>
+  </div>`;
 }
 function smartPanel(buy, sell){
   const days = D.settings.insider_days, mx = Math.max(buy, sell);
@@ -3452,7 +3498,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-art],[data-vfs],[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard]"); if(!t) return;
+  const t = e.target.closest("[data-art],[data-vfs],[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard],[data-fgmore]"); if(!t) return;
   if (t.dataset.art){ articleSheet(t.dataset.art); }
   else if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
@@ -3467,6 +3513,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.heat){ heatBy = t.dataset.heat; view(); }
   else if (t.dataset.wstar){ wlToggle(t.dataset.wstar); }
   else if (t.dataset.idxk){ idxKind = t.dataset.idxk; view(); }
+  else if (t.dataset.fgmore){ const p = t.closest(".fg").querySelector(".fgparts"); p.hidden = !p.hidden; t.setAttribute("aria-expanded", String(!p.hidden)); t.textContent = p.hidden ? "מה זה?" : "סגירה"; }
   else if (t.dataset.icard){ idxKind = t.dataset.icard; view().then(() => { const m = document.querySelector(".mktwide"); if (m) m.scrollIntoView({behavior:"smooth", block:"start"}); }); }
   else if (t.dataset.ewk){ earnWk = t.dataset.ewk; earnDay = ""; view(); }
   else if (t.dataset.erd){ earnDay = t.dataset.erd; view(); }

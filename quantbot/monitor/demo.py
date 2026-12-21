@@ -151,6 +151,9 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
 
     emit("SPY", walk(450, 1.0, 0, 0.0005), 8e7)
     emit("QQQ", walk(520, 1.0, 0, 0.0005), 8e7)
+    emit("TLT", walk(92, -0.25, 0, 0.006), 2e7)
+    emit("LQD", walk(108, 0.05, 0, 0.003), 1e7)
+    emit("HYG", walk(78, 0.35, 0, 0.002), 3e7)
     vix = [max(10.0, 18 + 6 * rnd.gauss(0, 1)) for _ in days]
     emit("^VIX", vix, 0)
     for sec, etf in SECTOR_ETF.items():
@@ -317,6 +320,7 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
         drift = (v - walk[-1]) / 39                  # the line ends at the last value
         spark[s] = [float(f"{w + drift * i:.5g}") for i, w in enumerate(walk)]
     store.kv_set("spark", spark)
+    store.kv_set("pcr", {(date.today() - timedelta(days=i)).isoformat(): round(rnd.uniform(0.9, 1.6), 3) for i in range(1, 8)})
 
 
 def build_demo_ai(store: MonitorStore, cfg: MonitorConfig, today: date | None = None, seed: int = 11) -> None:
