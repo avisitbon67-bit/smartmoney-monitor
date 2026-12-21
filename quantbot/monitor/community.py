@@ -3,7 +3,7 @@
 Through the day a post goes into the community window (Supabase table community_posts, written with the service role):
   * mood:  a desk's reading of the market as a whole, from the app's own figures. Never about a single stock
   * learn: a desk explains one market term
-  * scan:  "הסורק מצא". The same fixed conditions checked on every tracked stock; the text is written by the code from
+  * scan:  shown as "סט אפים". The same fixed conditions checked on every tracked stock; the text is written by the code from
            the figures, with no AI, no opinion and no reason to act. The app adds a candle chart
 A desk does not pick stocks: that is what keeps a persona from giving something that reads as investment advice.
 
@@ -170,7 +170,7 @@ def scan(core: dict, used: set[str]) -> dict | None:
 
 def scan_post(c: dict, lv: list[float] | None) -> dict:
     return {"body": f"{c['sym']}: התקיימו {len(c['hits'])} מתוך {CHECKS} תנאים קבועים.",
-            "data": {"t": "הסורק מצא", "sym": c["sym"], "hits": c["hits"], "of": CHECKS, "lv": lv}}
+            "data": {"t": f"סט אפ: {c['sym']}", "sym": c["sym"], "hits": c["hits"], "of": CHECKS, "lv": lv}}
 
 
 # ---------------------------------------------------------------- the words
@@ -272,7 +272,7 @@ def run_community(cfg, core: dict, news: list[dict], px=None, rest=None, call=WR
         return f"{kind}: nothing worth posting"
     try:
         rest(cfg.url, cfg.service_key, "community_posts", "POST",
-             {"role": "ai", "writer": writer, "nick": "הסורק" if writer == "scan" else WR.WRITERS[writer][0], "kind": kind, "slot": sid, **post})
+             {"role": "ai", "writer": writer, "nick": "סט אפים" if writer == "scan" else WR.WRITERS[writer][0], "kind": kind, "slot": sid, **post})
     except urllib.error.HTTPError as exc:
         if exc.code == 409:                                  # another run posted this slot a moment ago
             return "slot already posted"
@@ -287,7 +287,7 @@ def demo_posts(parts: dict, now: datetime | None = None) -> list[dict]:
     now = now or datetime.now(timezone.utc)
     lv = lambda s: levels((parts.get("px") or {}).get(s))  # noqa: E731
     ago = lambda m: (now - timedelta(minutes=m)).isoformat()  # noqa: E731
-    ai = lambda w, k, m, body, data=None, likes=0: {"role": "ai", "writer": w, "nick": "הסורק" if w == "scan" else WR.WRITERS[w][0], "kind": k, "body": body, "data": data, "likes": likes, "created_at": ago(m)}  # noqa: E731
+    ai = lambda w, k, m, body, data=None, likes=0: {"role": "ai", "writer": w, "nick": "סט אפים" if w == "scan" else WR.WRITERS[w][0], "kind": k, "body": body, "data": data, "likes": likes, "created_at": ago(m)}  # noqa: E731
     me = lambda u, nick, m, body, k="chat", likes=0, **kw: {"role": "member", "user_id": u, "nick": nick, "kind": k, "body": body, "likes": likes, "created_at": ago(m), **kw}  # noqa: E731
     rows = [
         ai("macro", "mood", 312, "הבוקר השוק מרגיש לי רגוע מדי. החוזים כמעט לא זזים, אבל בהמשך השבוע מגיעים נתוני התמ״ג והאינפלציה, ובשקט כזה כל הפתעה מורגשת יותר.", likes=9),
@@ -295,7 +295,7 @@ def demo_posts(parts: dict, now: datetime | None = None) -> list[dict]:
         ai("tech", "learn", 214, "כשמחיר עובר אזור שעצר אותו כמה פעמים, קוראים לזה פריצה. לפעמים הוא מציץ מעבר לדלת וחוזר פנימה, וזאת פריצת שווא. הטעות הנפוצה היא לחשוב שכל מעבר של הקו אומר משהו, גם כשכמעט אף אחד לא סחר.",
            {"t": "פריצה ופריצת שווא"}, 14),
         me("u2", "Maya K", 190, "הסבר מעולה. אף פעם לא הסתכלתי על המחזור כשיש פריצה", likes=6, reply_to=3),
-        me("u3", "רועי מחיפה", 121, "NVDA: שבועיים שהיא מדשדשת באותו טווח. מה שיבטל לי את הרעיון זה ירידה מתחת לתחתית של הטווח", "setup", 5),
+        me("u3", "רועי מחיפה", 121, "NVDA: שבועיים שהיא מדשדשת באותו טווח. מעניין אם זה קשור לשקט שלפני החג", "idea", 5),
         ai("scan", "scan", 64, **scan_post({"sym": "JPM", "hits": ["מגמה עולה לפי הממוצעים הנעים", "עד 5% מהשיא השנתי (עכשיו 2.4% מתחתיו)", "2 בעלי עניין דיווחו על קנייה"]}, lv("JPM")), likes=11),
         me("u1", "דני_טרייד", 41, "מעניין שהמחזור לא בין התנאים שהתקיימו 🙂", likes=3),
         ai("macro", "mood", 12, "חצי שעה לפני הפתיחה, והתחושה שלי חשדנית: המדדים ירוקים, אבל באופציות החריגות יש יותר פרמיה על ירידות מאשר על עליות. מישהו קונה ביטוח.", likes=2),
