@@ -33,8 +33,13 @@ SLOTS = (
     ("9", IL, 12, 30, "mood", "צהריים בישראל. אירופה באמצע יום המסחר וניו יורק עוד ישנה"),
     ("10", IL, 13, 15, "learn", ""),
     ("2", IL, 14, 0, "scan", ""),
-    ("11", IL, 14, 45, "mood", "המסחר המוקדם בוול סטריט כבר פעיל. מה אפשר ומה אי אפשר ללמוד ממנו עכשיו"),
-    ("3", NY, 9, 0, "mood", "חצי שעה לפני הפתיחה בוול סטריט"),
+    # the round before the opening: every desk, each from its own field, after the 8:30 figures are out
+    ("p1", NY, 8, 36, "mood", "macro"),
+    ("p2", NY, 8, 43, "mood", "israel"),
+    ("p3", NY, 8, 50, "mood", "tech"),
+    ("p4", NY, 8, 57, "mood", "energy"),
+    ("p5", NY, 9, 4, "mood", "health"),
+    ("p6", NY, 9, 11, "mood", "money"),
     ("12", NY, 10, 0, "mood", "חצי שעה אחרי הפתיחה בוול סטריט. התגובה הראשונה של השוק"),
     ("13", NY, 10, 30, "scan", ""),
     ("4", NY, 11, 0, "learn", ""),
@@ -44,9 +49,13 @@ SLOTS = (
     ("15", NY, 15, 0, "scan", ""),
     ("7", NY, 16, 20, "mood", "אחרי הסגירה בוול סטריט: איך נראה היום ומה נשאר פתוח"),
 )
+PRE_OPEN = ("סבב לפני הפתיחה בוול סטריט (16:30 שעון ישראל ברוב השנה). הרבה מנויים לחוצים עכשיו, וכל ששת הכתבים כותבים להם, כל אחד מהתחום שלו בלבד. "
+            "כתוב רגוע ובגובה העיניים: מה כבר ידוע, מה עוד לא, ועל מה אתה תסתכל אחרי הפתיחה. תן פרופורציה בעזרת נתון. "
+            "אל תבטיח שיהיה בסדר, אל תפחיד, ואל תגיד לקוראים מה לעשות או מה הם מרגישים. אם אין בעובדות נתון מהתחום שלך, אמור את זה ביושר במשפט קצר והסבר מה כן חשוב בו")
 MOOD_DESKS = ("macro", "tech", "israel", "money", "energy", "health")
 INDEX_NAMES = {"^GSPC": "S&P 500", "^NDX": "נאסד״ק 100", "^DJI": "דאו ג׳ונס", "^RUT": "ראסל 2000", "^VIX": "VIX", "ES=F": "חוזה S&P 500",
                "NQ=F": "חוזה נאסד״ק", "ILS=X": "דולר/שקל", "GC=F": "זהב", "CL=F": "נפט WTI", "BTC-USD": "ביטקוין"}
+SECTORS = ("technology", "energy", "health_care", "financials", "materials")
 # an instruction, a promise or urgency; and a human life the desk does not have
 ADVICE = re.compile(r"(?:^|[\s,.(])(?:ו|ש|כ)?(?:תקנו|תמכרו|(?:קנו|מכרו) עכשיו|כדאי לקנות|כדאי למכור|כדאי להיכנס|מומלץ|ממליצ\w*|היכנסו|תיכנסו|מחיר יעד|מחיר כניסה|"
                     r"סטופ|להיכנס עכשיו|לפני שיהיה מאוחר|הזדמנות אחרונה|הזדמנות של פעם|מובטח\w*|בטוח ש(?:תעלה|יעלה|תרד|ירד)|רווח בטוח|אל תפספסו|חייבים לקנות)"
@@ -101,16 +110,22 @@ TERMS = (
 
 
 # ---------------------------------------------------------------- when
-def due_slot(now: datetime) -> tuple[str, str, str, int] | None:
-    """(slot id, kind, moment, running number among the posts of this kind) of the latest slot that is due, or None."""
-    best, best_at = None, None
+def due_slots(now: datetime) -> list[tuple[str, str, str, int, str]]:
+    """What is due now: [(slot id, kind, moment, running number among the posts of this kind, desk or "")].
+    The round before the opening: every desk whose time has come, until the bell. Otherwise only the latest slot."""
+    due, pre = [], []
     for i, (sid, zone, h, m, kind, moment) in enumerate(SLOTS):
         day = now.astimezone(zone).date()
         at = datetime.combine(day, time(h, m), zone)
-        if timedelta(0) <= now - at <= MAX_LATE and trading_day(day) and not (zone is NY and h >= 13 and day.isoformat() in NYSE_HALF) and (best_at is None or at > best_at):
-            same = [k for k, x in enumerate(SLOTS) if x[4] == kind]
-            best, best_at = (f"{day.isoformat()}/{sid}", kind, moment, day.toordinal() * len(same) + same.index(i)), at
-    return best
+        if not trading_day(day) or now < at or (zone is NY and h >= 13 and day.isoformat() in NYSE_HALF):
+            continue
+        if sid.startswith("p"):
+            if now < datetime.combine(day, time(9, 29), NY):
+                pre.append((f"{day.isoformat()}/{sid}", kind, PRE_OPEN, 0, moment))
+        elif now - at <= MAX_LATE:
+            same = [k for k, x in enumerate(SLOTS) if x[4] == kind and not x[0].startswith("p")]
+            due.append((at, (f"{day.isoformat()}/{sid}", kind, moment, day.toordinal() * len(same) + same.index(i), "")))
+    return pre or [x for _, x in sorted(due)[-1:]]
 
 
 NYSE_OFF = {"2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06",
@@ -134,10 +149,16 @@ def market_facts(core: dict, news: list[dict], now: datetime) -> str:
     for s, name in INDEX_NAMES.items():
         r = rows.get(s)
         if r and r.get("v") is not None and r.get("pc") is not None:
-            out.append(f"{name}: {r['v']:,.2f}, שינוי {_pct(r['pc'])}")
+            d = str(r.get("d") or "")
+            old = f" (סגירה של {d[8:10]}.{d[5:7]}, לא של היום)" if d and d < now.astimezone(NY).date().isoformat() else ""
+            out.append(f"{name}: {r['v']:,.2f}, שינוי {_pct(r['pc'])}{old}")
     m = core.get("market") or {}
     if m.get("breadth_200") is not None:
         out.append(f"מניות מעל ממוצע 200 יום: {m['breadth_200'] * 100:.0f}%")
+    for x in m.get("sectors") or []:
+        if x.get("sector") in SECTORS and x.get("ret_1d") is not None and x.get("ret_1m") is not None:
+            d = str(x.get("date") or "")
+            out.append(f"סקטור {x.get('name') or x['sector']}: {_pct(x['ret_1d'])} ביום המסחר של {d[8:10]}.{d[5:7]}, {_pct(x['ret_1m'])} בחודש האחרון")
     of = (core.get("optflow") or {}).get("all") or {}
     if of.get("bull") and of.get("bear"):
         out.append(f"פרמיה באופציות חריגות: Calls {of['bull'] / 1e6:.0f} מיליון דולר, Puts {of['bear'] / 1e6:.0f} מיליון דולר")
@@ -270,15 +291,14 @@ def write_learn(term: tuple[str, str, str], key: str, call, names: set[str] = fr
 
 # ---------------------------------------------------------------- the run
 def run_community(cfg, core: dict, news: list[dict], px=None, rest=None, call=WR.ask, now: datetime | None = None, key: str | None = None) -> str:
-    """One post when a slot is due. Returns what happened, for the run's log."""
+    """The posts that are due and not posted yet. Returns what happened, for the run's log."""
     if rest is None:
         from .push import _rest as rest
     now = now or datetime.now(timezone.utc)
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip() if key is None else key
-    slot = due_slot(now)
-    if not cfg.enabled or not key or not slot:
+    slots = due_slots(now)
+    if not cfg.enabled or not key or not slots:
         return "nothing due"
-    sid, kind, moment, n = slot
     try:
         since = (now - timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
         old = rest(cfg.url, cfg.service_key, f"community_posts?select=slot,kind,writer,body,data,created_at&role=eq.ai&created_at=gte.{since}&order=id.desc&limit=120") or []
@@ -286,36 +306,43 @@ def run_community(cfg, core: dict, news: list[dict], px=None, rest=None, call=WR
         if exc.code == 404:
             return "waiting for the database migration (20261223000000_community.sql)"
         raise
-    if any(p.get("slot") == sid for p in old):
+    done = {p.get("slot") for p in old}
+    slots = [x for x in slots if x[0] not in done]
+    if not slots:
         return "slot already posted"
-    data = [p.get("data") or {} for p in old]
-    names = company_names(core, news)
-    post, writer = None, ""
-    if kind == "scan":
-        c, writer = scan(core, {d.get("sym") for d in data}), "scan"
-        post = scan_post(c, levels(px(c["sym"]) if px else None)) if c else None
-    elif kind == "learn":
-        term = TERMS[n % len(TERMS)]
-        writer, post = term[1], write_learn(term, key, call, names)
-    else:
-        day = now.astimezone(IL).date().isoformat()
-        before = [p["body"] for p in old if p.get("kind") == "mood" and str(p.get("slot", "")).startswith(day)]
-        last = next((p.get("writer") for p in old if p.get("kind") == "mood"), None)
-        writer = next(w for w in (MOOD_DESKS[(n + k) % len(MOOD_DESKS)] for k in (0, 1)) if w != last)      # never the same desk twice in a row
-        facts = market_facts(core, [x for x in news if not x.get("tk") and not names_in(str(x.get("h")), names)], now)
-        post = write_mood(writer, moment, facts, before, key, call, names) if facts else None
-    if not post:
-        return f"{kind}: nothing worth posting"
-    try:
-        rest(cfg.url, cfg.service_key, "community_posts", "POST",
-             {"role": "ai", "writer": writer, "nick": "סט אפים" if writer == "scan" else WR.WRITERS[writer][0], "kind": kind, "slot": sid, **post})
-    except urllib.error.HTTPError as exc:
-        if exc.code == 409:                                  # another run posted this slot a moment ago
-            return "slot already posted"
-        raise
+    names, log = company_names(core, news), []
+    for sid, kind, moment, n, desk in slots:
+        post, writer = None, desk
+        if kind == "scan":
+            c, writer = scan(core, {(p.get("data") or {}).get("sym") for p in old}), "scan"
+            post = scan_post(c, levels(px(c["sym"]) if px else None)) if c else None
+        elif kind == "learn":
+            term = TERMS[n % len(TERMS)]
+            writer, post = term[1], write_learn(term, key, call, names)
+        else:
+            day = now.astimezone(IL).date().isoformat()
+            before = [p["body"] for p in old if p.get("kind") == "mood" and str(p.get("slot", "")).startswith(day)]
+            if not desk:
+                last = next((p.get("writer") for p in old if p.get("kind") == "mood"), None)
+                writer = next(w for w in (MOOD_DESKS[(n + k) % len(MOOD_DESKS)] for k in (0, 1)) if w != last)      # never the same desk twice in a row
+            facts = market_facts(core, [x for x in news if not x.get("tk") and not names_in(str(x.get("h")), names)], now)
+            post = write_mood(writer, moment, facts, before, key, call, names) if facts else None
+        if not post:
+            log.append(f"{kind} {writer}: nothing worth posting")
+            continue
+        row = {"role": "ai", "writer": writer, "nick": "סט אפים" if writer == "scan" else WR.WRITERS[writer][0], "kind": kind, "slot": sid, **post}
+        try:
+            rest(cfg.url, cfg.service_key, "community_posts", "POST", row)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 409:
+                raise
+            log.append("slot already posted")                # another run posted this slot a moment ago
+            continue
+        old.insert(0, row)                                   # the next desk of the round reads what was just said
+        log.append(f"{kind} by {writer}" + (f" on {post['data']['sym']}" if kind == "scan" else ""))
     old_day = (now - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     rest(cfg.url, cfg.service_key, f"community_posts?created_at=lt.{old_day}", "DELETE")
-    return f"{kind} by {writer}" + (f" on {post['data']['sym']}" if kind == "scan" else "")
+    return "; ".join(log)
 
 
 def demo_posts(parts: dict, now: datetime | None = None) -> list[dict]:
