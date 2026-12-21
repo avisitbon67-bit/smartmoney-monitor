@@ -56,6 +56,16 @@ class TestChecks(unittest.TestCase):
         for shape in ({"bottleneck": json.dumps(b)}, {"bottleneck_what": b["what"], "bottleneck_stocks": json.dumps(b["stocks"])}):
             self.assertEqual(W.check_article({**d, **shape}, SRC, INDEX)[0]["bs"][0]["t"], "LRCX")
 
+    def test_leaked_markup_never_shown(self):
+        ok = "הלחץ עלול לגדול. "
+        for bad in (ok + '</market> <stocks> [{"name":"אנבידיה","ticker":"NVDA"}]', ok + '</market> <parameter name="stocks">[]',
+                    ok + "</market> <stocks>[]</stocks> <bottleneck> <what></what> </bottleneck> <<against>>אם הנתונים<"):
+            self.assertIn("תגיות", W.check_article(draft(market=bad), SRC, INDEX)[1][0])
+            self.assertEqual(W.check_article(draft(market=bad), SRC, INDEX, final=True)[0]["market"], ok.strip())
+        self.assertEqual(W.tidy("הריבית עולה. מכיוון שהחומר אינו מפרט מדד, אין בסיס למספר. הכתבה לא יכולה לקבוע."), "הריבית עולה.")
+        for fine in ("מחיר חומר הגלם עלה, והחומרים התייקרו.", "רווח < 5 אחוז, ו-S&P 500 ירד."):
+            self.assertEqual(W.tidy(fine), fine)
+
     def test_feed_dates_and_robots(self):
         for s in ("Sun, 20 Dec 2026 14:01:00 GMT", "2026-12-20T14:01:00Z", "2026-12-20 14:01:00"):
             self.assertEqual(W.feed_time(s), datetime(2026, 12, 20, 14, 1, tzinfo=timezone.utc))
@@ -137,6 +147,20 @@ class TestJob(unittest.TestCase):
             self.assertEqual(self.run_at(AT6.replace(hour=2)), 0)
         self.assertEqual(self.st.rows("SELECT tries FROM articles")[0]["tries"], W.TRIES)
         self.assertEqual(T.build_news_part(self.st)["news"][0]["s"], "קצר")    # the short summary stays
+
+    def test_faulty_article_is_cleaned_then_written_again_once(self):
+        self.run_at(AT6.replace(hour=2))
+        b = json.loads(self.st.rows("SELECT body FROM articles")[0]["body"])
+        self.st.db.execute("UPDATE articles SET body=?", (json.dumps({**b, "market": "לחץ. </market> <stocks>[]", "bs": []}),))
+        self.assertEqual(T.build_news_part(self.st)["news"][0]["art"]["market"], "לחץ.")
+        self.st.kv_set("writers_redo", {})
+        good, self.call = self.call, lambda p, tool, *a: None
+        self.run_at(AT6.replace(day=22, hour=2))                               # the rewriting failed: the cleaned one stays
+        self.assertIn("art", T.build_news_part(self.st)["news"][0])
+        self.st.kv_set("writers_redo", {}); self.call = good
+        self.assertEqual(self.run_at(AT6.replace(day=22, hour=2)), 1)
+        self.assertTrue(T.build_news_part(self.st)["news"][0]["art"]["bs"])
+        self.assertEqual(self.run_at(AT6.replace(day=22, hour=2)), 0)
 
     def test_old_database_gets_the_column(self):
         st = MonitorStore(":memory:")
