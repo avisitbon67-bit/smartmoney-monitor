@@ -411,10 +411,10 @@ class TestCloud(unittest.TestCase):
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
                          ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "ratings", "ai"])
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course", "news", "writers", "indices", "earn"])  # every run
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course", "news", "writers", "indices", "econ", "earn"])  # every run
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
-        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course", "news", "writers", "indices", "earn"])   # 15/30-minute jobs only
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos", "course", "news", "writers", "indices"])
+        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn"])   # 15/30-minute jobs only
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos", "course", "news", "writers", "indices", "econ"])
         nxt = self.store.kv_get("cloud_next_run")
         self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "ratings", "ai"})
 
@@ -1234,12 +1234,11 @@ Insured Unemployment (SA) 1,683,000 1,653,000 +30,000 1,712,000 1,887,000 """
     def test_dates_previous_and_free_tier(self):
         from quantbot.monitor.publish import BASE_KEYS
         ev = self.run_job()
-        gdp, pce, dur, cl = ev["GDP Third Estimate"], ev["Core PCE Price Index m/m"], ev["Durable Goods Orders m/m"], ev["Unemployment Claims"]
+        gdp, pce, dur = ev["GDP Third Estimate"], ev["Core PCE Price Index m/m"], ev["Durable Goods Orders m/m"]
         self.assertEqual((gdp["t"], gdp["p"], gdp["a"], gdp["imp"]), ("2026-12-23T13:30:00Z", "4.3%", "", "medium"))   # against the second estimate
         self.assertEqual((pce["p"], pce["imp"], pce["per"]), ("0.3%", "high", "2026-11"))
         self.assertEqual(ev["Core PCE Price Index y/y"]["p"], "3.3%")
         self.assertEqual((dur["p"], ev["Core Durable Goods Orders m/m"]["p"]), ("0.2%", "0.5%"))       # the adjusted row, not 9.9
-        self.assertEqual(cl["p"], "181K")
         self.assertEqual(ev["FOMC Meeting Minutes"]["t"], "2026-12-30T19:00:00Z")
         self.assertEqual((ev["Speech - Chair Dana Example"]["imp"], ev["Bank Holiday: Christmas Day"]["imp"]), ("high", "holiday"))
         self.assertNotIn("GDP Advance Estimate", ev)                    # a month away: not in this week or the next
@@ -1250,8 +1249,8 @@ Insured Unemployment (SA) 1,683,000 1,653,000 +30,000 1,712,000 1,887,000 """
     def test_claims_move_with_the_holiday(self):
         from quantbot.monitor import econ
         self.run_job()
-        t = [(e["t"], e["per"]) for e in econ.econ_block(self.st)["events"] if e["en"] == "Unemployment Claims"]
-        self.assertEqual(t, [("2026-12-23T13:30:00Z", "2026-12-19"), ("2026-12-31T13:30:00Z", "2026-12-26")])
+        t = [(e["t"], e["per"], e["p"]) for e in econ.econ_block(self.st)["events"] if e["en"] == "Unemployment Claims"]
+        self.assertEqual(t, [("2026-12-23T13:30:00Z", "2026-12-19", "181K"), ("2026-12-31T13:30:00Z", "2026-12-26", "")])
 
     def test_actual_appears_after_the_release_and_downloads_stop(self):
         self.run_job()
