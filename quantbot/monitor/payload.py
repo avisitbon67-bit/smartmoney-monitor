@@ -219,6 +219,9 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     from .feargreed import fear_greed                  # our fear & greed gauge (free, on the home screen)
     try:
         core["fg"] = fear_greed(store, core["optflow"], list(comps))
+        if core["fg"]:
+            log.info("fear & greed %s (%s): %s", core["fg"]["score"], core["fg"]["asof"],
+                     ", ".join(f'{p["k"]} {p["score"]:.0f}' for p in core["fg"]["parts"]))
     except Exception as exc:  # noqa: BLE001
         log.warning("fear & greed: %s", exc)
         core["fg"] = {}
