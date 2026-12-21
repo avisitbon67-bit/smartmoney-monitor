@@ -45,6 +45,7 @@ class Intervals:            # minutes between runs of each job
     econ: int = 60          # this week's US economic calendar (free)
     earn: int = 10          # earnings: this week's and next week's schedule, and a summary of each results release
     news: int = 5           # Telegram news (Interactive Israel), summarised when ANTHROPIC_API_KEY is set
+    writers: int = 5        # the AI news desks: an article per news post, and the finance sites from 06:00 Israel time
     ai: int = 60            # "ה-AI קונה": the model portfolio (weekly picks, stops every run) and the stock in focus
     ratings: int = 60       # analysts' rating changes (Yahoo), a batch of symbols per run
     wide: int = 30          # light scan of every NYSE/Nasdaq stock (insiders, 13D/G, reports; prices once a day)

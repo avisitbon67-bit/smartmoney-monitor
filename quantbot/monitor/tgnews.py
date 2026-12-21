@@ -64,8 +64,11 @@ CREATE TABLE IF NOT EXISTS tg_posts (key TEXT PRIMARY KEY, ch TEXT, pid INTEGER,
 
 def ensure_schema(store: MonitorStore) -> None:
     store.db.executescript(SCHEMA)
+    if "raw" not in {r["name"] for r in store.rows("PRAGMA table_info(tg_posts)")}:
+        store.db.execute("ALTER TABLE tg_posts ADD COLUMN raw TEXT")   # the post's text, for the AI writers; never published
     if store.db.execute("SELECT 1 FROM tg_news LIMIT 1").fetchone():      # one-time move to the per-channel table
-        store.db.execute("""INSERT OR IGNORE INTO tg_posts SELECT 'interactiveil/' || id, 'interactiveil', id, ts, headline,
+        store.db.execute("""INSERT OR IGNORE INTO tg_posts (key, ch, pid, ts, headline,
+                            summary, tickers, figures, url, link, ai, keep) SELECT 'interactiveil/' || id, 'interactiveil', id, ts, headline,
                             summary, tickers, figures, url, link, ai, 1 FROM tg_news""")
         store.db.execute("DELETE FROM tg_news")
         store.db.commit()
@@ -283,6 +286,7 @@ def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai
         for p in sorted(posts, key=lambda p: -p["id"]):
             k = f"{ch}/{p['id']}"
             if k in known and (known[k] or not key):
+                store.db.execute("UPDATE tg_posts SET raw=? WHERE key=? AND raw IS NULL AND keep=1", (p["text"][:6000], k))
                 continue                              # already stored (and summarised, if a key is set)
             if key and ai_used >= max_ai:
                 continue                              # the rest next run
@@ -292,14 +296,16 @@ def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai
                 continue                              # no verdict: try again next run
             if s and (str(s.get("news")).lower() == "false" or vague(s.get("summary", ""))):
                 rows.append({"key": k, "ch": ch, "pid": p["id"], "ts": p["ts"], "url": p["url"], "link": p["link"],
-                             "headline": "", "summary": "", "tickers": "[]", "figures": "[]", "ai": 1, "keep": 0})
+                             "headline": "", "summary": "", "tickers": "[]", "figures": "[]", "ai": 1, "keep": 0, "raw": None})
                 continue                              # a promotion: remembered, never shown
             rows.append({"key": k, "ch": ch, "pid": p["id"], "ts": p["ts"], "url": p["url"], "link": p["link"], "keep": 1,
+                         "raw": p["text"][:6000],
                          **_fields(s, p)})
     print(f"news: {n_read} posts read, {len(rows)} stored, summaries {'on' if key else 'off'}, "
           f"{sum(r['ai'] for r in rows)} checked by AI, {sum(1 for r in rows if not r['keep'])} promotions dropped", flush=True)
+    store.db.commit()
     if rows:
-        store.upsert("tg_posts", ["key", "ch", "pid", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai", "keep"], rows)
+        store.upsert("tg_posts", ["key", "ch", "pid", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai", "keep", "raw"], rows)
         store.db.execute("DELETE FROM tg_posts WHERE key NOT IN (SELECT key FROM tg_posts ORDER BY ts DESC LIMIT ?)", (KEEP * 2,))
         store.db.commit()
     return len(rows)
@@ -320,7 +326,19 @@ def build_news_part(store: MonitorStore) -> dict:
     ensure_schema(store)
     names = {c: n for c, n, _ in CHANNELS}
     rows = store.rows("SELECT * FROM tg_posts WHERE keep=1 ORDER BY ts DESC LIMIT 150")
-    return {"source": SOURCE, "news": [{"id": r["key"], "ts": r["ts"], "h": r["headline"], "s": r["summary"],
-                                        "tk": json.loads(r["tickers"] or "[]"), "f": json.loads(r["figures"] or "[]"),
-                                        "url": r["url"], "link": r["link"], "ai": bool(r["ai"]),
-                                        "src": names.get(r["ch"], r["ch"])} for r in rows]}
+    from .writers import articles_for_news
+    arts = articles_for_news(store)                   # the AI desks' articles: on the post's card, or a card of their own
+    by_key = {a["key"]: a["art"] for a in arts if not a["web"]}
+    out = []
+    for r in rows:
+        x = {"id": r["key"], "ts": r["ts"], "h": r["headline"], "s": r["summary"], "tk": json.loads(r["tickers"] or "[]"),
+             "f": json.loads(r["figures"] or "[]"), "url": r["url"], "link": r["link"], "ai": bool(r["ai"]), "src": names.get(r["ch"], r["ch"])}
+        if (a := by_key.get(r["key"])):
+            x.update(h=a["h"], s=a["lead"], art=a, tk=list(dict.fromkeys([*x["tk"], *(s["t"] for s in a["st"] if s["t"])]))[:6])
+        out.append(x)
+    for a in arts:
+        if a["web"]:
+            out.append({"id": a["key"], "ts": a["created"][:19], "h": a["art"]["h"], "s": a["art"]["lead"], "f": [], "url": a["url"], "link": a["url"],
+                        "tk": list(dict.fromkeys(s["t"] for s in a["art"]["st"] if s["t"])), "ai": True, "src": a["src"], "art": a["art"]})
+    out.sort(key=lambda x: x["ts"] or "", reverse=True)
+    return {"source": SOURCE, "news": out[:150]}

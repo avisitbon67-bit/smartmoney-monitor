@@ -99,6 +99,11 @@ def collect(store: MonitorStore, since: str, analyses: list[dict]) -> dict:
     except Exception:  # noqa: BLE001
         pass
     try:
+        from .writers import push_items
+        out["news"] += push_items(store, since)          # the big stories the AI desks found on the finance sites
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         from .earnings import new_summaries
         out["reports"] = new_summaries(store, since)     # the earnings summary replaces the bare "report filed" alert
     except Exception:  # noqa: BLE001

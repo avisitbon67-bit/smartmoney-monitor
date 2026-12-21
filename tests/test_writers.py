@@ -1,0 +1,121 @@
+"""The AI news desks: every shown Telegram post becomes an article, the sites are read from 06:00, nothing unproven is published."""
+import json
+import os
+import unittest
+from datetime import datetime, timezone
+from unittest import mock
+
+from quantbot.monitor import tgnews as T
+from quantbot.monitor import writers as W
+from quantbot.monitor.db import MonitorStore
+
+SRC = "מיקרון ירדה 6.2% אחרי הדוחות. ההכנסות עלו ל-63.61 מיליארד דולר מול צפי של 62.14 מיליארד. צבר ההזמנות 172 מיליארד."
+INDEX = {"MU": "MICRON TECHNOLOGY INC", "LRCX": "LAM RESEARCH CORP", "META": "Meta Platforms, Inc."}
+AT6 = datetime(2026, 12, 21, 4, 1, tzinfo=timezone.utc)          # 06:01 in Israel (winter)
+
+
+def draft(**kw):
+    return {"headline": "מיקרון יורדת למרות דוח חזק", "lead": "ההכנסות היו מעל הצפי.", "facts": [f"משפט עובדתי {'א' * n} על 63.61 מיליארד דולר." for n in range(1, 10)],
+            "angle_title": "הציפיות", "angle": "הפרשנות של הכתב.", "market": "עשוי להשפיע על סקטור השבבים.",
+            "stocks": [{"name": "מיקרון", "name_en": "Micron", "ticker": "MU", "direction": "mixed", "why": "הדוח שלה."}],
+            "bottleneck": {"what": "ציוד לייצור זיכרון", "stocks": [{"name": "לאם", "name_en": "Lam Research", "ticker": "LRCX", "direction": "up", "why": "מוכרת ציוד."},
+                                                                         {"name": "חברה לא קיימת", "name_en": "Nope", "ticker": "META", "direction": "up", "why": "טעות."}]},
+            "against": "אם הביקוש ייחלש.", "image_queries": ["Micron fab", "memory chip"], **kw}
+
+
+FEED = """<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>{}</channel></rss>"""
+ITEM = "<item><title>{t}</title><link>https://site.test/{n}</link><description>&lt;p&gt;{t}&lt;/p&gt;</description><pubDate>{d}</pubDate></item>"
+COMMONS = {"query": {"pages": [
+    {"title": "File:Bratislava building.jpg", "index": 1, "imageinfo": [{"mime": "image/jpeg", "width": 2000, "height": 1200, "thumburl": "https://thumb.test/b.jpg", "extmetadata": {"LicenseShortName": {"value": "CC0"}}}]},
+    {"title": "File:Micron fab.jpg", "index": 2, "imageinfo": [{"mime": "image/jpeg", "width": 2000, "height": 1200, "thumburl": "https://thumb.test/m.jpg?utm=1", "descriptionurl": "https://commons.test/m",
+                                                               "extmetadata": {"LicenseShortName": {"value": "CC BY-SA 4.0"}, "Artist": {"value": "<a href='x'>Dana</a>"}}}]},
+    {"title": "File:Micron logo.jpg", "index": 3, "imageinfo": [{"mime": "image/jpeg", "width": 2000, "height": 1200, "thumburl": "https://thumb.test/l.jpg", "extmetadata": {"LicenseShortName": {"value": "Fair use"}}}]}]}}
+
+
+class TestChecks(unittest.TestCase):
+    def test_numbers_need_a_source(self):
+        self.assertEqual(W.unsourced("63.61 מיליארד, 6.2% ו-3 סיבות", SRC), [])
+        self.assertEqual(W.unsourced("המחיר יגיע ל-450 דולר", SRC), [450.0])
+        self.assertEqual(W.unsourced("כ-400,000 בתים", "400 thousand homes"), [])
+
+    def test_draft_checked_then_cleaned(self):
+        bad = draft(angle="הפרשנות. מחיר היעד הוא 450 דולר. ועוד משפט.")
+        art, why = W.check_article(bad, SRC, INDEX)
+        self.assertIsNone(art); self.assertIn("450", why[0])
+        art, _ = W.check_article(bad, SRC, INDEX, final=True)
+        self.assertEqual(art["angle"], "הפרשנות. ועוד משפט.")
+        self.assertGreaterEqual(len(art["facts"]), 8)
+        self.assertEqual([s["t"] for s in art["st"] + art["bs"]], ["MU", "LRCX", ""])     # a wrong ticker is not linked
+        self.assertIsNone(W.check_article(draft(facts=["קצר."]), SRC, INDEX, final=True)[0])
+
+    def test_feed_dates_and_robots(self):
+        for s in ("Sun, 20 Dec 2026 14:01:00 GMT", "2026-12-20T14:01:00Z", "2026-12-20 14:01:00"):
+            self.assertEqual(W.feed_time(s), datetime(2026, 12, 20, 14, 1, tzinfo=timezone.utc))
+        W._ROBOTS.clear()
+        http = lambda u, *a: b"User-agent: *\nDisallow: /srv/"  # noqa: E731
+        self.assertFalse(W.allowed("https://a.test/srv/x", http)); self.assertTrue(W.allowed("https://a.test/x", http))
+
+    def test_picture_free_and_related(self):
+        got = W.commons("Micron fab", http=lambda u: json.dumps(COMMONS).encode())
+        self.assertEqual([(g["u"], g["by"]) for g in got], [("https://thumb.test/m.jpg", "Dana")])
+
+
+class TestJob(unittest.TestCase):
+    def setUp(self):
+        self.st = MonitorStore(":memory:")
+        T.ensure_schema(self.st)
+        self.st.upsert("tg_posts", ["key", "ch", "pid", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai", "keep", "raw"], [
+            {"key": "interactiveil/1", "ch": "interactiveil", "pid": 1, "ts": "2026-12-20T16:01:00", "headline": "מיקרון", "summary": "קצר", "tickers": "[]",
+             "figures": "[]", "url": "https://t.me/interactiveil/1", "link": "", "ai": 1, "keep": 1, "raw": SRC}])
+        self.prompts = []
+
+    def http(self, u, *a):
+        if u.endswith("/robots.txt"):
+            return b"User-agent: *\nAllow: /"
+        if "commons" in u:
+            return json.dumps(COMMONS).encode()
+        if "feed" in u:
+            d = "Mon, 21 Dec 2026 03:30:00 GMT"
+            return FEED.format("".join(ITEM.format(t=f"{t} 63.61", n=t, d=d) for t in ("big", "small", "again"))).encode()
+        return b"<p>" + SRC.encode() + b"</p>"
+
+    def call(self, prompt, tool, key, model, max_tokens=0):
+        self.prompts.append(prompt)
+        if tool["name"] == "desk":
+            n = prompt.split("הידיעות:\n")[-1].strip().split("\n")
+            return {"items": [{"i": i, "writer": "tech", "importance": 9 if "big" in l or "again" in l else 2, "duplicate": "again" in l} for i, l in enumerate(n)]}
+        return {"i": 0} if tool["name"] == "pick" else draft()
+
+    def run_at(self, now):
+        feeds = (("אתר", "https://site.test/feed", "US"),)
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-secret"}):
+            return W.job_writers(self.st, http=self.http, call=self.call, now=now, feeds=feeds)
+
+    def test_before_six_only_telegram_then_the_sites(self):
+        self.assertEqual(self.run_at(AT6.replace(hour=2)), 1)                 # 04:01: the post only
+        self.assertEqual(self.run_at(AT6), 1)                                 # 06:01: the one story worth it, no duplicates
+        self.assertEqual(self.run_at(AT6.replace(minute=6)), 0)               # not again five minutes later
+        part = T.build_news_part(self.st)
+        web, tg = part["news"][0], part["news"][1]
+        self.assertTrue(web["id"].startswith("web/")); self.assertEqual(tg["id"], "interactiveil/1")
+        self.assertGreaterEqual(len(tg["art"]["facts"]), 8)
+        self.assertEqual(tg["art"]["img"]["lic"], "CC BY-SA 4.0")
+        self.assertIsNone(web["art"]["img"])                                  # the same photo is not used twice
+        self.assertNotIn("sk-secret", json.dumps(part)); self.assertNotIn("raw", tg)
+        self.assertEqual(len(W.push_items(self.st, "2000")), 1)
+
+    def test_failure_is_retried_then_given_up(self):
+        self.call = lambda p, tool, *a: None
+        for _ in range(5):
+            self.assertEqual(self.run_at(AT6.replace(hour=2)), 0)
+        self.assertEqual(self.st.rows("SELECT tries FROM articles")[0]["tries"], W.TRIES)
+        self.assertEqual(T.build_news_part(self.st)["news"][0]["s"], "קצר")    # the short summary stays
+
+    def test_old_database_gets_the_column(self):
+        st = MonitorStore(":memory:")
+        st.db.executescript(T.SCHEMA); T.ensure_schema(st); T.ensure_schema(st)
+        self.assertIn("raw", {r["name"] for r in st.rows("PRAGMA table_info(tg_posts)")})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -679,6 +679,32 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .nnew{display:inline-block;font-size:10.5px;font-weight:800;color:#fff;background:var(--neg);border-radius:6px;padding:1px 6px;margin-inline-end:6px;vertical-align:2px}
 .nrow.mine .nb small em{font-style:normal;color:var(--blue);background:#e8f0fc;border-radius:5px;padding:0 4px}
 .nrow.tease{cursor:default}
+/* the AI desks' articles: photo card, and the article itself in the drawer */
+@media (max-width:560px){.nf{padding:10px}.nf b{font-size:18px}}
+.apic{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;background:linear-gradient(135deg,#0b2a6b,#1c6fd6);border-radius:14px}
+.apic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.apic>svg{position:absolute;inset:0;margin:auto;width:76px;height:76px;fill:none;stroke:#ffffffd9;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.apic.k-tech{background:linear-gradient(135deg,#1b1f5e,#3f6df0)}.apic.k-israel{background:linear-gradient(135deg,#0a3d91,#5fb0ff)}
+.apic.k-energy{background:linear-gradient(135deg,#5a2a08,#d98a1f)}.apic.k-health{background:linear-gradient(135deg,#064b45,#1fae93)}.apic.k-money{background:linear-gradient(135deg,#202a3f,#64789d)}
+.aby{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);font-weight:600;flex-wrap:wrap}
+.aby b{color:var(--ink);font-weight:800}.aby i{font-style:normal;font-size:10.5px;font-weight:800;color:#0549de;background:#e8f0fc;border-radius:6px;padding:2px 7px}
+.aopen{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;width:100%}
+.aopen:focus-visible{outline:3px solid #0959e8;outline-offset:3px;border-radius:14px}
+.aopen .go{font-size:13.5px;font-weight:800;color:#0549de}
+.artp{max-width:720px;margin:0 auto}
+.artp h1{font-size:24px;line-height:1.3;font-weight:800;margin:14px 0 8px;text-wrap:balance}
+.artp .lead{font-size:16.5px;line-height:1.6;font-weight:600;color:var(--ink);margin:12px 0}
+.artp p{font-size:16px;line-height:1.75;margin:0 0 12px;color:var(--text)}
+.artp h2{font-size:18px;font-weight:800;margin:0 0 8px;line-height:1.35}
+.artp .cred{font-size:11.5px;color:var(--sub);margin:5px 2px 0;line-height:1.4}.artp .cred a{color:var(--sub)}
+.abox{border-radius:18px;padding:16px;margin:16px 0;background:var(--glass);border:1px solid #fff;box-shadow:var(--shadow)}
+.abox.ang{background:#0b2a6b;border-color:#0b2a6b}.abox.ang h2,.abox.ang p{color:#fff}.abox.ang small{display:block;color:#bcd2ff;font-size:12.5px;font-weight:700;margin-bottom:3px}
+.abox p:last-child{margin-bottom:0}
+.ast{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 11px;padding:11px 0;border-top:1px solid #bacbe16e;align-items:start}
+.ast .dr{grid-row:span 2;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:15px;background:#eef1f6;color:#53627a}
+.ast .dr.up{background:#e3f6ec;color:var(--pos)}.ast .dr.down{background:#fde9ec;color:var(--neg)}
+.ast .an{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;min-height:30px;flex-wrap:wrap}.ast .aw{font-size:14px;line-height:1.55;color:var(--text)}
+html.a11y-contrast .abox{background:#fff!important;border-color:#1a2440!important}html.a11y-contrast .abox.ang h2,html.a11y-contrast .abox.ang p,html.a11y-contrast .abox.ang small{color:#000!important}
 @media (max-width:619px){.hometop .bbp .stage{--bh:112px;min-height:190px}}
 /* ---------- the stock page ---------- */
 .dh .dht{min-width:0}.dh .spbell{margin-inline-start:auto;color:#8a96a8}.dh .spbell+.wstar{margin-inline-start:0}
@@ -1492,7 +1518,7 @@ function newsFeed(){
   const body = !p ? '<div class="empty">טוען…</div>' : !N.length ? '<div class="empty">אין ידיעות עדיין</div>' :
     N.slice(0, 8).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
       const tk = (x.tk||[]).slice(0,3), mine = tk.some(t => D.companies && D.companies[t]);
-      return `<button class="nrow${mine?" mine":""}" data-tab="news"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${fresh?'<span class="nnew">חדש</span>':""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
+      return `<button class="nrow${mine?" mine":""}" ${x.art?`data-art="${esc(x.id)}"`:'data-tab="news"'}><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${fresh?'<span class="nnew">חדש</span>':""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
   return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${body}</div><button class="more" data-tab="news">לכל החדשות ←</button></section>`;
 }
 /* sections stay fresh while the app is open. load() refreshes the base data every 2 minutes and on return from the
@@ -2069,6 +2095,39 @@ function videoSheet(i){
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"video"}, ""); }
   dr.scrollTop = 0;
 }
+/* an article of the AI desks: photo (free licence, with credit) or the desk's own illustration */
+const DESK_IC = {macro:'<path d="M4 20h16M6 20V10M12 20V4M18 20v-7"/>', tech:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4M10 10h4v4h-4z"/>',
+  israel:'<path d="M3 21h18M5 21V9l5-3v15M10 21V4l5 3v14M15 21v-9l4 2v7"/>', energy:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/>',
+  health:'<path d="M10 3h4M11 3v6l-6 9a2 2 0 0 0 1.700 3h10.600a2 2 0 0 0 1.700-3l-6-9V3M8 15h8"/>', money:'<path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>'};
+const artPic = (a, eager) => `<span class="apic k-${esc(a.k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[a.k]||DESK_IC.money}</svg>${a.img?`<img src="${esc(a.img.u)}" alt="" ${eager?"":'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`;
+const artBy = a => `<span class="aby"><b>${esc(a.w)}</b><i>כתב AI</i><span>${esc(a.b)}</span></span>`;
+const webUrl = u => /^https?:\/\//.test(u || "") ? u : "#";
+async function articleSheet(id){
+  const [p] = await need("news");
+  const x = ((p && p.news) || []).find(n => n.id === id), a = x && x.art;
+  if (!a) return;
+  DRSYM = null;
+  const tracked = s => !!(D && D.companies && D.companies[s]), F = a.facts || [], third = Math.ceil(F.length / 3);
+  const st = s => `<div class="ast"><span class="dr ${esc(s.d)}" role="img" aria-label="${s.d==="up"?"עשויה להרוויח":s.d==="down"?"עלולה להיפגע":"השפעה מעורבת"}">${s.d==="up"?"↑":s.d==="down"?"↓":"↕"}</span>
+    <span class="an">${esc(s.n)}${s.t?`<button class="ntk" ${tracked(s.t)?`data-full="${esc(s.t)}"`:`data-wlite="${esc(s.t)}"`}>${esc(s.t)}</button>`:""}</span><span class="aw">${esc(s.w)}</span></div>`;
+  const dr = $("#drawer");
+  dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div><h2 style="direction:rtl">כתבה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}</div></div></div>
+    <article class="artp">${artPic(a, true)}
+      ${a.img?`<div class="cred">צילום להמחשה: ${esc(a.img.by)}, <a href="${esc(webUrl(a.img.p))}" target="_blank" rel="noopener">${esc(a.img.lic)}</a></div>`:""}
+      <h1>${esc(a.h)}</h1>${artBy(a)}
+      <p class="lead">${esc(a.lead)}</p>
+      ${[0,1,2].map(i => F.slice(i*third, (i+1)*third).join(" ")).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join("")}
+      <section class="abox ang"><small>הזווית של ${esc(a.w)}</small><h2>${esc(a.at||"")}</h2><p>${esc(a.angle)}</p></section>
+      <section class="abox"><h2>ההשפעה האפשרית על השוק</h2><p>${esc(a.market)}</p></section>
+      ${(a.st||[]).length?`<section class="abox"><h2>מניות שעשויות להיות מושפעות</h2>${a.st.map(st).join("")}</section>`:""}
+      ${a.bw && (a.bs||[]).length?`<section class="abox"><h2>צוואר הבקבוק</h2><p>${esc(a.bw)}</p>${a.bs.map(st).join("")}</section>`:""}
+      ${a.ag?`<section class="abox"><h2>מה יוכיח שהניתוח טועה</h2><p>${esc(a.ag)}</p></section>`:""}
+      <p class="cred">הכתבה נכתבה בידי AI על סמך <a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)}</a>. הזווית, ההשפעה וצוואר הבקבוק הם פרשנות. ייתכנו טעויות. אין לראות בכתבה ייעוץ השקעות או המלצה לקנות או למכור.</p>
+    </article><div style="height:40px"></div>`;
+  if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"article"}, ""); }
+  dr.scrollTop = 0;
+}
 async function news(){
   const [p] = await need("news");
   const N = (p && p.news) || [], src = (p && p.source) || "אינטראקטיב ישראל";
@@ -2091,12 +2150,12 @@ async function news(){
     <div class="ngrid">${N.slice(0,n).map(x=>{ const f = (x.f||[]).filter(f=>f.v), tone = (f.find(f=>f.d)||{}).d || "";
       return `<article class="ncard ${tone?"t-"+tone:""}">
         <div class="ntop"><span class="nbrand">LORD'S ALERTS · חדשות</span><span class="ntm num">${hm(x.ts)}</span></div>
-        <h3 class="nh">${esc(x.h)}</h3>
+        ${x.art?`<button class="aopen" data-art="${esc(x.id)}">${artPic(x.art)}<h3 class="nh">${esc(x.h)}</h3>${artBy(x.art)}<span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:`<h3 class="nh">${esc(x.h)}</h3>`}
         ${f.length?`<div class="nfig">${f.map(v=>`<div class="nf ${v.d?"t-"+v.d:""}"><b class="num" dir="ltr">${esc(v.v)}</b>${v.l?`<span>${esc(v.l)}</span>`:""}</div>`).join("")}</div>`:""}
-        ${x.s?`<p class="ns">${esc(x.s)}</p>`:""}
+        ${x.s && !x.art?`<p class="ns">${esc(x.s)}</p>`:""}
         ${ecal(x)}
         <div class="nfoot">${(x.tk||[]).map(t=>`<button class="ntk" ${tracked(t)?`data-full="${esc(t)}"`:`data-wlite="${esc(t)}"`}>${esc(t)}</button>`).join("")}
-          ${x.ai ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(x.src||src)} ↗</a>`}</div>
+          ${x.ai && !x.art ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(x.src||src)} ↗</a>`}</div>
       </article>`; }).join("")}</div>
     ${N.length > n ? `<button class="more" data-more="news">עוד ידיעות ▾</button>` : ""}</section>`;
 }
@@ -3154,7 +3213,7 @@ async function spMore(sym){
   // news (news plan): headlines that name the ticker
   if (lv >= 1) { const [pn] = await need("news"); const re = new RegExp("(^|[^A-Z])" + sym.replace(/[-^]/g, "\\$&") + "([^A-Z]|$)");
     const N = ((pn && pn.news) || []).filter(n => (n.tk || []).includes(sym) || re.test(n.h || "") || re.test(n.s || "")).slice(0, 4);
-    if (N.length) out.push(spSec("חדשות על המניה", `<div class="list">${N.map(n => `<div class="row" style="cursor:default"><div class="nm"><div class="s wrapt" style="color:var(--text);font-size:15px">${esc(n.h)}</div><div class="s">${esc(ago(n.ts))}</div></div></div>`).join("")}</div>`));
+    if (N.length) out.push(spSec("חדשות על המניה", `<div class="list">${N.map(n => `<div class="row" ${n.art?`data-art="${esc(n.id)}"`:'style="cursor:default"'}><div class="nm"><div class="s wrapt" style="color:var(--text);font-size:15px">${esc(n.h)}</div><div class="s">${esc(ago(n.ts))}</div></div></div>`).join("")}</div>`));
     const [pa] = await need("analyses"); const A = ((pa && pa.analyses) || []); if (A.length && !ANL.length) ANL = A;
     const mine = A.filter(a => a.sym === sym).slice(0, 4);
     if (mine.length) out.push(spSec("ניתוחים של Lord", `<div class="list">${mine.map(a => `<button class="row" data-anl="${ANL.indexOf(a)}"><div class="nm"><div class="t" style="font-size:15px">${esc(a.title || a.sym)}</div><div class="s">${dm((a.ts||"").slice(0,10))}</div></div><div class="v"><div class="b" style="color:var(--info)">לניתוח ›</div></div></button>`).join("")}</div>`)); }
@@ -3339,8 +3398,9 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-vfs],[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard]"); if(!t) return;
-  if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
+  const t = e.target.closest("[data-art],[data-vfs],[data-eday],[data-eimp],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard]"); if(!t) return;
+  if (t.dataset.art){ articleSheet(t.dataset.art); }
+  else if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }
   else if (t.dataset.period){ period=t.dataset.period; view(); }
