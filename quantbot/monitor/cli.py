@@ -232,7 +232,13 @@ def cmd_cloud_run(args) -> int:
         sb = supabase_from_env()
         if sb.enabled:
             parts = build_parts(store, cfg)
-            n = upload(sb, tier_files(parts, store.kv_get("cloud_next_run", {})))
+            today = str(parts["core"].get("today") or "")[:10]        # every price file is sent again once a day, whatever was sent before
+            sent = store.kv_get("uploaded", {}) or {}
+            seen = sent.get("px", {}) if sent.get("day") == today else {}
+            try:
+                n = upload(sb, tier_files(parts, store.kv_get("cloud_next_run", {})), seen=seen)
+            finally:
+                store.kv_set("uploaded", {"day": today, "px": seen})
             export_site(store, cfg, args.out, members=sb)
             print(f"members mode: {n} files uploaded to private storage; public site = app shell only")
             try:                                 # push notifications for what this run found

@@ -1380,6 +1380,26 @@ class TestNewsFeatures(unittest.TestCase):
 
 class TestUploadRetry(unittest.TestCase):
     """A passing 503 from Supabase storage is retried; a lasting one still fails the run."""
+    def test_price_files_are_sent_in_parallel_and_only_when_changed(self):
+        import threading
+        from types import SimpleNamespace
+        from quantbot.monitor.publish import SupabaseCfg, upload
+        sent, lock = [], threading.Lock()
+
+        class S:
+            def post(self, url, **kw):
+                with lock:
+                    sent.append(url.split("/data/")[-1] if "/data/" in url else url)
+                return SimpleNamespace(status_code=200, text="")
+        cfg, seen = SupabaseCfg("https://p.supabase.co", "a", "s"), {}
+        files = {"free/base.json": {"a": 1}, **{f"free/px/S{i}.json": {"c": [i]} for i in range(40)}}
+        self.assertEqual(upload(cfg, files, S(), seen), 41)
+        self.assertTrue(sent[0].endswith("free/base.json"))
+        self.assertEqual(upload(cfg, files, S(), seen), 1)                   # nothing new but the main file
+        files["free/px/S3.json"] = {"c": [3, 4]}
+        self.assertEqual(upload(cfg, files, S(), seen), 2)
+        self.assertEqual(upload(cfg, files, S()), 41)                        # no memory of the last run: everything
+
     def test_retry(self):
         from quantbot.monitor import publish
         class R:

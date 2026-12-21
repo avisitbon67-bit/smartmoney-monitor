@@ -76,6 +76,11 @@ class TestCommunity(unittest.TestCase):
         late = C.due_slots(datetime(2026, 12, 22, 14, 31, tzinfo=U))
         self.assertFalse([x for x in late if "/p" in x[0]])                             # nothing "before the opening" after it
 
+    def test_events_and_dates(self):
+        self.assertTrue(C.problems_of(["פקיעת האופציות תעוות את התמונה."], "x"))
+        f = C.market_facts({"optflow": {"all": {"bull": 2e6, "bear": 1e6, "asof": "2026-12-18"}}}, [{"h": "הפד מחכה", "ts": "2026-12-20T10:00:00Z"}], MOOD_AT)
+        self.assertIn("נתוני 18.12", f); self.assertIn("כותרת מ-20.12: הפד מחכה", f); self.assertIn("היום: 21.12, השעה 09:05", f)
+
     def test_a_past_close_is_named_as_such(self):
         core = {"indices": {"idx": [{"s": "^GSPC", "v": 7301.33, "pc": 0.0146, "d": "2026-12-18"}]}}
         self.assertIn("סגירה של 18.12, לא של היום", C.market_facts(core, [], MOOD_AT))
