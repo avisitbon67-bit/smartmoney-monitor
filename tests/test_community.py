@@ -45,7 +45,7 @@ class TestCommunity(unittest.TestCase):
     def test_slots(self):
         due = lambda *a: [x[:2] for x in C.due_slots(datetime(2026, 12, *a, tzinfo=U))]  # noqa: E731
         self.assertEqual(due(21, 7, 5), [("2026-12-21/0", "mood")])
-        self.assertEqual(due(21, 8, 0), [])                                             # between slots
+        self.assertEqual(due(21, 5, 0), [])                                             # before the first slot
         self.assertEqual(due(20, 7, 5), [])                                             # Sunday
         self.assertEqual(due(25, 7, 5), [])                                             # Christmas
         self.assertEqual(due(24, 19, 20), [])                                           # a half day: closed since 13:00
@@ -56,9 +56,8 @@ class TestCommunity(unittest.TestCase):
             for x in C.due_slots(datetime(2026, 12, 22, m // 60, m % 60, tzinfo=U)):
                 got.setdefault(x[0], x)
         kinds = [x[1] for x in got.values()]
-        self.assertEqual((len(got), kinds.count("mood"), kinds.count("scan"), kinds.count("learn")), (20, 13, 4, 3))
+        self.assertEqual((len(got), kinds.count("mood"), kinds.count("scan"), kinds.count("learn")), (24, 13, 4, 7))
         self.assertEqual(len({x[0] for x in C.SLOTS}), len(C.SLOTS))
-        self.assertEqual(len({t[0] for t in C.TERMS}), len(C.TERMS))
 
     def test_every_desk_writes_before_the_opening(self):
         said = iter(f"רגוע, חלק {n}." for n in range(1, 7))
@@ -110,17 +109,34 @@ class TestCommunity(unittest.TestCase):
     def test_desks_never_name_a_company(self):
         for bad in ("מיקרון נראית לי חזקה.", "ולאם מעניינת.", "JPM במגמה.", "Jpmorgan הפתיעה."):
             self.assertEqual(run(MOOD_AT, {"text": bad})[1].posted, [], bad)
-            self.assertEqual(run(LEARN_AT, {"text": bad})[1].posted, [], bad)
         news = [{"h": "מיקרון עלתה", "tk": ["MU"]}, {"h": "מיקרון שוב"}, {"h": "הפד מחכה"}]
         asked = []
         C.run_community(CFG, CORE, NEWS + news, rest=Db(), call=lambda p, *a: asked.append(p) or {"text": "רגוע."}, now=MOOD_AT, key="k")
         self.assertIn("הפד מחכה", asked[0]); self.assertNotIn("מיקרון", asked[0])
 
-    def test_learn_rotates_through_the_terms(self):
-        _, db, asked = run(LEARN_AT, {"text": "הסבר קצר."})
-        self.assertEqual(db.posted[0]["kind"], "learn")
-        self.assertIn(db.posted[0]["data"]["t"], [t[0] for t in C.TERMS])
-        self.assertTrue(all(t[1] in C.WR.WRITERS for t in C.TERMS))
+    def test_the_best_story_is_shared_once_with_its_source(self):
+        art = lambda imp, **k: {"k": "tech", "h": "הרחבת מפעל", "lead": "מיקרון משקיעה 20 מיליארד.", "facts": ["הציוד יגיע ב-2028."], "angle": "", "market": "", "imp": imp, **k}  # noqa: E731
+        item = lambda i, imp, ts="2026-12-21T08:00:00", tk=(): {"id": i, "ts": ts, "h": "x", "src": "CNBC", "url": "https://site.test/" + i, "tk": list(tk), "art": art(imp)}  # noqa: E731
+        news = [item("a", 7), item("b", 9, tk=["MU"]), item("old", 10, "2026-12-20T08:00:00"), item("weak", 3)]
+
+        def go(rows=(), text="הציוד של מיקרון יגיע רק ב-2028.", items=news):
+            db, asked = Db(rows), []
+            log = C.run_community(CFG, CORE, items, rest=db, call=lambda p, *a: asked.append(p) or {"text": text}, now=LEARN_AT, key="k")
+            return db.posted, asked, log
+        posted, asked, _ = go()
+        d = posted[0]["data"]
+        self.assertEqual((posted[0]["writer"], d["id"], d["url"], d["src"], d["tk"]), ("tech", "b", "https://site.test/b", "CNBC", ["MU"]))
+        self.assertNotIn(C.NO_NAMES, asked[0])
+        now = "2026-12-21T09:00:00"
+        self.assertEqual(go([{"slot": "o", "created_at": now, "data": {"id": "b", "tk": ["MU"]}}])[0][0]["data"]["id"], "a")
+        self.assertEqual(go([{"slot": "o", "created_at": now, "data": {"id": "z", "tk": ["MU"]}}])[0][0]["data"]["id"], "a")      # the same stock was just covered
+        self.assertEqual(go(items=[news[2], news[3]])[0], [])                            # stale or minor: nothing rather than filler
+        self.assertEqual(go(text="הזדמנות אחרונה, כדאי לקנות.")[0], [])
+        self.assertEqual(go(text="המפעל יעלה 35 מיליארד.")[0], [])
+
+    def test_a_story_does_not_push_out_the_mood(self):
+        kinds = [x[1] for x in C.due_slots(datetime(2026, 12, 21, 15, 35, tzinfo=U))]       # 10:35 in New York
+        self.assertEqual(sorted(kinds), ["learn", "mood", "scan"])
 
     def test_scanner_is_the_code_alone(self):
         k = {"o": [100] * 40, "h": [110] * 38 + [130, 130], "l": [95] * 10 + [90] + [96] * 29, "v": [1] * 40}
