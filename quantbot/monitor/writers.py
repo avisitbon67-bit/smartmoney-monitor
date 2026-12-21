@@ -70,14 +70,15 @@ WRITERS = {
 FEEDS = (
     ("גלובס", "https://www.globes.co.il/webservice/rss/rssfeeder.asmx/FeederNode?iID=585", "IL"),
     ("ynet כלכלה", "https://www.ynet.co.il/Integration/StoryRss6.xml", "IL"),
-    ("כלכליסט", "https://www.calcalist.co.il/GeneralRSS/0,16335,L-8,00.xml", "IL"),
-    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex", "US"),
-    ("CNBC", "https://www.cnbc.com/id/10000664/device/rss/rss.html", "US"),
-    ("Investing.com", "https://www.investing.com/rss/news_25.rss", "US"),
-    ("Nasdaq", "https://www.nasdaq.com/feed/rssoutbound?category=Markets", "US"),
+    ("וואלה כסף", "https://rss.walla.co.il/feed/3", "IL"),
+    ("CNBC", "https://www.cnbc.com/id/10000664/device/rss/rss.html", "US"),              # finance
+    ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html", "US"),             # top news
+    ("CNBC", "https://www.cnbc.com/id/19854910/device/rss/rss.html", "US"),              # technology
+    ("CNBC", "https://www.cnbc.com/id/15839135/device/rss/rss.html", "US"),              # earnings
+    ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,%5EIXIC&region=US&lang=en-US", "US"),
     ("הפדרל ריזרב", "https://www.federalreserve.gov/feeds/press_all.xml", "US"),
     ("SEC", "https://www.sec.gov/news/pressreleases.rss", "US"),
-)
+)   # not here on purpose: TheMarker, Investing.com and Nasdaq (their robots.txt does not let a bot in)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS articles (key TEXT PRIMARY KEY, created TEXT, day TEXT, web INTEGER, writer TEXT, importance INTEGER,
   headline TEXT, src TEXT, url TEXT, tries INTEGER, body TEXT);
@@ -95,7 +96,9 @@ _ROBOTS: dict[str, urllib.robotparser.RobotFileParser | None] = {}
 def _http(url: str, limit: int = 1_500_000, timeout: float = 20.0) -> bytes:
     if not url.startswith(("https://", "http://")):
         raise ValueError("not a web address")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "he,en"})
+    sec = urllib.parse.urlsplit(url).hostname == "www.sec.gov"     # the SEC asks bots to name a contact
+    ua = (os.environ.get("SEC_USER_AGENT") or UA) if sec else UA
+    req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept-Language": "he,en"})
     with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (http/https only)
         return r.read(limit)
 
@@ -154,7 +157,7 @@ def parse_feed(raw: bytes, name: str, country: str) -> list[dict]:
 
 def scan_feeds(http=_http, feeds=FEEDS, now: datetime | None = None, hours: int = 14) -> list[dict]:
     """New stories of the last hours from every feed, newest first. Feeds are read side by side."""
-    now = now or datetime.now(timezone.utc)
+    now, seen = now or datetime.now(timezone.utc), set()
 
     def one(f):
         name, url, country = f
@@ -167,6 +170,7 @@ def scan_feeds(http=_http, feeds=FEEDS, now: datetime | None = None, hours: int 
     with ThreadPoolExecutor(5) as ex:
         got = list(ex.map(one, feeds))
     print("writers: sites " + ", ".join(f"{n} {err or len(items)}" for n, err, items in got), flush=True)
+    got = [(n, e, [i for i in l if not (i["key"] in seen or seen.add(i["key"]))]) for n, e, l in got]    # one story in two feeds
     items = [i for _, _, l in got for i in l if now - timedelta(hours=hours) <= i["ts"] <= now + timedelta(minutes=30)]
     return sorted(items, key=lambda i: i["ts"], reverse=True)
 
