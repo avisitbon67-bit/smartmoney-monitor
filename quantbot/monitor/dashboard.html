@@ -901,7 +901,7 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 .cmday{align-self:center;font-size:12px;font-weight:700;color:var(--sub)}
 .cmp{display:grid;grid-template-columns:36px minmax(0,1fr);gap:9px;align-items:start}
 .cmav{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;background:#64789d}
-.cmav svg{width:20px;height:20px}.cmav.k-macro{background:#1c6fd6}.cmav.k-tech{background:#3f4fd0}.cmav.k-israel{background:#0a3d91}.cmav.k-energy{background:#a85f0c}.cmav.k-health{background:#0b7a69}.cmav.k-money{background:#34435f}.cmav.own{background:#8a6d45}
+.cmav svg{width:20px;height:20px}.cmav.k-macro{background:#1c6fd6}.cmav.k-tech{background:#3f4fd0}.cmav.k-israel{background:#0a3d91}.cmav.k-energy{background:#a85f0c}.cmav.k-health{background:#0b7a69}.cmav.k-money{background:#34435f}.cmav.k-scan{background:#0b1f4a}.cmav.own{background:#8a6d45}
 .cmb{background:#fff;border-radius:6px 16px 16px 16px;padding:9px 12px 5px;box-shadow:0 2px 8px #26427017;overflow-wrap:anywhere}
 [dir=rtl] .cmb{border-radius:16px 6px 16px 16px}
 .cmp.me .cmb{background:#dbe8ff}.cmp.hid .cmb{background:#fde8ec}
@@ -2059,7 +2059,7 @@ function termsView(){
   <h3>12. פרטיות</h3><p>האפליקציה שומרת על המכשיר העדפות כגון התיק האישי והגדרות הנגישות. מנויים מחוברים: פרטי ההתחברות והתיק האישי נשמרים בשרת מאובטח לצורך מתן השירות בלבד, ואינם מועברים לצדדים שלישיים למעט ספקי השירות הדרושים להפעלתו.</p>
   <h3>13. שינויים בתנאים ובשירות</h3><p>המפעיל רשאי לשנות את התנאים, את המדורים ואת השירות מעת לעת. הנוסח המחייב הוא הנוסח המופיע באפליקציה בעת השימוש.</p>
   <h3>14. דין וסמכות שיפוט</h3><p>על תנאים אלה יחולו דיני מדינת ישראל, וסמכות השיפוט הבלעדית נתונה לבתי המשפט המוסמכים במחוז תל אביב-יפו.</p>
-  <h3>15. קהילת המנויים</h3><p>ההודעות בקהילה הן דעות של מנויים ושל כתבים אוטומטיים (בינה מלאכותית). הן אינן ייעוץ השקעות או המלצה, והמפעיל אינו בודק אותן מראש ואינו אחראי לתוכנן. אסור לפרסם תוכן פוגעני, מטעה או בלתי חוקי, פרטים אישיים של אחרים, פרסומות, קישורים או תוכן שנועד להשפיע על שער של נייר ערך. אפשר לדווח על הודעה ולחסום כותב מתוך האפליקציה. המפעיל רשאי להסתיר או למחוק הודעות ולהשהות משתמשים שמפרים את הכללים. הכינוי וההודעות גלויים לכל המנויים, נשמרים בשרת עד 90 יום ונמחקים עם מחיקת החשבון.</p>
+  <h3>15. קהילת המנויים</h3><p>ההודעות בקהילה הן דעות של מנויים, הודעות של כתבים אוטומטיים (בינה מלאכותית) ותוצאות של סורק אוטומטי שבודק תנאים קבועים. הן אינן ייעוץ השקעות או המלצה, והמפעיל אינו בודק אותן מראש ואינו אחראי לתוכנן. אסור לפרסם תוכן פוגעני, מטעה או בלתי חוקי, פרטים אישיים של אחרים, פרסומות, קישורים או תוכן שנועד להשפיע על שער של נייר ערך. אפשר לדווח על הודעה ולחסום כותב מתוך האפליקציה. המפעיל רשאי להסתיר או למחוק הודעות ולהשהות משתמשים שמפרים את הכללים. הכינוי וההודעות גלויים לכל המנויים, נשמרים בשרת עד 90 יום ונמחקים עם מחיקת החשבון.</p>
   <h3>16. יצירת קשר</h3><p>לשאלות ולפניות: avisitbon67@gmail.com</p></article>`;
 }
 function a11yStmtView(){
@@ -3579,13 +3579,13 @@ new MutationObserver(()=>{ const b=$("#install"); if (b) b.hidden = !deferred; }
    Paying members talk to each other, and the AI desks share how the market reads to them, opportunities and setups.
    The database decides who reads and writes (supabase/migrations/*_community.sql); this is only the window.
    Without members mode (the demo file) the same window works on sample posts kept in memory. */
-const CM_KIND = {chat:"שיחה", mood:"תחושת שוק", idea:"הזדמנות", setup:"סט אפ"};
-const CM_TABS = [["all","הכול"],["ai","הכתבים"],["idea","הזדמנויות"],["setup","סט אפים"]];
+const CM_KIND = {chat:"שיחה", mood:"תחושת שוק", learn:"מושג", scan:"סורק", idea:"רעיון", setup:"סט אפ"};
+const CM_TABS = [["all","הכול"],["ai","הכתבים"],["scan","הסורק"],["setup","סט אפים"],["idea","רעיונות"]];
 const CM_HINT = {chat:"מה אתם רואים בשוק?", idea:"איזו מניה, ולמה היא מעניינת עכשיו?", setup:"כתבו סימול, למשל $NVDA, וגרף נרות יצורף לבד"};
 const CM_ERR = [["refused_link","אי אפשר לשלוח קישורים, מספרי טלפון או הזמנות לקבוצות."],["too_fast","יותר מדי הודעות בדקה אחת. נסו שוב עוד רגע."],["too_many","הגעתם למכסת ההודעות להיום."],
   ["repeat","כבר שלחתם את ההודעה הזאת."],["suspended","החשבון שלכם מושהה מכתיבה בקהילה. לשאלות: avisitbon67@gmail.com"],["nick_taken","הכינוי תפוס. בחרו כינוי אחר."],["nick_reserved","הכינוי הזה שמור. בחרו כינוי אחר."],
   ["bad_nick","כינוי באורך 2 עד 20 תווים: אותיות, מספרים ורווחים."],["no_plan","הקהילה פתוחה למנויים."]];
-const CM_IC = {chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>', min:'<path d="M6 9l6 6 6-6"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', heart:'<path d="M12 20s-7-4.600-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.400-7 10-7 10z"/>',
+const CM_IC = {scan:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M7.500 11.500l2-2 1.500 1.500 2.500-3"/>', chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>', min:'<path d="M6 9l6 6 6-6"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', heart:'<path d="M12 20s-7-4.600-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.400-7 10-7 10z"/>',
   reply:'<path d="M14 7l5 5-5 5M19 12H9a5 5 0 0 0-5 5"/>', more:'<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>', send:'<path d="M20 12H5M11 6l-6 6 6 6"/>'};
 const cmSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${CM_IC[k]}</svg>`;
 const CM = {open:false, uid:null, nick:null, ready:false, posts:null, refs:{}, likes:new Set(), blocks:0, f:"all", lim:60, reply:null, kind:"chat", menu:null, sure:null, info:false, err:"", busy:false, unread:0, ch:null, at:0, seq:0};
@@ -3594,7 +3594,7 @@ const cmMe = () => MEMBERS ? (session ? session.user.id : null) : "me";
 const cmErr = e => { const m = String((e && e.message) || e || ""), r = CM_ERR.find(([k]) => m.includes(k)); return r ? r[1] : "הפעולה לא הצליחה. נסו שוב."; };
 const cmState = () => MEMBERS && !session ? "guest" : LEVEL < 1 && !OWNER ? "locked" : !CM.ready ? "wait" : !CM.nick ? "join" : "chat";
 const cmSeenKey = () => "lord_cm_seen_" + (cmMe() || "");
-const cmMatch = p => CM.f === "all" || (CM.f === "ai" ? p.role === "ai" : p.kind === CM.f);
+const cmMatch = p => CM.f === "all" || (CM.f === "ai" ? p.role === "ai" && p.writer !== "scan" : p.kind === CM.f);
 /* the account changed, or the plan: start again. Otherwise only count what is new for the bubble */
 async function cmSync(){
   if (!MEMBERS && !cmDemo()) return;                                       // no community on a private panel
@@ -3628,7 +3628,7 @@ async function cmLoad(bottom){
   if (cmDemo()) { CM.posts = cmDemo().filter(cmMatch).slice(-CM.lim); CM.refs = Object.fromEntries(cmDemo().map(p => [p.id, p])); }
   else {
     let q = sb.from("community_posts").select("*").order("id", {ascending:false}).limit(CM.lim);
-    if (CM.f === "ai") q = q.eq("role", "ai"); else if (CM.f !== "all") q = q.eq("kind", CM.f);
+    if (CM.f === "ai") q = q.eq("role", "ai").neq("writer", "scan"); else if (CM.f !== "all") q = q.eq("kind", CM.f);
     const r = await q; if (n !== CM.seq) return;
     if (r.error) { if (!CM.posts) { CM.err = "ההודעות לא נטענו. בדקו את החיבור לאינטרנט."; cmFoot(); } return; }
     const posts = r.data.reverse(), ids = posts.map(p => p.id), have = new Set(ids), miss = posts.map(p => p.reply_to).filter(i => i && !have.has(i));
@@ -3655,20 +3655,19 @@ const cmText = t => esc(t).replace(/(\$)?(?<![A-Za-z&#])([A-Z]{1,5}(?:-[A-Z])?)(
 const cmHue = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 function cmPost(p){
   const ai = p.role === "ai", mine = !ai && p.user_id === cmMe(), d = ai && p.data || null, own = p.role === "owner", re = p.reply_to && CM.refs[p.reply_to], w = new Date(p.created_at);
-  const av = ai ? `<span class="cmav k-${esc(p.writer)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[p.writer] || DESK_IC.money}</svg></span>`
+  const av = ai ? `<span class="cmav k-${esc(p.writer)}"><svg viewBox="0 0 24 24" aria-hidden="true">${p.writer === "scan" ? CM_IC.scan : DESK_IC[p.writer] || DESK_IC.money}</svg></span>`
     : `<span class="cmav ${own ? "own" : ""}" ${own ? "" : `style="background:hsl(${cmHue(p.nick)} 42% 40%)"`} aria-hidden="true">${esc(p.nick.trim().charAt(0).toUpperCase())}</span>`;
   const b = (k, l, c) => `<button data-cm="${k}" data-id="${p.id}" class="${c || ""}">${l}</button>`;
   const menu = CM.menu !== p.id ? "" : `<div class="cmm">${CM.sure ? `<span style="width:100%;font-size:14px">${CM.sure === "del" ? "למחוק את ההודעה? אי אפשר לשחזר אותה." : CM.sure === "ban" ? "להשהות את הכותב מכתיבה ל-7 ימים?" : "לא תראו יותר הודעות של " + esc(p.nick) + "."}</span>${b("sure", CM.sure === "del" ? "כן, למחוק" : CM.sure === "ban" ? "כן, להשהות" : "חסימה", "del")}${b("menu", "ביטול")}`
     : (mine || OWNER ? b("del", "מחיקה", "del") : "") + (mine ? "" : b("rep", "דיווח על ההודעה")) + (mine || ai || own ? "" : b("blk", "חסימת הכותב"))
       + (OWNER && !ai && !mine ? b("ban", "השהיה ל-7 ימים", "del") + b("unban", "ביטול השהיה") : "") + (OWNER && (p.hidden || p.reports > 0) ? b("clr", "ההודעה תקינה") : "")}</div>`;
   return `<article class="cmp ${mine ? "me" : ""} ${p.hidden ? "hid" : ""}" id="cmp${p.id}">${av}<div class="cmb">
-    <div class="cmn"><b>${esc(p.nick)}</b>${ai ? `<i>${["tech","energy","money"].includes(p.writer) ? "כתבת" : "כתב"} AI</i>` : own ? '<i class="own">בעלים</i>' : ""}${p.kind !== "chat" ? `<span class="cmk ${esc(p.kind)}">${CM_KIND[p.kind] || ""}</span>` : ""}<time class="num">${hhmm(w, "Asia/Jerusalem")}</time></div>
+    <div class="cmn"><b>${esc(p.nick)}</b>${ai ? `<i>${p.writer === "scan" ? "אוטומטי" : ["tech","energy","money"].includes(p.writer) ? "כתבת AI" : "כתב AI"}</i>` : own ? '<i class="own">בעלים</i>' : ""}${p.kind !== "chat" && p.kind !== "scan" ? `<span class="cmk ${esc(p.kind)}">${CM_KIND[p.kind] || ""}</span>` : ""}<time class="num">${hhmm(w, "Asia/Jerusalem")}</time></div>
     ${p.hidden ? `<div class="cmerr">${mine ? "ההודעה הוסתרה אחרי דיווחים ונמצאת בבדיקה." : "הוסתרה אחרי דיווחים של 3 מנויים."}</div>` : OWNER && p.reports > 0 ? `<div class="cmerr">דיווחים: ${p.reports}</div>` : ""}
     ${re ? `<button class="cmq" data-cm="goto" data-id="${re.id}"><b>${esc(re.nick)}:</b> ${esc(re.body.slice(0, 90))}</button>` : ""}
     ${d && d.t ? `<h3 dir="rtl">${esc(d.t)}</h3>` : ""}<p dir="${/[א-ת]/.test(p.body) ? "rtl" : "auto"}">${cmText(p.body)}</p>
     ${cmSym(p) ? `<button class="cmch" data-cm="big" data-id="${p.id}" aria-label="הגדלת גרף הנרות של ${esc(cmSym(p))}">${CMH[p.id] || '<span class="cap">טוען גרף…</span>'}</button>` : ""}
-    ${d ? `<div class="cmset">${d.conf ? `<div><b class="pos">מה יחזק:</b> ${esc(d.conf)}</div>` : ""}${d.inv ? `<div><b class="neg">מה יבטל:</b> ${esc(d.inv)}</div>` : ""}</div>
-      <div class="cmsrc">${d.sym ? cmTk(d.sym) : ""}${d.url ? `<a href="${esc(webUrl(d.url))}" target="_blank" rel="noopener">מקור: ${esc(d.src)} ↗</a>` : d.src ? `<span>מקור: ${esc(d.src)}</span>` : ""}</div>` : ""}
+    ${d && d.hits ? `<div class="cmset">${d.hits.map(h => `<div><b class="pos" aria-hidden="true">✓</b> ${esc(h)}</div>`).join("")}</div><div class="cmsrc"><span>סריקה אוטומטית. לא דעה ולא המלצה.</span></div>` : ""}
     <div class="cma"><button data-cm="like" data-id="${p.id}" class="${CM.likes.has(p.id) ? "on" : ""}" aria-pressed="${CM.likes.has(p.id)}" aria-label="אהבתי">${cmSvg("heart")}${p.likes || ""}</button><button data-cm="reply" data-id="${p.id}" aria-label="תגובה אל ${esc(p.nick)}">${cmSvg("reply")}</button><button class="mo" data-cm="menu" data-id="${p.id}" aria-label="עוד פעולות" aria-expanded="${CM.menu === p.id}">${cmSvg("more")}</button></div>${menu}
   </div></article>`;
 }
@@ -3691,12 +3690,12 @@ function cmFoot(){
   $("#cmta").placeholder = CM_HINT[CM.kind]; $("#cmsend").disabled = CM.busy;
 }
 const CM_RULES = `<ul><li>כותבים בכבוד. בלי קללות, הסתה או פרטים אישיים של אחרים.</li><li>דעה היא דעה. לא מבטיחים רווחים ולא לוחצים על אחרים לקנות או למכור.</li><li>יש לכם החזקה במניה שאתם כותבים עליה? תגידו.</li>
-  <li>בלי קישורים, מספרי טלפון או הזמנות לקבוצות.</li><li>הכתבים הם AI. הם משתפים לאורך יום המסחר, עלולים לטעות, ולא עונים לתגובות.</li><li>שום דבר כאן אינו ייעוץ השקעות.</li></ul>`;
+  <li>בלי קישורים, מספרי טלפון או הזמנות לקבוצות.</li><li>הכתבים הם AI. הם מדברים על השוק ומסבירים מושגים, לא בוחרים מניות, עלולים לטעות ולא עונים לתגובות.</li><li>הסורק בודק אוטומטית את אותם 5 תנאים בכל המניות שבמעקב. הופעה של מניה אינה דעה עליה ואינה המלצה.</li><li>שום דבר כאן אינו ייעוץ השקעות.</li></ul>`;
 function cmDraw(){
   const w = $("#cm"), st = cmState();
   const head = `<div class="cmh" id="cmh"><h2>הקהילה<small>מנויים וכתבי AI</small></h2>${st === "chat" ? `<button data-cm="info" aria-label="כללי הקהילה" aria-pressed="${CM.info}">${cmSvg("info")}</button>` : ""}<button data-cm="close" aria-label="מזעור הקהילה">${cmSvg("min")}</button></div>`;
   let body;
-  if (st === "guest" || st === "locked") body = `<div class="cmw"><h3>המקום של המנויים לדבר על השוק</h3><p>מחליפים רעיונות עם מנויים אחרים, וקוראים מה הכתבים מרגישים מהשוק, אילו הזדמנויות מצאו ברשת ואילו סט אפים הם רואים בנתונים.</p><p><b>הקהילה פתוחה לכל מסלול בתשלום.</b></p><button class="cta" data-cm="plans">${st === "guest" ? "הרשמה או התחברות" : "למסלולים"}</button></div>`;
+  if (st === "guest" || st === "locked") body = `<div class="cmw"><h3>המקום של המנויים לדבר על השוק</h3><p>מחליפים רעיונות עם מנויים אחרים, וקוראים מה הכתבים מרגישים מהשוק ומה מצא הסורק האוטומטי, עם גרף נרות.</p><p><b>הקהילה פתוחה לכל מסלול בתשלום.</b></p><button class="cta" data-cm="plans">${st === "guest" ? "הרשמה או התחברות" : "למסלולים"}</button></div>`;
   else if (st === "wait") body = '<div class="cmw"><div class="empty">טוען…</div></div>';
   else if (st === "join") body = `<form class="cmw" id="cmjoin"><h3>איך יקראו לכם בקהילה?</h3><p>המנויים האחרים יראו רק את הכינוי, לא את השם המלא, הטלפון או המייל.</p>${CM.err ? `<div class="msg err" role="alert">${esc(CM.err)}</div>` : ""}
     <label class="fld"><span>כינוי</span><input name="nick" id="cmnick" required minlength="2" maxlength="20" autocomplete="off"></label>${CM_RULES}<button class="cta" ${CM.busy ? "disabled" : ""}>מסכימים לכללים ומצטרפים</button></form>`;
@@ -3768,7 +3767,7 @@ async function cmSend(){
    TradingView's open-source library, loaded only then. The levels are the 30-day low and high on the day of the post,
    and an arrow marks that day, so everyone sees what happened since. */
 const CMC = {}, CMC_UP = "#089981", CMC_DN = "#f23645";
-const cmSym = p => p.kind !== "setup" && p.kind !== "idea" ? null : p.role === "ai" ? (p.data || {}).sym || null
+const cmSym = p => !["setup","idea","scan"].includes(p.kind) ? null : p.role === "ai" ? (p.data || {}).sym || null
   : (p.body.match(/\$[A-Z]{1,5}(?:-[A-Z])?(?![A-Za-z])/g) || []).map(s => s.slice(1))[0] || (p.body.match(/(?<![A-Za-z])[A-Z]{2,5}(?:-[A-Z])?(?![A-Za-z])/g) || []).find(cmTracked) || null;
 async function cmBars(sym){                                                 // [{d, o, h, l, c, v}] or null
   if (CMC[sym] && Date.now() - CMC[sym].at < 1800000) return CMC[sym].bars;
@@ -3897,7 +3896,7 @@ const PLAN_TOUR = {
   1:[{tab:"news", t:"חדשות מלאות", p:"כל הידיעות, עם הפרטים והמספרים, בלי כתבות מגזין. ידיעה על מניה שבתיק שלכם מודגשת."},
      {tab:"videos", t:"סרטונים", p:"סרטוני הניתוח של אבי. לחיצה על סרטון מנגנת אותו, ואפשר לעבור למסך מלא."},
      {tab:"analyses", t:"ניתוחים", p:"ניתוחים גרפיים של אבי על מניות, מדדים ומטבעות. לחיצה על ניתוח מגדילה אותו."},
-     {tab:"overview", s:["#cmfab"], t:"הקהילה", p:"החלון הצף של המנויים. מחליפים רעיונות, וקוראים את תחושות השוק, ההזדמנויות והסט אפים של הכתבים. הוא נשאר פתוח גם כשעוברים בין מדורים."}],
+     {tab:"overview", s:["#cmfab"], t:"הקהילה", p:"החלון הצף של המנויים. מחליפים רעיונות, קוראים את תחושת השוק של הכתבים ורואים מה מצא הסורק האוטומטי. הוא נשאר פתוח גם כשעוברים בין מדורים."}],
   2:[{tab:"insiders", t:"בעלי עניין", p:"קניות ומכירות של מנהלים ודירקטורים בחברה שלהם (Form 4), סיכום לפי חברה וציון. קנייה של מנכ״ל או קנייה של כמה מנהלים יחד היא סימן שכדאי לשים לב אליו."}],
   3:[{tab:"overview", s:['section[aria-label="מרכז התראות"]'], t:"מרכז התראות", p:"כל ההתראות של הכסף החכם במקום אחד, עם חשיבות לכל אחת. מתחת: דירוג החברות לפי הציון המשולב ומפת חום."},
      {tab:"inst", t:"מוסדיים", p:"קרנות גדולות שמגדילות או מקטינות החזקות (13F), ודיווחים על מעבר של 5% (13D/13G)."},

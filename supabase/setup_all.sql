@@ -173,11 +173,11 @@ create table if not exists public.community_posts (
   id         bigint generated always as identity primary key,
   user_id    uuid references auth.users(id) on delete cascade,      -- null: an AI desk
   role       text not null default 'member' check (role in ('member', 'owner', 'ai')),
-  writer     text check (writer in ('macro', 'tech', 'israel', 'energy', 'health', 'money')),
+  writer     text check (writer in ('macro', 'tech', 'israel', 'energy', 'health', 'money', 'scan')),
   nick       text not null,
-  kind       text not null default 'chat' check (kind in ('chat', 'mood', 'idea', 'setup')),
+  kind       text not null default 'chat' check (kind in ('chat', 'mood', 'learn', 'scan', 'idea', 'setup')),
   body       text not null check (char_length(body) between 1 and 1000),
-  data       jsonb,                                                 -- AI posts: {t, see, conf, inv, sym, src, url}
+  data       jsonb,                                                 -- scanner posts: {t, hits, of, sym, lv}; learn posts: {t}
   reply_to   bigint references public.community_posts(id) on delete set null,
   slot       text unique,                                           -- AI posts: one per time slot, even if a run repeats
   likes      int not null default 0,
@@ -226,7 +226,7 @@ begin
   if auth.uid() is null or plan_level() < 1 then raise exception 'no_plan'; end if;
   if char_length(n) not between 2 and 20 or n !~ '^[A-Za-z0-9א-ת _''"״׳.-]+$' or community_refused(n) then raise exception 'bad_nick'; end if;
   -- nobody poses as the app, its owner or an AI desk
-  if not is_owner() and (n ~* '(lord|admin|support|מנהל|תמיכה|הנהלה|צוות|כתב|סיטבון|\mAI\M)'
+  if not is_owner() and (n ~* '(lord|admin|support|מנהל|תמיכה|הנהלה|צוות|כתב|סורק|סיטבון|\mAI\M)'
      or n in ('אורי', 'נועה', 'יונתן', 'תמר', 'דניאל', 'מיכל', 'אבי')) then raise exception 'nick_reserved'; end if;
   insert into community_members (user_id, nick) values (auth.uid(), n)
     on conflict (user_id) do update set nick = excluded.nick;

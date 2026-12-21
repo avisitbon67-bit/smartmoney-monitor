@@ -10,14 +10,13 @@ from quantbot.monitor import community as C
 
 CFG = SimpleNamespace(enabled=True, url="https://x.test", service_key="k")
 U = timezone.utc
-MOOD_AT, IDEA_AT, SETUP_AT = datetime(2026, 12, 21, 7, 5, tzinfo=U), datetime(2026, 12, 21, 9, 35, tzinfo=U), datetime(2026, 12, 21, 12, 10, tzinfo=U)
+MOOD_AT, LEARN_AT, SCAN_AT = datetime(2026, 12, 21, 7, 5, tzinfo=U), datetime(2026, 12, 21, 9, 35, tzinfo=U), datetime(2026, 12, 21, 12, 10, tzinfo=U)
 CORE = {"indices": {"idx": [{"s": "^GSPC", "v": 6850.25, "pc": 0.0042}]}, "companies": {"JPM": {"sector": "financials", "title": "JPMorgan"}, "XOM": {"sector": "energy"}},
         "tech": {"JPM": {"close": 310.5, "trend": "up", "from_high": -0.012, "vol_ratio": 1.1}, "XOM": {"close": 100, "trend": "down", "from_high": -0.3}},
         "insider_summary": {"JPM": {"n_buyers": 3}}}
 NEWS = [{"h": "הרחבת מפעלים", "url": "https://t.me/x/1", "art": {"k": "tech", "st": [{"t": "MU", "n": "מיקרון", "w": "x"}]}},
         {"h": "הרחבת מפעלים", "url": "https://site.test/a", "src": "CNBC", "art": {"k": "tech", "lead": "מיקרון מרחיבה ב-20 מיליארד.", "facts": [],
          "bs": [{"t": "LRCX", "n": "לאם", "w": "מוכרת ציוד", "d": "up"}], "st": []}}]
-GOOD = {"title": "ציוד לזיכרון", "text": "מסקרן אותי מי מוכר את הציוד.", "confirm": "הזמנות חדשות.", "invalidate": "דחייה של ההרחבה."}
 
 
 class Db:
@@ -68,23 +67,30 @@ class TestCommunity(unittest.TestCase):
         _, db, _ = run(MOOD_AT, lambda n: {"text": "מחיר יעד גבוה." if n == 1 else "מרגיש עצבני."})
         self.assertEqual(db.posted[0]["body"], "מרגיש עצבני.")                         # the second try was clean
 
-    def test_stock_and_source_come_from_the_code(self):
-        _, db, _ = run(IDEA_AT, {**GOOD, "sym": "FAKE", "url": "https://evil.test"})
-        d = db.posted[0]["data"]
-        self.assertEqual((db.posted[0]["kind"], d["sym"], d["url"], d["src"]), ("idea", "LRCX", "https://site.test/a", "CNBC"))
-        self.assertEqual(run(IDEA_AT, GOOD, Db([{"slot": "o", "data": {"sym": "LRCX"}}]))[1].posted, [])     # not the same stock again
-        _, db, asked = run(SETUP_AT, GOOD)
-        self.assertEqual((db.posted[0]["kind"], db.posted[0]["data"]["sym"], db.posted[0]["writer"]), ("setup", "JPM", "money"))
-        self.assertIn("3 בעלי עניין", asked[0])
-        self.assertIn("לשון נקבה", asked[0])
+    def test_desks_never_name_a_company(self):
+        for bad in ("מיקרון נראית לי חזקה.", "ולאם מעניינת.", "JPM במגמה.", "Jpmorgan הפתיעה."):
+            self.assertEqual(run(MOOD_AT, {"text": bad})[1].posted, [], bad)
+            self.assertEqual(run(LEARN_AT, {"text": bad})[1].posted, [], bad)
+        news = [{"h": "מיקרון עלתה", "tk": ["MU"]}, {"h": "מיקרון שוב"}, {"h": "הפד מחכה"}]
+        asked = []
+        C.run_community(CFG, CORE, NEWS + news, rest=Db(), call=lambda p, *a: asked.append(p) or {"text": "רגוע."}, now=MOOD_AT, key="k")
+        self.assertIn("הפד מחכה", asked[0]); self.assertNotIn("מיקרון", asked[0])
 
-    def test_setup_gets_candle_levels(self):
+    def test_learn_rotates_through_the_terms(self):
+        _, db, asked = run(LEARN_AT, {"text": "הסבר קצר."})
+        self.assertEqual(db.posted[0]["kind"], "learn")
+        self.assertIn(db.posted[0]["data"]["t"], [t[0] for t in C.TERMS])
+        self.assertTrue(all(t[1] in C.WR.WRITERS for t in C.TERMS))
+
+    def test_scanner_is_the_code_alone(self):
         k = {"o": [100] * 40, "h": [110] * 38 + [130, 130], "l": [95] * 10 + [90] + [96] * 29, "v": [1] * 40}
         self.assertEqual(C.levels({"k": k}), [90, 110])                                 # the last two bars do not move the levels
         self.assertIsNone(C.levels(None))
-        _, db, asked = run(SETUP_AT, {**GOOD, "invalidate": "ירידה מתחת לתמיכה ב-90."}, px=lambda s: {"c": [128.0], "k": k})
-        self.assertEqual(db.posted[0]["data"]["lv"], [90, 110])
-        self.assertIn("התנגדות 110.00", asked[0])
+        _, db, asked = run(SCAN_AT, {"text": "x"}, px=lambda s: {"k": k})
+        p = db.posted[0]
+        self.assertEqual((asked, p["writer"], p["nick"], p["data"]["sym"], len(p["data"]["hits"]), p["data"]["lv"]), ([], "scan", "הסורק", "JPM", 3, [90, 110]))
+        self.assertEqual(C.problems_of([p["body"], *p["data"]["hits"]], p["body"] + " ".join(p["data"]["hits"])), [])
+        self.assertEqual(run(SCAN_AT, None, Db([{"slot": "o", "data": {"sym": "JPM"}}]))[1].posted, [])          # not the same stock again; XOM meets nothing
 
     def test_sql_is_locked_down_and_in_the_one_paste_setup(self):
         root = Path(__file__).resolve().parents[1] / "supabase"
