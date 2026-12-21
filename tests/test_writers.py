@@ -60,6 +60,19 @@ class TestChecks(unittest.TestCase):
         self.assertEqual([(g["u"], g["by"]) for g in got], [("https://thumb.test/m.jpg", "Dana")])
 
 
+class TestRequest(unittest.TestCase):
+    def test_only_the_desk_model_is_forced(self):
+        sent = []
+        class R:
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def read(s): return json.dumps({"content": [{"type": "thinking"}, {"type": "tool_use", "input": {"i": 1}}]}).encode()
+        with mock.patch.object(W.urllib.request, "urlopen", lambda req, timeout=0: sent.append(json.loads(req.data)) or R()):
+            for m in (W.WRITE_MODEL, W.DESK_MODEL):
+                self.assertEqual(W.ask("x", W.ARTICLE_TOOL, "k", m), {"i": 1})
+        self.assertEqual([b["tool_choice"]["type"] for b in sent], ["auto", "tool"])
+
+
 class TestJob(unittest.TestCase):
     def setUp(self):
         self.st = MonitorStore(":memory:")

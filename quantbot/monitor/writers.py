@@ -186,12 +186,18 @@ def page_text(url: str, http=_http) -> str:
 
 # ---------------------------------------------------------------- the AI calls
 def ask(prompt: str, tool: dict, key: str, model: str, max_tokens: int = 4000) -> dict | None:
-    body = json.dumps({"model": model, "max_tokens": max_tokens, "tools": [tool], "tool_choice": {"type": "tool", "name": tool["name"]},
+    # the writing model refuses a forced tool ("tool_choice: type tool is not supported"): it is asked in words instead
+    forced = model == DESK_MODEL
+    if not forced:
+        prompt += f"\n\nהחזר את התשובה אך ורק בקריאה אחת לכלי {tool['name']}, בלי טקסט נוסף."
+        max_tokens = max(max_tokens, 10000)                # room for its thinking before the answer
+    body = json.dumps({"model": model, "max_tokens": max_tokens, "tools": [tool],
+                       "tool_choice": {"type": "tool", "name": tool["name"]} if forced else {"type": "auto"},
                        "messages": [{"role": "user", "content": prompt}]}).encode()
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
         "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310
+        with urllib.request.urlopen(req, timeout=180) as r:  # noqa: S310
             js = json.loads(r.read())
     except urllib.error.HTTPError as exc:       # the reply names the problem; it never holds the key
         print(f"writers: {model} HTTP {exc.code} {exc.read()[:200].decode('utf-8', 'replace')}", flush=True)
@@ -199,7 +205,11 @@ def ask(prompt: str, tool: dict, key: str, model: str, max_tokens: int = 4000) -
     except Exception as exc:  # noqa: BLE001
         print(f"writers: {model} {type(exc).__name__}", flush=True)
         return None
-    return next((b.get("input") for b in js.get("content", []) if b.get("type") == "tool_use"), None)
+    got = next((b.get("input") for b in js.get("content", []) if b.get("type") == "tool_use"), None)
+    if tool["name"] == "article":
+        u = js.get("usage") or {}
+        print(f"writers: {model} {'article' if got else 'no article'} ({js.get('stop_reason')}), tokens {u.get('input_tokens')} in, {u.get('output_tokens')} out", flush=True)
+    return got
 
 
 def _obj(props: dict, req: list[str] | None = None) -> dict:
@@ -499,6 +509,10 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
     store.db.execute("DELETE FROM articles WHERE created < ?", ((now - timedelta(days=21)).isoformat(),))
     store.db.commit()
     ok = sum(1 for r in rows if not r["tries"])
+    for i, a in done:
+        if a:
+            print(f"writers:   {i['writer']} | {i['src']} | {a['h']} | {len(a['facts'])} sentences | "
+                  f"{','.join(s['t'] or '-' for s in a['st'])} | bottleneck {','.join(s['t'] or '-' for s in a['bs']) or 'none'}", flush=True)
     print(f"writers: {ok} articles ({sum(1 for r in rows if not r['tries'] and r['web'])} from the sites), {len(rows) - ok} failed, "
           f"{sum(1 for _, a in done if a and a['img'])} with a photo, {n_all + ok} today", flush=True)
     return ok
