@@ -81,6 +81,28 @@ class YFinancePrices:
                     out[s] = (float(c.iloc[-1]), pd.Timestamp(c.index[-1]).isoformat())
         return out
 
+    def day_quote(self, symbols: list[str]) -> dict[str, tuple[float, float]]:
+        """Yahoo's own last price and previous close per symbol (the chart's meta for today's range), the numbers its
+        quote page shows. A futures contract's previous close is its last settlement, which a batch of daily bars can
+        miss (a roll to the next contract, a missing Friday bar), and then the day change came out several % off."""
+        import yfinance as yf  # lazy
+        from concurrent.futures import ThreadPoolExecutor
+
+        def one(s):
+            try:
+                t = yf.Ticker(s)
+                t.history(period="1d", interval="5m", prepost=True)
+                m = t.get_history_metadata() or {}
+                px, pc = m.get("regularMarketPrice"), m.get("chartPreviousClose") or m.get("previousClose")
+                if px and pc:
+                    return s, (float(px), float(pc))
+            except Exception:  # noqa: BLE001
+                pass
+            return s, None
+
+        with ThreadPoolExecutor(8) as ex:
+            return {s: v for s, v in ex.map(one, symbols) if v}
+
     def intraday(self, symbols: list[str], points: int = 48) -> dict[str, list[float]]:
         """The latest session's 15-minute closes per symbol, thinned to at most ``points`` values (mini charts on the home screen)."""
         import yfinance as yf  # lazy

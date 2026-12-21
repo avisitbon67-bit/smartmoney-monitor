@@ -49,3 +49,17 @@ def test_free_price_list_has_price_and_change_only():
     files = tier_files(parts)
     assert files["free/wpx.json"] == {"ABC": [12.5, 0.01]}
     assert "pro/wide/A.json" in files
+
+
+class WithDayQuote(FakePrices):
+    def day_quote(self, symbols):
+        return {"NQ=F": (101.0, 100.0)}          # Yahoo's own price and previous close (the settlement)
+
+
+def test_day_change_uses_yahoos_previous_close():
+    store = MonitorStore(":memory:")
+    job_indices(store, None, WithDayQuote())
+    nq = next(r for r in indices_block(store)["fut"] if r["s"] == "NQ=F")
+    assert round(nq["pc"], 4) == 0.01              # not 110 vs 100 from the daily bars
+    es = next(r for r in indices_block(store)["fut"] if r["s"] == "ES=F")
+    assert round(es["pc"], 4) == 0.1               # no quote: the daily bars stay
