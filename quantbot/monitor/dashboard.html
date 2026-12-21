@@ -927,6 +927,15 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 .cmw{padding:22px 18px;overflow-y:auto;flex:1}.cmw h3{margin:0 0 8px;font-size:20px;font-weight:800}.cmw p{margin:0 0 14px;line-height:1.6;font-size:15px}.cmw ul{margin:0 0 16px;padding-inline-start:20px;line-height:1.6;font-size:14.5px}.cmw li{margin-bottom:5px}
 html.a11y-big .cml,html.a11y-big .cmw{zoom:1.15}html.a11y-bigger .cml,html.a11y-bigger .cmw{zoom:1.3}
 html.a11y-contrast .cmb{border:1px solid #1a2440;background:#fff!important}
+.cmch{all:unset;cursor:pointer;display:block;width:100%;margin:8px 0 2px;border:1px solid #d5e1f1;border-radius:12px;background:#fff;overflow:hidden}.cmch:focus-visible{outline:3px solid #0959e8}
+.cmch .cap{display:flex;gap:6px;padding:7px 10px 3px;font-size:12.5px;color:var(--sub)}.cmch .cap b{color:var(--ink)}.cmch .cap span{margin-inline-start:auto;color:#0549de;font-weight:700}
+.cm .cmch svg,.cmbig .ch>svg{display:block;width:100%;height:auto;stroke-width:initial;stroke:none;fill:none;font-family:Arial,sans-serif}
+.cmbig{position:fixed;inset:0;z-index:90;background:#0b143080;display:grid;place-items:center;padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}
+.cmbig .bx{width:min(980px,100%);height:min(640px,100%);display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:20px;box-shadow:0 24px 60px #0b1f4a80}
+.cmbig .cmh{cursor:default;touch-action:auto}.cmbig .cmh svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.cmbig .ohl{display:flex;gap:10px;flex-wrap:wrap;padding:8px 12px;font-size:13px;color:var(--sub)}.cmbig .ch{flex:1;min-height:0;direction:ltr}
+.cmbig .ft{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 12px 2px}.cmbig .rg{display:flex;gap:5px}.cmbig .ft button{all:unset;cursor:pointer;padding:9px 12px;border-radius:10px;font-size:13.5px;font-weight:700;color:var(--tab);background:var(--pill)}
+.cmbig .ft button.on{background:#0549de;color:#fff}.cmbig .ft .sp{margin-inline-start:auto;color:#0549de}.cmbig .cmdis{padding:0 12px 10px}
 </style>
 </head>
 <body>
@@ -3572,7 +3581,7 @@ new MutationObserver(()=>{ const b=$("#install"); if (b) b.hidden = !deferred; }
    Without members mode (the demo file) the same window works on sample posts kept in memory. */
 const CM_KIND = {chat:"שיחה", mood:"תחושת שוק", idea:"הזדמנות", setup:"סט אפ"};
 const CM_TABS = [["all","הכול"],["ai","הכתבים"],["idea","הזדמנויות"],["setup","סט אפים"]];
-const CM_HINT = {chat:"מה אתם רואים בשוק?", idea:"איזו מניה, ולמה היא מעניינת עכשיו?", setup:"איזו מניה, מה רואים בה, ומה יבטל את הרעיון?"};
+const CM_HINT = {chat:"מה אתם רואים בשוק?", idea:"איזו מניה, ולמה היא מעניינת עכשיו?", setup:"כתבו סימול, למשל $NVDA, וגרף נרות יצורף לבד"};
 const CM_ERR = [["refused_link","אי אפשר לשלוח קישורים, מספרי טלפון או הזמנות לקבוצות."],["too_fast","יותר מדי הודעות בדקה אחת. נסו שוב עוד רגע."],["too_many","הגעתם למכסת ההודעות להיום."],
   ["repeat","כבר שלחתם את ההודעה הזאת."],["suspended","החשבון שלכם מושהה מכתיבה בקהילה. לשאלות: avisitbon67@gmail.com"],["nick_taken","הכינוי תפוס. בחרו כינוי אחר."],["nick_reserved","הכינוי הזה שמור. בחרו כינוי אחר."],
   ["bad_nick","כינוי באורך 2 עד 20 תווים: אותיות, מספרים ורווחים."],["no_plan","הקהילה פתוחה למנויים."]];
@@ -3657,6 +3666,7 @@ function cmPost(p){
     ${p.hidden ? `<div class="cmerr">${mine ? "ההודעה הוסתרה אחרי דיווחים ונמצאת בבדיקה." : "הוסתרה אחרי דיווחים של 3 מנויים."}</div>` : OWNER && p.reports > 0 ? `<div class="cmerr">דיווחים: ${p.reports}</div>` : ""}
     ${re ? `<button class="cmq" data-cm="goto" data-id="${re.id}"><b>${esc(re.nick)}:</b> ${esc(re.body.slice(0, 90))}</button>` : ""}
     ${d && d.t ? `<h3 dir="rtl">${esc(d.t)}</h3>` : ""}<p dir="${/[א-ת]/.test(p.body) ? "rtl" : "auto"}">${cmText(p.body)}</p>
+    ${cmSym(p) ? `<button class="cmch" data-cm="big" data-id="${p.id}" aria-label="הגדלת גרף הנרות של ${esc(cmSym(p))}">${CMH[p.id] || '<span class="cap">טוען גרף…</span>'}</button>` : ""}
     ${d ? `<div class="cmset">${d.conf ? `<div><b class="pos">מה יחזק:</b> ${esc(d.conf)}</div>` : ""}${d.inv ? `<div><b class="neg">מה יבטל:</b> ${esc(d.inv)}</div>` : ""}</div>
       <div class="cmsrc">${d.sym ? cmTk(d.sym) : ""}${d.url ? `<a href="${esc(webUrl(d.url))}" target="_blank" rel="noopener">מקור: ${esc(d.src)} ↗</a>` : d.src ? `<span>מקור: ${esc(d.src)}</span>` : ""}</div>` : ""}
     <div class="cma"><button data-cm="like" data-id="${p.id}" class="${CM.likes.has(p.id) ? "on" : ""}" aria-pressed="${CM.likes.has(p.id)}" aria-label="אהבתי">${cmSvg("heart")}${p.likes || ""}</button><button data-cm="reply" data-id="${p.id}" aria-label="תגובה אל ${esc(p.nick)}">${cmSvg("reply")}</button><button class="mo" data-cm="menu" data-id="${p.id}" aria-label="עוד פעולות" aria-expanded="${CM.menu === p.id}">${cmSvg("more")}</button></div>${menu}
@@ -3670,7 +3680,7 @@ function cmList(bottom){
   const html = !CM.posts ? '<div class="empty">טוען…</div>' : !CM.posts.length ? `<div class="empty">${CM.f === "all" ? "עוד אין הודעות. תהיו הראשונים לכתוב." : "עוד אין הודעות מהסוג הזה."}</div>`
     : (CM.posts.length >= CM.lim ? '<button class="cmold" data-cm="old">הודעות קודמות</button>' : "") + CM.posts.map(p => { const k = dayOf(p), h = k !== day ? `<div class="cmday">${k === today ? "היום" : k}</div>` : ""; day = k; return h + cmPost(p); }).join("");
   if (L._h === html && !bottom) return;
-  L.innerHTML = L._h = html;
+  L.innerHTML = L._h = html; setTimeout(cmCharts, 0);
   L.scrollTop = bottom || near ? L.scrollHeight : bottom === null ? L.scrollHeight - fromEnd : L.scrollTop;
 }
 function cmFoot(){
@@ -3710,6 +3720,7 @@ async function cmAct(k, id, el){
   const p = id && (CM.posts || []).find(x => x.id === id), demo = cmDemo();
   const run = async (pr, f) => { if (demo) { f && f(); return true; } const r = await pr(); if (r.error) { CM.err = cmErr(r.error); cmFoot(); return false; } return true; };
   if (k === "close") cmToggle(false);
+  else if (k === "big") cmBig(id);
   else if (k === "plans") { tab = MEMBERS && !session ? "account" : "plans"; cmToggle(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0, 0); view(); }
   else if (k === "info") { CM.info = !CM.info; cmDraw(); }
   else if (k === "tab") { CM.f = el.dataset.k; CM.lim = 60; CM.posts = null; cmDraw(); cmLoad(true); }
@@ -3752,6 +3763,87 @@ async function cmSend(){
   if (CM.f !== "all") { CM.f = "all"; CM.posts = null; cmDraw(); }
   cmLoad(true);
 }
+/* ---------- the candle chart of a setup or an opportunity ----------
+   In the message: a still picture of the last ~60 days. A tap opens the full chart (zoom, scroll, crosshair) with
+   TradingView's open-source library, loaded only then. The levels are the 30-day low and high on the day of the post,
+   and an arrow marks that day, so everyone sees what happened since. */
+const CMC = {}, CMC_UP = "#089981", CMC_DN = "#f23645";
+const cmSym = p => p.kind !== "setup" && p.kind !== "idea" ? null : p.role === "ai" ? (p.data || {}).sym || null
+  : (p.body.match(/\$[A-Z]{1,5}(?:-[A-Z])?(?![A-Za-z])/g) || []).map(s => s.slice(1))[0] || (p.body.match(/(?<![A-Za-z])[A-Z]{2,5}(?:-[A-Z])?(?![A-Za-z])/g) || []).find(cmTracked) || null;
+async function cmBars(sym){                                                 // [{d, o, h, l, c, v}] or null
+  if (CMC[sym] && Date.now() - CMC[sym].at < 1800000) return CMC[sym].bars;
+  let bars = null;
+  const mk = (d, c, k) => { const n = k.o.length, off = c.length - n; return k.o.map((o, i) => ({d:d[off+i], o, h:k.h[i], l:k.l[i], c:c[off+i], v:k.v[i]})); };
+  if (cmTracked(sym)) { const px = await part("px/" + sym); if (px && px.k && px.k.o) bars = mk(px.d, px.c, px.k); }
+  if (!bars && spEdge()) try { const r = await fetch(`${AUTH.url}/functions/v1/chart?s=${encodeURIComponent(sym)}&r=6mo`, {headers:{apikey:AUTH.anon}}), j = r.ok ? await r.json() : null;
+    if (j && j.o) { const by = {}; mk(j.t.map(x => new Date(x*1000).toISOString().slice(0,10)), j.c, j).forEach(b => by[b.d] = b); bars = Object.values(by); } } catch(e) {}
+  if (bars && bars.length < 10) bars = null;
+  CMC[sym] = {at:Date.now(), bars}; return bars;
+}
+function cmLevels(p, bars){
+  if (p.role === "ai") return (p.data || {}).lv || null;
+  const day = p.created_at.slice(0, 10), b = bars.filter(x => x.d <= day).slice(-32, -2);
+  return b.length < 20 ? null : [Math.min(...b.map(x => x.l)), Math.max(...b.map(x => x.h))];
+}
+const cmAt = (p, bars) => { const day = p.created_at.slice(0, 10); let i = bars.length - 1; while (i > 0 && bars[i].d > day) i--; return i; };
+function cmMini(p, all){
+  const at0 = cmAt(p, all), from = Math.max(0, Math.min(all.length - 60, at0 - 45)), B = all.slice(from), at = at0 - from, lv = cmLevels(p, all);
+  const W = 330, H = 190, R = 48, T = 10, PB = 146, n = B.length, vals = B.flatMap(b => [b.h, b.l]).concat(lv || []), mn = Math.min(...vals), mx = Math.max(...vals), r = (mx - mn) || 1;
+  const s = (W - R) / n, X = i => (i + .5) * s, Y = v => T + (mx - v) / r * (PB - T), w = Math.max(1.4, s * .66), vm = Math.max(...B.map(b => b.v), 1), last = B[n-1], col = b => b.c >= b.o ? CMC_UP : CMC_DN;
+  const px = v => v >= 1000 ? v.toFixed(0) : v.toFixed(2);
+  const tag = (v, c) => `<rect x="${W-R+2}" y="${(Y(v)-8).toFixed(1)}" width="${R-2}" height="16" rx="3" fill="${c}"/><text x="${W-R/2+1}" y="${(Y(v)+4).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">${px(v)}</text>`;
+  const far = v => Math.abs(Y(v) - Y(last.c)) > 16;                          // a level's label never covers the last price
+  const grid = [0,1,2,3].map(i => `<path d="M0,${T+(PB-T)*i/3} H${W-R}" stroke="#e4ebf5"/>`).join("");
+  const ln = (v, c, t) => `<path d="M0,${Y(v).toFixed(1)} H${W-R}" stroke="${c}" stroke-width="1.3" stroke-dasharray="5 4"/><text x="4" y="${(Y(v)-4 < T+6 ? Y(v)+12 : Y(v)-4).toFixed(1)}" font-size="11" font-weight="700" fill="${c}" stroke="#fff" stroke-width="3" paint-order="stroke">${t}</text>${far(v) ? tag(v, c) : ""}`;
+  return `<svg viewBox="0 0 ${W} ${H}" direction="ltr" role="img" aria-label="גרף נרות יומי של ${esc(p._s)}${lv ? `, תמיכה ${px(lv[0])}, התנגדות ${px(lv[1])}` : ""}, מחיר אחרון ${px(last.c)}">${grid}
+    ${B.map((b, i) => `<rect x="${(X(i)-w/2).toFixed(1)}" y="${(H-b.v/vm*34).toFixed(1)}" width="${w.toFixed(1)}" height="${(b.v/vm*34).toFixed(1)}" fill="${col(b)}" opacity=".28"/><path d="M${X(i).toFixed(1)},${Y(b.h).toFixed(1)} V${Y(b.l).toFixed(1)}" stroke="${col(b)}" stroke-width="1"/><rect x="${(X(i)-w/2).toFixed(1)}" y="${Y(Math.max(b.o,b.c)).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, Math.abs(Y(b.o)-Y(b.c))).toFixed(1)}" fill="${col(b)}"/>`).join("")}
+    ${lv ? ln(lv[1], "#9a4b00", "התנגדות") + ln(lv[0], "#0549de", "תמיכה") : ""}${tag(last.c, col(last))}
+    ${at < n - 1 ? `<path d="M${X(at).toFixed(1)},${T} V${H}" stroke="#53627a" stroke-dasharray="2 3"/>` : ""}</svg>`;
+}
+const CMH = {};                                                             // the drawn pictures, so a redraw of the list does not flicker
+const cmCharts = () => document.querySelectorAll("#cml .cmch:not([data-ok])").forEach(async el => {
+  el.dataset.ok = 1; const id = +el.dataset.id, p = (CM.posts || []).find(x => x.id === id), s = p && cmSym(p); if (!s) return;
+  const bars = await cmBars(s); if (!bars) { el.remove(); return; }
+  const L = $("#cml"), end = L && L.scrollHeight - L.scrollTop - L.clientHeight < 90;
+  CMH[id] = `<span class="cap"><b>${esc(s)}</b> נרות יומיים<span>להגדלה</span></span>${cmMini({...p, _s:s}, bars)}`; el.innerHTML = CMH[id];
+  if (end) L.scrollTop = L.scrollHeight;
+});
+let cmBigC = null;
+const cmBigClose = () => { if (cmBigC) { try { cmBigC.remove(); } catch(e) {} cmBigC = null; } const b = $("#cmbig"); if (b) b.remove(); };
+async function cmBig(id){
+  const p = (CM.posts || []).find(x => x.id === id), s = p && cmSym(p), bars = s && await cmBars(s); if (!bars) return;
+  cmBigClose();
+  const el = document.createElement("div"), lv = cmLevels(p, bars), f = v => v.toFixed(2); el.id = "cmbig"; el.className = "cmbig"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "גרף נרות " + s);
+  el.innerHTML = `<div class="bx"><div class="cmh"><h2>${esc(s)}<small>${esc(p.nick)} · נרות יומיים</small></h2><button data-big="x" aria-label="סגירת הגרף"><svg viewBox="0 0 24 24">${MX_IC.x}</svg></button></div>
+    <div class="ohl num" id="cmohl"></div><div class="ch" id="cmbigc"><div class="empty">טוען את הגרף…</div></div>
+    <div class="ft"><div class="rg">${[["22","חודש"],["66","3 חודשים"],["130","6 חודשים"]].map(([n, l]) => `<button data-big="${n}">${l}</button>`).join("")}</div><button class="sp" data-big="page">לעמוד המניה</button></div>
+    <div class="cmdis">${lv ? "תמיכה והתנגדות: השפל והשיא של 30 הימים שלפני הפרסום. " : ""}להמחשה בלבד, לא ייעוץ. הגרף: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div></div>`;
+  document.body.append(el); el.querySelector('[data-big="x"]').focus({preventScroll:true});
+  const show = b => { const o = $("#cmohl"); if (o && b) o.innerHTML = `<span>${dm(b.d)}</span>${[["O",b.o],["H",b.h],["L",b.l],["C",b.c]].map(([k, v]) => `<span>${k} <b style="color:${b.c >= b.o ? "#067a67" : "#c4182a"}">${f(v)}</b></span>`).join("")}`; };
+  show(bars[bars.length-1]);
+  try { if (!window.LightweightCharts) await loadScript("https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"); } catch(e) {}
+  const box = $("#cmbigc"); if (!box || !el.isConnected) return;
+  if (!window.LightweightCharts) { box.innerHTML = cmMini({...p, _s:s}, bars); return; }          // no connection: the still picture
+  box.innerHTML = "";
+  const LC = window.LightweightCharts, c = cmBigC = LC.createChart(box, {autoSize:true, layout:{background:{color:"#fff"}, textColor:"#31496a", fontSize:12}, grid:{vertLines:{color:"#eef2f8"}, horzLines:{color:"#eef2f8"}},
+    rightPriceScale:{borderColor:"#d5e1f1", scaleMargins:{top:.08, bottom:.24}}, timeScale:{borderColor:"#d5e1f1", rightOffset:3}, crosshair:{mode:0}, localization:{locale:"he-IL"}});
+  const k = c.addCandlestickSeries({upColor:CMC_UP, downColor:CMC_DN, wickUpColor:CMC_UP, wickDownColor:CMC_DN, borderVisible:false});
+  k.setData(bars.map(b => ({time:b.d, open:b.o, high:b.h, low:b.l, close:b.c})));
+  const v = c.addHistogramSeries({priceScaleId:"v", priceFormat:{type:"volume"}, priceLineVisible:false, lastValueVisible:false}); v.priceScale().applyOptions({scaleMargins:{top:.82, bottom:0}});
+  v.setData(bars.map(b => ({time:b.d, value:b.v * 1000, color:b.c >= b.o ? "#08998155" : "#f2364555"})));
+  if (lv) { k.createPriceLine({price:lv[1], color:"#9a4b00", lineWidth:2, lineStyle:2, title:"התנגדות"}); k.createPriceLine({price:lv[0], color:"#0549de", lineWidth:2, lineStyle:2, title:"תמיכה"}); }
+  k.setMarkers([{time:bars[cmAt(p, bars)].d, position:"belowBar", color:"#0549de", shape:"arrowUp", text:"פורסם"}]);
+  const by = Object.fromEntries(bars.map(b => [b.d, b]));
+  c.subscribeCrosshairMove(m => { const t = m.time && (typeof m.time === "string" ? m.time : `${m.time.year}-${String(m.time.month).padStart(2,"0")}-${String(m.time.day).padStart(2,"0")}`); show(by[t] || bars[bars.length-1]); });
+  const rng = n => { c.timeScale().setVisibleLogicalRange({from:bars.length - n, to:bars.length + 2}); el.querySelectorAll(".rg button").forEach(b => b.classList.toggle("on", b.dataset.big === String(n))); };
+  el._rng = rng; rng(66);
+  el._sym = s;
+}
+document.addEventListener("click", e => { const b = e.target.closest("#cmbig [data-big]"); if (e.target.id === "cmbig") return cmBigClose(); if (!b) return;
+  const el = $("#cmbig"), k = b.dataset.big;
+  if (k === "x") cmBigClose(); else if (k === "page") { const id = el.querySelector("h2").firstChild.textContent; cmBigClose(); if (innerWidth < 620) cmToggle(false); stockPage(id); } else if (el._rng) el._rng(+k); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#cmbig")) { e.stopPropagation(); cmBigClose(); } }, true);
+
 $("#cmfab").onclick = () => cmToggle(true);
 $("#cm").addEventListener("click", e => { const b = e.target.closest("[data-cm]");
   if (b) { e.preventDefault(); e.stopPropagation(); cmAct(b.dataset.cm, b.dataset.id ? +b.dataset.id : null, b); }

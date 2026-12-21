@@ -253,7 +253,7 @@ def cmd_cloud_run(args) -> int:
                 print(f"demo stops: failed ({type(exc).__name__})")
             try:                                 # the AI desks in the members' community
                 from .community import run_community
-                print(f"community: {run_community(sb, parts['core'], (parts.get('news') or {}).get('news') or [])}")
+                print(f"community: {run_community(sb, parts['core'], (parts.get('news') or {}).get('news') or [], lambda s: parts.get('px/' + s))}")
             except Exception as exc:  # noqa: BLE001
                 print(f"community: failed ({type(exc).__name__})")
         else:
