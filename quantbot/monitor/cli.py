@@ -231,7 +231,8 @@ def cmd_cloud_run(args) -> int:
 
         sb = supabase_from_env()
         if sb.enabled:
-            n = upload(sb, tier_files(build_parts(store, cfg), store.kv_get("cloud_next_run", {})))
+            parts = build_parts(store, cfg)
+            n = upload(sb, tier_files(parts, store.kv_get("cloud_next_run", {})))
             export_site(store, cfg, args.out, members=sb)
             print(f"members mode: {n} files uploaded to private storage; public site = app shell only")
             try:                                 # push notifications for what this run found
@@ -250,6 +251,11 @@ def cmd_cloud_run(args) -> int:
                 print(f"demo stops: {run_demo_stops(sb)} reached")
             except Exception as exc:  # noqa: BLE001
                 print(f"demo stops: failed ({type(exc).__name__})")
+            try:                                 # the AI desks in the members' community
+                from .community import run_community
+                print(f"community: {run_community(sb, parts['core'], (parts.get('news') or {}).get('news') or [])}")
+            except Exception as exc:  # noqa: BLE001
+                print(f"community: failed ({type(exc).__name__})")
         else:
             export_site(store, cfg, args.out)
             print(f"public mode: site written to {args.out}")
@@ -278,7 +284,10 @@ def cmd_demo(args) -> int:
     from .demo import build_demo_ai
     build_demo_ai(store, cfg, seed=args.seed)
     post_run(store, cfg)                       # logs the (made-up) alerts so the track-record tab has content
-    Path(args.out).write_text(render_html(build_payload(store, cfg, demo=True)), encoding="utf-8")
+    from .community import demo_posts
+    payload = build_payload(store, cfg, demo=True)
+    payload["community"] = demo_posts(payload)
+    Path(args.out).write_text(render_html(payload), encoding="utf-8")
     print(f"wrote {args.out} (MADE-UP demo data)")
     return 0
 
