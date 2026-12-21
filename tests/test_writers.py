@@ -117,10 +117,10 @@ class TestJob(unittest.TestCase):
             return {"items": [{"i": i, "writer": "tech", "importance": 9 if "big" in l or "again" in l else 2, "duplicate": "again" in l} for i, l in enumerate(n)]}
         return {"i": 0} if tool["name"] == "pick" else draft()
 
-    def run_at(self, now):
+    def run_at(self, now, sites=True):
         feeds = (("אתר", "https://site.test/feed", "US"),)
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-secret"}):
-            return W.job_writers(self.st, http=self.http, call=self.call, now=now, feeds=feeds)
+            return W.job_writers(self.st, http=self.http, call=self.call, now=now, feeds=feeds, sites=sites)
 
     def test_before_six_only_telegram_then_the_sites(self):
         self.assertEqual(self.run_at(AT6.replace(hour=2)), 1)                 # 04:01: the post only
@@ -134,6 +134,12 @@ class TestJob(unittest.TestCase):
         self.assertIsNone(web["art"]["img"])                                  # the same photo is not used twice
         self.assertNotIn("sk-secret", json.dumps(part)); self.assertNotIn("raw", tg)
         self.assertEqual(len(W.push_items(self.st, "2000")), 1)
+
+    def test_sites_are_off_by_default(self):
+        self.assertFalse(W.SITES)
+        self.assertEqual(self.run_at(AT6, sites=None), 1)                     # 06:01: the Telegram post only
+        self.assertEqual(self.run_at(AT6.replace(minute=40), sites=None), 0)  # and no scan later
+        self.assertEqual(self.st.rows("SELECT key FROM articles WHERE web=1"), [])
 
     def test_repeat_in_another_channel_keeps_its_short_summary(self):
         self.st.db.execute("INSERT INTO tg_posts SELECT 'Bizportal_il/5', 'Bizportal_il', 5, ts, 'again', summary, tickers, figures, url, link, ai, keep, raw FROM tg_posts")

@@ -39,6 +39,7 @@ DESK_MODEL = "claude-haiku-5-5"                                          # sorti
 SCAN_FROM, SCAN_TO, SCAN_EVERY = 6, 23, 30          # Israel hours and minutes between scans of the sites
 FIRST_SCAN, NEXT_SCAN = 6, 2                        # articles from the sites: morning edition, then per scan
 WEB_DAY, ALL_DAY = 24, 70                           # articles per Israel day: from the sites, and altogether
+SITES = os.environ.get("WRITERS_SITES") == "1"      # off since 21.12.2026 to save API credits: articles from Telegram posts only
 PER_RUN = 6                                         # at most this many articles in one bot run
 TRIES = 3
 MIN_SENT, MAX_SENT = 8, 10
@@ -497,7 +498,8 @@ def redo_list(store: MonitorStore) -> list[str]:
     return st["keys"]
 
 
-def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: datetime | None = None, feeds=FEEDS) -> int:
+def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: datetime | None = None, feeds=FEEDS,
+                sites: bool | None = None) -> int:
     from . import tgnews
     tgnews.ensure_schema(store)
     ensure_schema(store)
@@ -527,12 +529,12 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
         store.kv_set("writers_redo", {"v": REDO, "keys": [k for k in redo_list(store) if k not in redo]})
     room -= len(redo)
 
-    # 2. the sites, from 06:00: a morning edition, then every half hour
+    # 2. the sites (only when switched on), from 06:00: a morning edition, then every half hour
     last = store.kv_get("writers_scan", {}) or {}
     first = last.get("day") != day
     due = first or now - datetime.fromisoformat(last["at"]) >= timedelta(minutes=SCAN_EVERY - 2)
     web: list[dict] = []
-    if SCAN_FROM <= il.hour < SCAN_TO and due and n_web < WEB_DAY and room > len(items):
+    if (SITES if sites is None else sites) and SCAN_FROM <= il.hour < SCAN_TO and due and n_web < WEB_DAY and room > len(items):
         web = [{**i, "web": 1, "link": i["url"]} for i in scan_feeds(http, feeds, now) if fresh(i["key"])]
         # the same number of stories from each country, so a busy US feed does not push Israel out
         web = [i for c in ("IL", "US") for i in [w for w in web if w["country"] == c][:25]]
