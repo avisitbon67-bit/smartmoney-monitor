@@ -117,6 +117,12 @@ class TestJob(unittest.TestCase):
         self.assertNotIn("sk-secret", json.dumps(part)); self.assertNotIn("raw", tg)
         self.assertEqual(len(W.push_items(self.st, "2000")), 1)
 
+    def test_repeat_in_another_channel_keeps_its_short_summary(self):
+        self.st.db.execute("INSERT INTO tg_posts SELECT 'Bizportal_il/5', 'Bizportal_il', 5, ts, 'again', summary, tickers, figures, url, link, ai, keep, raw FROM tg_posts")
+        self.assertEqual(self.run_at(AT6.replace(hour=2)), 1)
+        self.assertEqual(self.run_at(AT6.replace(hour=2)), 0)
+        self.assertEqual([("art" in x) for x in sorted(T.build_news_part(self.st)["news"], key=lambda x: x["id"])], [False, True])
+
     def test_failure_is_retried_then_given_up(self):
         self.call = lambda p, tool, *a: None
         for _ in range(5):

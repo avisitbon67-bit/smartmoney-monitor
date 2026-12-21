@@ -462,12 +462,21 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
     recent = [r["headline"] for r in store.rows("SELECT headline FROM articles WHERE tries=0 ORDER BY created DESC LIMIT 60")]
     desk = sort_desk(items + web, recent, key, call)
     chosen = []
-    for n, i in enumerate(items):                       # Telegram: always written
+    skipped = []
+    for n, i in enumerate(items):                       # Telegram: always written, except another channel's repeat of a story
+        if (desk.get(n) or {}).get("duplicate") and not i["key"].startswith("interactiveil/"):
+            skipped.append({"key": i["key"], "created": now_utc(), "day": day, "web": 0, "writer": "", "importance": 0, "headline": "",
+                            "src": i["src"], "url": i["url"], "tries": TRIES, "body": "null"})      # its short summary stays
+            continue
         chosen.append({**i, "writer": (desk.get(n) or {}).get("writer") or default_writer(i), "importance": (desk.get(n) or {}).get("importance", 5)})
     ranked = sorted(((desk[len(items) + n], i) for n, i in enumerate(web) if len(items) + n in desk), key=lambda r: -r[0]["importance"])
     cap = min(room - len(items), WEB_DAY - n_web, FIRST_SCAN if first else NEXT_SCAN)
     for d, i in [r for r in ranked if r[0]["importance"] >= 6 and not r[0]["duplicate"]][:max(0, cap)]:
         chosen.append({**i, "writer": d["writer"] or default_writer(i), "importance": d["importance"]})
+    if skipped:
+        store.upsert("articles", list(skipped[0]), skipped)
+        store.db.commit()
+        print(f"writers: {len(skipped)} repeats left as short items", flush=True)
     if not chosen:
         return 0
 
