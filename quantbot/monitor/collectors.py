@@ -321,6 +321,19 @@ def job_indices(store: MonitorStore, cfg: MonitorConfig, provider=None) -> int:
         except Exception as exc:  # noqa: BLE001
             log.info("day quote: %s", exc)
     store.kv_set("indices", {s: list(v) for s, v in got.items()})
+    if hasattr(provider, "put_call"):              # SPY put/call volume, every 30 minutes, the day's last one is kept
+        try:
+            pcr, now = store.kv_get("pcr", {}) or {}, datetime.now(NY)
+            last = store.kv_get("pcr_at", "")
+            if market_open(now) and (not last or (now - datetime.fromisoformat(last)).total_seconds() > 1800):
+                v = provider.put_call("SPY")
+                if v:
+                    pcr[now.date().isoformat()] = v
+                    store.kv_set("pcr", dict(sorted(pcr.items())[-400:]))
+                    store.kv_set("pcr_at", now.isoformat())
+                    log.info("put/call SPY %.3f", v)
+        except Exception as exc:  # noqa: BLE001
+            log.info("put/call: %s", exc)
     if hasattr(provider, "intraday"):             # the day's line for the cards on the home screen
         try:
             sp = provider.intraday(SPARK)

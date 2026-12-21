@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 SECTOR_ETF = {"technology": "XLK", "communication": "XLC", "consumer_discretionary": "XLY",
               "consumer_staples": "XLP", "energy": "XLE", "financials": "XLF", "health_care": "XLV",
               "industrials": "XLI", "materials": "XLB", "real_estate": "XLRE", "utilities": "XLU"}
-MARKET = ["SPY", "^VIX", "QQQ"]
+MARKET = ["SPY", "^VIX", "QQQ", "TLT", "HYG", "LQD"]   # TLT/HYG/LQD: the fear & greed gauge (bonds)
 COLS = ["symbol", "date", "open", "high", "low", "close", "volume"]
 
 
@@ -102,6 +102,18 @@ class YFinancePrices:
 
         with ThreadPoolExecutor(8) as ex:
             return {s: v for s, v in ex.map(one, symbols) if v}
+
+    def put_call(self, symbol: str = "SPY", expiries: int = 4) -> float | None:
+        """Today's put volume / call volume over the nearest option expiries (the fear & greed put/call indicator)."""
+        import yfinance as yf  # lazy
+
+        t = yf.Ticker(symbol)
+        puts = calls = 0.0
+        for e in list(t.options or [])[:expiries]:
+            ch = t.option_chain(e)
+            puts += float(ch.puts["volume"].fillna(0).sum())
+            calls += float(ch.calls["volume"].fillna(0).sum())
+        return round(puts / calls, 4) if calls > 0 else None
 
     def intraday(self, symbols: list[str], points: int = 48) -> dict[str, list[float]]:
         """The latest session's 15-minute closes per symbol, thinned to at most ``points`` values (mini charts on the home screen)."""

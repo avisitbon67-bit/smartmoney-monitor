@@ -216,6 +216,12 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
             "optflow": optflow_block(options, comps),
             "settings": {"insider_days": cfg.insider_days, "holders_days": cfg.holders_days,
                          "options_provider": cfg.options.provider}}
+    from .feargreed import fear_greed                  # our fear & greed gauge (free, on the home screen)
+    try:
+        core["fg"] = fear_greed(store, core["optflow"], list(comps))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("fear & greed: %s", exc)
+        core["fg"] = {}
     from .ideas import ai_block                          # "ה-AI קונה": model portfolio, screens, focus, analysts
     try:
         core["ai"], core["ai_lite"] = ai_block(core, store)

@@ -714,7 +714,7 @@ class TestLiveQuotes(unittest.TestCase):
         self.assertEqual(C.job_quotes(st, cfg, FakePrices(), now=closed), 0)          # market closed: nothing
         open_ = datetime(2026, 12, 8, 11, 0, tzinfo=C.NY)
         n = C.job_quotes(st, cfg, FakePrices(), now=open_)
-        self.assertEqual(n, 1 + 11 + 3)                                               # company + sector ETFs + SPY, VIX, Nasdaq
+        self.assertEqual(n, 1 + 11 + 6)                                               # company + sector ETFs + SPY, VIX, Nasdaq, TLT, HYG, IEF
         import pandas as pd
         idx = pd.to_datetime(["2026-12-04", "2026-12-07"])
         closes = {"EXMP": pd.DataFrame({"close": [90.0, 100.0]}, index=idx)}
