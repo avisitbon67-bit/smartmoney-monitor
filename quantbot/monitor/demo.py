@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import random
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from .config import MonitorConfig
 from .db import MonitorStore
@@ -264,22 +264,21 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
                    "permalink": f"https://www.instagram.com/reel/DEMO{i}/", "embed": f"https://www.instagram.com/reel/DEMO{i}/embed/",
                    "thumb": "", "ts": (today - timedelta(hours=5 * i)).isoformat() + "T09:00:00"} for i in range(8)])
 
-    # the economic calendar (a made-up week of US events with real release names; demo only)
-    from .econ import job_econ
-    mon = today + timedelta(days=(7 - today.weekday()) % 7 if today.weekday() >= 5 else -today.weekday())
-    def ev(day, hhmm, title, imp, f="", p=""):
-        d = mon + timedelta(days=day)
-        return {"title": title, "country": "USD", "date": f"{d.isoformat()}T{hhmm}:00-05:00", "impact": imp, "forecast": f, "previous": p}
-    week = [ev(0, "10:00", "ISM Manufacturing PMI", "High", "48.6", "48.2"), ev(0, "10:00", "Construction Spending m/m", "Low", "0.2%", "-0.1%"),
-            ev(0, "13:00", "FOMC Member Waller Speaks", "Medium"),
-            ev(1, "10:00", "JOLTS Job Openings", "High", "7.15M", "7.23M"), ev(1, "10:00", "Factory Orders m/m", "Low", "0.4%", "-0.2%"),
-            ev(2, "08:15", "ADP Non-Farm Employment Change", "High", "45K", "42K"), ev(2, "10:00", "ISM Services PMI", "High", "52.1", "52.4"),
-            ev(2, "10:30", "Crude Oil Inventories", "Low", "-1.2M", "2.4M"), ev(2, "14:00", "Beige Book", "Medium"),
-            ev(3, "08:30", "Unemployment Claims", "Medium", "228K", "224K"), ev(3, "08:30", "Prelim Unit Labor Costs q/q", "Low", "1.6%", "1.0%"),
-            ev(3, "10:30", "Natural Gas Storage", "Low", "-62B", "-45B"), ev(3, "13:00", "30-y Bond Auction", "Low", "", "4.72|2.3"),
-            ev(4, "08:30", "Non-Farm Employment Change", "High", "58K", "64K"), ev(4, "08:30", "Unemployment Rate", "High", "4.5%", "4.5%"),
-            ev(4, "08:30", "Average Hourly Earnings m/m", "High", "0.3%", "0.3%"), ev(4, "10:00", "Prelim UoM Consumer Sentiment", "Medium", "53.5", "52.9")]
-    job_econ(store, fetch=lambda url: json.dumps(week), ai=lambda titles, key: {})
+    # the economic calendar (made-up dates and figures under real release names; demo only)
+    from . import econ as EC
+    from . import econ_sources as ES
+    sun = today - timedelta(days=(today.weekday() + 1) % 7)
+    mo, week = f"{today:%Y-%m}", lambda d: (d - timedelta(days=(d.weekday() - 5) % 7)).isoformat()
+    plan = [("constr", 1, "10:00", ES.shift(mo, 2)), ("jolts", 2, "10:00", ES.shift(mo, 2)), ("durables", 3, "8:30", ES.shift(mo)), ("minutes", 3, "14:00", None),
+            ("claims", 4, "8:30", None), ("jobs", 5, "8:30", ES.shift(mo)), ("cpi", 9, "8:30", ES.shift(mo)), ("beige", 10, "14:00", None),
+            ("claims", 11, "8:30", None), ("retail", 12, "8:30", ES.shift(mo))]
+    dates = [ES.ev(r, sun + timedelta(days=n), hm, week(sun + timedelta(days=n)) if r == "claims" else per) for r, n, hm, per in plan]
+    made = {"constr": 0.2, "jolts": 7.15, "dur": 0.4, "dur_x": 0.3, "claims": 228.0, "cclaims": 1910.0, "nfp": 58, "unrate": 4.5, "ahe_mm": 0.3,
+            "cpi_mm": 0.2, "ccpi_mm": 0.3, "cpi_yy": 2.9, "ccpi_yy": 3.1, "retail": 0.4, "retail_x": 0.3}
+    vals = {s: {k: v for e in dates if e["per"] and any(m[2] == s for m in ES.RELEASES[e["rel"]][2]) for k in (e["per"], ES.shift(e["per"]))} for s, v in made.items()}
+    now = datetime.now(timezone.utc)
+    events, _ = EC.build({"dates": {"bls": {"ev": dates}}, "vals": vals}, now)
+    store.kv_set("econ", {"fetched": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": EC.SOURCE + " (demo)", "events": events})
 
     # earnings: this week and next (made-up dates and summaries; demo only)
     from .earnings import ensure_schema as _es
