@@ -48,6 +48,14 @@ class TestChecks(unittest.TestCase):
         self.assertEqual([s["t"] for s in art["st"] + art["bs"]], ["MU", "LRCX", ""])     # a wrong ticker is not linked
         self.assertIsNone(W.check_article(draft(facts=["קצר."]), SRC, INDEX, final=True)[0])
 
+    def test_bottleneck_asked_for_and_read_in_any_shape(self):
+        d = draft()
+        b = d.pop("bottleneck")
+        self.assertIn("צוואר", W.check_article(d, SRC, INDEX)[1][0])
+        self.assertEqual(W.check_article(d, SRC, INDEX, final=True)[0]["bs"], [])          # none after a second look: published without
+        for shape in ({"bottleneck": json.dumps(b)}, {"bottleneck_what": b["what"], "bottleneck_stocks": json.dumps(b["stocks"])}):
+            self.assertEqual(W.check_article({**d, **shape}, SRC, INDEX)[0]["bs"][0]["t"], "LRCX")
+
     def test_feed_dates_and_robots(self):
         for s in ("Sun, 20 Dec 2026 14:01:00 GMT", "2026-12-20T14:01:00Z", "2026-12-20 14:01:00"):
             self.assertEqual(W.feed_time(s), datetime(2026, 12, 20, 14, 1, tzinfo=timezone.utc))
