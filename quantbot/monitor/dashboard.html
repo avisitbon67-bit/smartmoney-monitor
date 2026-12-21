@@ -908,7 +908,7 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 .cmn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;margin-bottom:2px}.cmn b{font-weight:800}
 .cmn time{margin-right:auto;color:var(--sub);font-size:12px}
 .cmn i{font-style:normal;font-size:11px;font-weight:800;border-radius:6px;padding:1px 7px;color:#0549de;background:#e8f0fc}.cmn i.own{color:#6b4e18;background:#f6ead2}
-.cmk{font-size:11px;font-weight:800;border-radius:6px;padding:1px 7px;background:#eef1f6;color:#40506a}.cmk.idea{background:#fff1d6;color:#7a4b00}.cmk.learn{background:#dff3ea;color:#0a5a3c}
+.cmk{font-size:11px;font-weight:800;border-radius:6px;padding:1px 7px;background:#eef1f6;color:#40506a}.cmk.idea{background:#fff1d6;color:#7a4b00}.cmk.learn{background:linear-gradient(120deg,#fff3cf,#f3d98d);color:#5a3d00}
 .cmb p{margin:0;font-size:15px;line-height:1.55;white-space:pre-wrap}.cmb h3{margin:3px 0 4px;font-size:16px;font-weight:800;line-height:1.35}
 .cmb .tk{all:unset;cursor:pointer;color:#0549de;font-weight:800;direction:ltr;unicode-bidi:isolate}
 .cmset{display:grid;gap:5px;margin:8px 0 4px;padding-top:8px;border-top:1px solid #dde7f4;font-size:14px;line-height:1.5}.cmset b{font-weight:800}
@@ -3579,8 +3579,8 @@ new MutationObserver(()=>{ const b=$("#install"); if (b) b.hidden = !deferred; }
    Paying members talk to each other, and the AI desks share how the market reads to them, opportunities and setups.
    The database decides who reads and writes (supabase/migrations/*_community.sql); this is only the window.
    Without members mode (the demo file) the same window works on sample posts kept in memory. */
-const CM_KIND = {chat:"שיחה", mood:"תחושת שוק", learn:"מושג", scan:"סט אפ", idea:"רעיון"};
-const CM_TABS = [["all","הכול"],["ai","הכתבים"],["scan","סט אפים"],["idea","רעיונות"]];
+const CM_KIND = {chat:"שיחה", mood:"תחושת שוק", learn:"ידיעת זהב", scan:"סט אפ", idea:"רעיון"};
+const CM_TABS = [["all","הכול"],["learn","ידיעות"],["ai","הכתבים"],["scan","סט אפים"],["idea","רעיונות"]];
 const CM_HINT = {chat:"מה אתם רואים בשוק?", idea:"כתבו סימול, למשל $NVDA, וגרף יצורף לבד"};
 const CM_ERR = [["refused_link","אי אפשר לשלוח קישורים, מספרי טלפון או הזמנות לקבוצות."],["too_fast","יותר מדי הודעות בדקה אחת. נסו שוב עוד רגע."],["too_many","הגעתם למכסת ההודעות להיום."],
   ["repeat","כבר שלחתם את ההודעה הזאת."],["suspended","החשבון שלכם מושהה מכתיבה בקהילה. לשאלות: avisitbon67@gmail.com"],["nick_taken","הכינוי תפוס. בחרו כינוי אחר."],["nick_reserved","הכינוי הזה שמור. בחרו כינוי אחר."],
@@ -3631,7 +3631,7 @@ async function cmLoad(bottom){
     if (CM.f === "ai") q = q.eq("role", "ai").neq("writer", "scan"); else if (CM.f !== "all") q = q.eq("kind", CM.f);
     const r = await q; if (n !== CM.seq) return;
     if (r.error) { if (!CM.posts) { CM.err = "ההודעות לא נטענו. בדקו את החיבור לאינטרנט."; cmFoot(); } return; }
-    const posts = r.data.reverse(), ids = posts.map(p => p.id), have = new Set(ids), miss = posts.map(p => p.reply_to).filter(i => i && !have.has(i));
+    const posts = r.data.filter(p => p.kind !== "learn" || (p.data || {}).url).reverse(), ids = posts.map(p => p.id), have = new Set(ids), miss = posts.map(p => p.reply_to).filter(i => i && !have.has(i));
     const [lk, rf] = await Promise.all([ids.length ? sb.from("community_likes").select("post_id").in("post_id", ids) : {data:[]}, miss.length ? sb.from("community_posts").select("id,nick,body").in("id", miss) : {data:[]}]);
     if (n !== CM.seq) return;
     CM.posts = posts; CM.likes = new Set((lk.data || []).map(x => x.post_id)); CM.refs = Object.fromEntries(posts.concat(rf.data || []).map(p => [p.id, p]));
@@ -3667,6 +3667,7 @@ function cmPost(p){
     ${re ? `<button class="cmq" data-cm="goto" data-id="${re.id}"><b>${esc(re.nick)}:</b> ${esc(re.body.slice(0, 90))}</button>` : ""}
     ${d && d.t ? `<h3 dir="rtl">${esc(d.t)}</h3>` : ""}<p dir="${/[א-ת]/.test(p.body) ? "rtl" : "auto"}">${cmText(p.body)}</p>
     ${cmSym(p) ? `<button class="cmch" data-cm="big" data-id="${p.id}" aria-label="הגדלת גרף הנרות של ${esc(cmSym(p))}">${CMH[p.id] || '<span class="cap">טוען גרף…</span>'}</button>` : ""}
+    ${d && d.url ? `<div class="cmsrc">${d.id ? `<button class="tk" style="direction:rtl" data-art="${esc(d.id)}">לכתבה המלאה ←</button>` : ""}${(d.tk || []).map(cmTk).join("")}<a href="${esc(webUrl(d.url))}" target="_blank" rel="noopener">מקור: ${esc(d.src)} ↗</a></div>` : ""}
     ${d && d.hits ? `<div class="cmset">${d.hits.map(h => `<div><b class="pos" aria-hidden="true">✓</b> ${esc(h)}</div>`).join("")}</div><div class="cmsrc"><span>סריקה אוטומטית. לא דעה ולא המלצה.</span></div>` : ""}
     <div class="cma"><button data-cm="like" data-id="${p.id}" class="${CM.likes.has(p.id) ? "on" : ""}" aria-pressed="${CM.likes.has(p.id)}" aria-label="אהבתי">${cmSvg("heart")}${p.likes || ""}</button><button data-cm="reply" data-id="${p.id}" aria-label="תגובה אל ${esc(p.nick)}">${cmSvg("reply")}</button><button class="mo" data-cm="menu" data-id="${p.id}" aria-label="עוד פעולות" aria-expanded="${CM.menu === p.id}">${cmSvg("more")}</button></div>${menu}
   </div></article>`;
@@ -3690,7 +3691,7 @@ function cmFoot(){
   $("#cmta").placeholder = CM_HINT[CM.kind]; $("#cmsend").disabled = CM.busy;
 }
 const CM_RULES = `<ul><li>כותבים בכבוד. בלי קללות, הסתה או פרטים אישיים של אחרים.</li><li>דעה היא דעה. לא מבטיחים רווחים ולא לוחצים על אחרים לקנות או למכור.</li><li>יש לכם החזקה במניה שאתם כותבים עליה? תגידו.</li>
-  <li>בלי קישורים, מספרי טלפון או הזמנות לקבוצות.</li><li>הכתבים הם AI. הם מדברים על השוק ומסבירים מושגים, לא בוחרים מניות, עלולים לטעות ולא עונים לתגובות.</li><li>הסט אפים נוצרים בסריקה אוטומטית, שבודקת את אותם 5 תנאים בכל המניות שבמעקב. הופעה של מניה אינה דעה עליה ואינה המלצה.</li><li>שום דבר כאן אינו ייעוץ השקעות.</li></ul>`;
+  <li>בלי קישורים, מספרי טלפון או הזמנות לקבוצות.</li><li>הכתבים הם AI. הם מדברים על השוק ומביאים ידיעות, לא ממליצים על מניות, עלולים לטעות ולא עונים לתגובות.</li><li>הסט אפים נוצרים בסריקה אוטומטית, שבודקת את אותם 5 תנאים בכל המניות שבמעקב. הופעה של מניה אינה דעה עליה ואינה המלצה.</li><li>שום דבר כאן אינו ייעוץ השקעות.</li></ul>`;
 function cmDraw(){
   const w = $("#cm"), st = cmState();
   const head = `<div class="cmh" id="cmh"><h2>הקהילה<small>מנויים וכתבי AI</small></h2>${st === "chat" ? `<button data-cm="info" aria-label="כללי הקהילה" aria-pressed="${CM.info}">${cmSvg("info")}</button>` : ""}<button data-cm="close" aria-label="מזעור הקהילה">${cmSvg("min")}</button></div>`;
@@ -3846,7 +3847,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#cmbig"
 $("#cmfab").onclick = () => cmToggle(true);
 $("#cm").addEventListener("click", e => { const b = e.target.closest("[data-cm]");
   if (b) { e.preventDefault(); e.stopPropagation(); cmAct(b.dataset.cm, b.dataset.id ? +b.dataset.id : null, b); }
-  else if (e.target.closest("[data-full],[data-wlite]") && innerWidth < 620) cmToggle(false); });      // on a phone the stock page needs the screen
+  else if (e.target.closest("[data-art]") || (e.target.closest("[data-full],[data-wlite]") && innerWidth < 620)) cmToggle(false); });      // on a phone the stock page needs the screen
 $("#cm").addEventListener("submit", async e => { e.preventDefault(); e.stopPropagation();
   if (e.target.id === "cmform") return cmSend();
   if (e.target.id !== "cmjoin" || CM.busy) return;

@@ -626,7 +626,7 @@ def articles_for_news(store: MonitorStore, limit: int = 60) -> list[dict]:
             continue
         w = WRITERS.get(r["writer"]) or WRITERS["money"]
         out.append({"key": r["key"], "web": r["web"], "created": r["created"], "src": r["src"], "url": r["url"],
-                    "art": {**a, "w": w[0], "b": w[1], "k": r["writer"]}})
+                    "art": {**a, "w": w[0], "b": w[1], "k": r["writer"], "imp": r["importance"]}})
     return out
 
 
