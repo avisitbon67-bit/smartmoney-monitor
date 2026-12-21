@@ -211,8 +211,9 @@ def ask(prompt: str, tool: dict, key: str, model: str, max_tokens: int = 4000) -
         return None
     got = next((b.get("input") for b in js.get("content", []) if b.get("type") == "tool_use"), None)
     if tool["name"] == "article":
+        shape = " ".join(f"{k}:{type(v).__name__}{len(v) if v is not None else ''}" for k, v in (got or {}).items() if k.startswith(("bott", "stocks")))
         u = js.get("usage") or {}
-        print(f"writers: {model} {'article' if got else 'no article'} ({js.get('stop_reason')}), tokens {u.get('input_tokens')} in, {u.get('output_tokens')} out", flush=True)
+        print(f"writers: {model} {'article' if got else 'no article'} ({js.get('stop_reason')}), tokens {u.get('input_tokens')} in, {u.get('output_tokens')} out, {shape}", flush=True)
     return got
 
 
@@ -228,7 +229,7 @@ STOCK = {"name": STR, "name_en": STR, "ticker": STR, "direction": {"type": "stri
 ARTICLE_TOOL = {"name": "article", "description": "הכתבה המוכנה", "input_schema": _obj({
     "headline": STR, "lead": STR, "facts": {"type": "array", "items": STR}, "angle_title": STR, "angle": STR, "market": STR,
     "stocks": {"type": "array", "items": _obj(STOCK)},
-    "bottleneck": _obj({"what": STR, "stocks": {"type": "array", "items": _obj(STOCK)}}),
+    "bottleneck_what": STR, "bottleneck_stocks": {"type": "array", "items": _obj(STOCK)},
     "against": STR, "image_queries": {"type": "array", "items": STR}})}
 PICK_TOOL = {"name": "pick", "description": "בחירת תמונה", "input_schema": _obj({"i": {"type": "integer"}})}
 
@@ -302,14 +303,34 @@ def linked_ticker(t: str, name_en: str, index: dict[str, str]) -> str:
     return t if a and b and (a[0] == b[0] or "".join(b).startswith("".join(a)) or "".join(a).startswith(b[0])) else ""
 
 
+def unpack(a: dict) -> dict:
+    """A list or object that came as JSON text is read as such; a nested bottleneck is laid flat."""
+    out = {}
+    for k, v in a.items():
+        if isinstance(v, str) and v.strip()[:1] in "[{" and v.strip():
+            try:
+                v = json.loads(v)
+            except ValueError:
+                pass
+        out[k] = v
+    b = out.pop("bottleneck", None)
+    if isinstance(b, dict):
+        out.setdefault("bottleneck_what", b.get("what"))
+        out.setdefault("bottleneck_stocks", b.get("stocks"))
+    for k in ("facts", "stocks", "bottleneck_stocks", "image_queries"):
+        if not isinstance(out.get(k), list):
+            out[k] = []
+    return out
+
+
 def check_article(a: dict, source: str, index: dict[str, str], final: bool = False) -> tuple[dict | None, list[str]]:
     """The article as published, or None with what to fix. ``final``: drop what cannot be proven instead of asking again."""
     problems = []
+    a = unpack(a)
     facts = [str(s).strip() for s in a.get("facts") or [] if str(s).strip()]
     texts = {k: str(a.get(k) or "").strip() for k in ("headline", "lead", "angle_title", "angle", "market", "against")}
-    bott = a.get("bottleneck") if isinstance(a.get("bottleneck"), dict) else {}
-    texts["what"] = str(bott.get("what") or "").strip()
-    whys = [str(s.get("why") or "") for l in (a.get("stocks") or [], bott.get("stocks") or []) for s in l if isinstance(s, dict)]
+    texts["what"] = str(a.get("bottleneck_what") or "").strip()
+    whys = [str(s.get("why") or "") for l in (a["stocks"], a["bottleneck_stocks"]) for s in l if isinstance(s, dict)]
     bad = unsourced(" ".join([*facts, *texts.values(), *whys]), source)
     if bad and not final:
         problems.append("מספרים שלא מופיעים במקור: " + ", ".join(f"{n:g}" for n in bad))
@@ -318,6 +339,8 @@ def check_article(a: dict, source: str, index: dict[str, str], final: bool = Fal
         texts = {k: (v if not unsourced(v, source) else "" if k == "headline" else clean_text(v, source)) for k, v in texts.items()}
     if len(facts) < MIN_SENT:
         problems.append(f"צריך לפחות {MIN_SENT} משפטים ב-facts, ויש {len(facts)}")
+    if not final and not (texts["what"] and a["bottleneck_stocks"]):
+        problems.append("חסר צוואר בקבוק: חפש שוב חוליה אחת שהסיפור תלוי בה, ומניה סחירה שיושבת עליה")
     for k in ("headline", "lead", "angle", "market"):
         if not texts[k]:
             problems.append(f"חסר {k}")
@@ -333,7 +356,7 @@ def check_article(a: dict, source: str, index: dict[str, str], final: bool = Fal
         return out[:n]
     return {"h": texts["headline"][:110], "lead": texts["lead"][:320], "facts": facts[:MAX_SENT], "at": texts["angle_title"][:70],
             "angle": texts["angle"][:900], "market": texts["market"][:600], "st": stocks(a.get("stocks"), 5),
-            "bw": texts["what"][:400], "bs": stocks(bott.get("stocks"), 4), "ag": texts["against"][:320]}, []
+            "bw": texts["what"][:400], "bs": stocks(a["bottleneck_stocks"], 4), "ag": texts["against"][:320]}, []
 
 
 def write_article(item: dict, writer: str, lens: str, avoid: list[str], source: str, index: dict[str, str], key: str,
@@ -351,10 +374,11 @@ def write_article(item: dict, writer: str, lens: str, avoid: list[str], source: 
         "- angle_title ו-angle: שם קצר לזווית, ושלושה עד חמישה משפטים עם תובנה שלא מופיעה בחומר ושרוב הכתבים היו מפספסים. "
         "זו הפרשנות שלך, ונסח אותה כפרשנות.\n"
         "- market: איך זה עשוי להשפיע על המדדים, הסקטור או הריבית, ובאיזה מנגנון.\n"
-        "- stocks: 2 עד 5 מניות סחירות שקשורות ישירות. bottleneck.what: מהו צוואר הבקבוק בשרשרת, כלומר הרכיב, החומר, "
-        "הציוד או השירות שבלעדיו הסיפור לא זז. bottleneck.stocks: 1 עד 4 מניות שיושבות על צוואר הבקבוק ולא מוזכרות בכותרת. "
+        "- stocks: 2 עד 5 מניות סחירות שקשורות ישירות. bottleneck_what: מהו צוואר הבקבוק בשרשרת, כלומר הרכיב, החומר, "
+        "הציוד או השירות שבלעדיו הסיפור לא זז. bottleneck_stocks: 1 עד 4 מניות שיושבות על צוואר הבקבוק ולא מוזכרות בכותרת. "
         "לכל מניה why במשפט אחד עם המנגנון, name_en עם השם הרשום באנגלית, ו-ticker אמריקאי; אם אין או שאינך בטוח, השאר ריק. "
-        "אם אין צוואר בקבוק אמיתי, החזר what ריק ורשימה ריקה. אל תמציא קשר עסקי בין חברות.\n"
+        "זה החלק החשוב ביותר בכתבה, וכמעט בכל סיפור יש חוליה כזאת: ספק, ציוד, חומר גלם, קיבולת, רישיון, תשתית, מימון או הפצה. "
+        "רק אם אין באמת, החזר טקסט ריק ורשימה ריקה. אל תמציא קשר עסקי בין חברות.\n"
         "- against: משפט אחד, מה יוכיח שהניתוח טועה.\n"
         "- image_queries: 3 חיפושי תמונה באנגלית, 1 עד 3 מילים, מהמדויק לכללי: מתקן, מוצר או מטה של החברה, ואז הנושא. בלי שמות של אנשים.\n"
         "כללים: אף מספר שלא מופיע בחומר, גם לא בפרשנות. לשון של אפשרות (עשוי, עלול), בלי המלצת קנייה או מכירה, בלי מחירי יעד "
@@ -369,7 +393,7 @@ def write_article(item: dict, writer: str, lens: str, avoid: list[str], source: 
             return None
         art, problems = check_article(got, source, index, final=n == 1)
         if art:
-            qs = [re.sub(r"[^A-Za-z0-9 \-]", "", str(q)).strip()[:50] for q in got.get("image_queries") or []]
+            qs = [re.sub(r"[^A-Za-z0-9 \-]", "", str(q)).strip()[:50] for q in unpack(got)["image_queries"]]
             return art, [q for q in qs if q][:3]
     print(f"writers: dropped {item['key']}: {'; '.join(problems)[:160]}", flush=True)
     return None
