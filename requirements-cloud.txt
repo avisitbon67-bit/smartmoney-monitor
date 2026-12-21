@@ -3,3 +3,4 @@ pandas>=2.2
 requests>=2.31
 yfinance>=0.2
 pywebpush>=2.0
+pypdf>=5.0

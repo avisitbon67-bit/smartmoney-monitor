@@ -1,35 +1,32 @@
-"""Economic calendar: this week's US economic events, in Hebrew, free for everyone.
+"""Economic calendar: US events of this week and next, in Hebrew, free for everyone.
 
-Source: the free weekly calendar feed of Forex Factory (nfs.faireconomy.media), filtered to USD. Each
-event has a time, an impact (low / medium / high, or a bank holiday), a forecast and the previous value.
-The free feed does not carry the actual figure.
+Dates, times and figures come only from the agencies that publish them (econ_sources.py: BLS, BEA, Census,
+the Department of Labor, the Federal Reserve). Each event has a time, our own fixed impact rating, the
+previous figure and, once it is out, the actual one. There is no analyst forecast: no official source has
+one, so it needs a licensed provider; add_forecasts() is where it would plug in.
 
-Hebrew: a fixed dictionary for the common releases (CPI, NFP, FOMC ...), built from the core name plus
-its prefix (Prelim, Final ...) and suffix (m/m, y/y, q/q). Titles the dictionary does not know are
-translated once by AI when ANTHROPIC_API_KEY is set, and remembered; without the key the English title
-is shown. The English title is always kept beside the Hebrew one.
+The job runs on every bot run but is polite: release dates are re-read every 6 hours, and figures are
+downloaded only when an event is missing one: every run in the first 40 minutes after a release, then less
+often. A source that fails keeps what it gave before; the others go on.
 
-The feed is refreshed every hour (the job's interval); if a fetch fails, the last week stays.
+Hebrew: a fixed dictionary, built from the core name plus its prefix (Prelim, Final ...) and suffix (m/m, y/y).
 """
 from __future__ import annotations
 
-import json
 import logging
-import os
 import re
-import urllib.error
-import urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from . import econ_sources as S
 from .db import MonitorStore
 
 log = logging.getLogger(__name__)
 
-FEED = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
-SOURCE = "Forex Factory"
-MODEL = "claude-haiku-5-5"
-IMPACT = {"low": "low", "medium": "medium", "high": "high", "holiday": "holiday", "non-economic": "low"}
+SOURCE = "BLS, BEA, Census, משרד העבודה והפד"
+IL = ZoneInfo("Asia/Jerusalem")
+STATE = "econ_official"          # kv: {"dates": {source: {at, ok, ev}}, "vals": {series: {period: v}}, "tried": {group: iso}}
+RANK = {"holiday": 0, "high": 1, "medium": 2, "low": 3}
 
 # core release name -> Hebrew (the prefix and the m/m, y/y suffix are added around it)
 HE = {
@@ -106,6 +103,13 @@ HE = {
     "CB Leading Index": "מדד המדדים המובילים (Conference Board)",
     "Natural Gas Storage": "מלאי הגז הטבעי",
     "Bank Holiday": "חג בנקים, השווקים סגורים",
+    "Retail Inventories": "מלאי קמעונאי",
+    "GDP Advance Estimate": "התוצר (GDP), אומדן ראשון, קצב שנתי",
+    "GDP Second Estimate": "התוצר (GDP), אומדן שני, קצב שנתי",
+    "GDP Third Estimate": "התוצר (GDP), אומדן שלישי, קצב שנתי",
+    "Nonfarm Productivity, annual rate": "פריון העבודה, קצב שנתי",
+    "Unit Labor Costs, annual rate": "עלות העבודה ליחידה, קצב שנתי",
+    "Senior Loan Officer Survey": "סקר האשראי של הפד בבנקים (SLOOS)",
 }
 PREFIX = {"Prelim": "ראשוני", "Advance": "אומדן מוקדם", "Final": "סופי", "Revised": "מעודכן", "Flash": "ראשוני"}
 SUFFIX = {"m/m": "שינוי חודשי", "y/y": "שינוי שנתי", "q/q": "שינוי רבעוני", "3m/3m": "3 חודשים"}
@@ -142,81 +146,135 @@ def translate(title: str) -> str | None:
     return core + "".join(f", {x}" for x in (prefix, suffix) if x)
 
 
-def ai_translate(titles: list[str], key: str) -> dict[str, str]:
-    """One call for all unknown titles: {english: hebrew}. Empty on any failure (the English stays)."""
-    prompt = ("תרגם לעברית את שמות האירועים הכלכליים הבאים מלוח האירועים של ארה\"ב. "
-              "תרגום קצר ומקצועי, כמו בלוח כלכלי בעברית. השאר בסוגריים ראשי תיבות מוכרים (למשל CPI, ISM). "
-              "m/m = שינוי חודשי, y/y = שינוי שנתי, q/q = שינוי רבעוני. שמות של אנשים השאר באנגלית. "
-              "החזר JSON בלבד: אובייקט שהמפתח בו הוא השם באנגלית כמו שהוא והערך הוא התרגום. "
-              "בתוך הערכים אל תשתמש במירכאות כפולות; לקיצורים כתוב גרשיים ״.\n\n" + "\n".join(titles))
-    body = json.dumps({"model": MODEL, "max_tokens": 2000, "messages": [{"role": "user", "content": prompt}]}).encode()
-    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
-        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310
-            js = json.loads(r.read())
-        txt = "".join(b.get("text", "") for b in js.get("content", []) if b.get("type") == "text")
-        m = re.search(r"\{.*\}", txt, re.S)
-        out = json.loads(m.group(0)) if m else {}
-        return {k: str(v)[:120] for k, v in out.items() if k in titles and v} if isinstance(out, dict) else {}
-    except urllib.error.HTTPError as exc:
-        print(f"econ translation failed: HTTP {exc.code}", flush=True)
-    except Exception as exc:  # noqa: BLE001  (never echo the request: it carries the key)
-        print(f"econ translation failed: {type(exc).__name__}", flush=True)
-    return {}
+def _z(iso: str) -> datetime:
+    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
 
 
-def _get(url: str, timeout: float = 30.0) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (LordsAlerts calendar)"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (fixed https host)
-        return r.read().decode("utf-8", "replace")
+def window(now: datetime) -> tuple[datetime, datetime]:
+    """This week and the next one, Sunday to Saturday in Israel."""
+    d = now.astimezone(IL)
+    sun = (d - timedelta(days=(d.weekday() + 1) % 7)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return sun, sun + timedelta(days=14)                            # wall-clock days: right across a clock change
 
 
-def _num(s) -> str:
-    return str(s or "").strip()
-
-
-def parse_feed(raw: str) -> list[dict]:
-    """USD events only: {id, t (UTC ISO), en, imp, f, p, a}."""
-    out = []
-    for e in json.loads(raw):
-        if str(e.get("country", "")).upper() != "USD":
+def refresh_dates(state: dict, now: datetime, fetch) -> int:
+    """Re-read each source's release dates when they are 6 hours old (a failed one after 30 minutes). Returns how many work."""
+    box = state.setdefault("dates", {})
+    for src in S.DATE_SOURCES:
+        old = box.get(src) or {}
+        if old.get("at") and now - _z(old["at"]) < timedelta(minutes=360 if old.get("ok") else 30):
             continue
+        rec = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "ok": True}
+        lo, hi = now - timedelta(days=15), now + timedelta(days=60)
         try:
-            t = datetime.fromisoformat(str(e["date"])).astimezone(timezone.utc)
-        except (KeyError, ValueError):
-            continue
-        title = str(e.get("title", "")).strip()
-        if not title:
-            continue
-        imp = IMPACT.get(str(e.get("impact", "")).strip().lower(), "low")
-        out.append({"id": f"{t:%Y%m%dT%H%M}|{title}", "t": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "en": title, "imp": imp,
-                    "f": _num(e.get("forecast")), "p": _num(e.get("previous")), "a": _num(e.get("actual"))})
-    rank = {"holiday": 0, "high": 1, "medium": 2, "low": 3}
-    out.sort(key=lambda x: (x["t"], rank[x["imp"]], x["en"]))        # same minute: the important first
-    return out
+            new = [e for e in S.fetch_dates(src, now, fetch) if lo < _z(e["t"]) < hi]
+            seen = {(e["rel"], e["t"], e.get("en")) for e in new}
+            # a page may list only what is still ahead: keep what we already knew about the past days
+            new += [e for e in old.get("ev") or [] if lo < _z(e["t"]) <= now and (e["rel"], e["t"], e.get("en")) not in seen]
+            rec["ev"] = new
+        except Exception as exc:  # noqa: BLE001  (the dates we have stay)
+            print(f"econ calendar: dates from {src} failed: {type(exc).__name__}: {str(exc)[:120]}", flush=True)
+            rec.update(ok=False, ev=old.get("ev") or [])
+        box[src] = rec
+    return sum(1 for r in box.values() if r.get("ev"))
 
 
-def job_econ(store: MonitorStore, cfg=None, fetch=_get, ai=ai_translate, max_ai: int = 40) -> int:
-    """Fetch this week's US events, translate, store in kv 'econ'. Returns the number of events."""
-    try:
-        events = parse_feed(fetch(FEED))
-    except Exception as exc:  # noqa: BLE001  (the last week stays)
-        print(f"econ calendar: {type(exc).__name__}", flush=True)
-        raise
-    cache = store.kv_get("econ_he", {}) or {}
-    unknown = sorted({e["en"] for e in events if translate(e["en"]) is None and e["en"] not in cache})
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    if unknown and key:
-        got = ai(unknown[:max_ai], key)
-        if got:
-            cache.update(got)
-            store.kv_set("econ_he", dict(list(cache.items())[-500:]))
-    for e in events:
-        e["he"] = translate(e["en"]) or cache.get(e["en"]) or ""
-    store.kv_set("econ", {"fetched": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": SOURCE,
-                          "events": events})
-    print(f"econ calendar: {len(events)} US events, {sum(1 for e in events if not e['he'])} without Hebrew", flush=True)
+def build(state: dict, now: datetime, span: tuple[datetime, datetime] | None = None) -> tuple[list[dict], dict]:
+    """The events of the window with the figures we have, and the figure groups still missing: {group: release time or None}."""
+    lo, hi = span or window(now)
+    vals, out, need, done = state.get("vals") or {}, [], {}, set()
+    for src in S.DATE_SOURCES:
+        for e in (state.get("dates", {}).get(src) or {}).get("ev") or []:
+            t = _z(e["t"])
+            if not lo <= t < hi or (e["rel"], e["t"], e.get("en")) in done:
+                continue
+            done.add((e["rel"], e["t"], e.get("en")))
+            stamp = f"{t:%Y%m%dT%H%M}"
+            if e["rel"] in ("holiday", "speech"):
+                out.append({"id": f"{stamp}|{e['en']}", "t": e["t"], "en": e["en"], "he": e["he"],
+                            "imp": "holiday" if e["rel"] == "holiday" else e["imp"], "f": "", "p": "", "a": "",
+                            "src": S.FED, "url": "https://www.federalreserve.gov/newsevents/calendar.htm"})
+                continue
+            src_name, url, measures = S.RELEASES[e["rel"]]
+            for title, imp, series, kind in measures:
+                have, per = vals.get(series) or {}, e.get("per")
+                a = p = ""
+                if series and per:
+                    prev = S.before(series, per, have)
+                    p = S.fmt(have.get(prev), kind)
+                    if now >= t:                                    # never before the release time, whatever the file holds
+                        a = S.fmt(have.get(per), kind)
+                        if not a:
+                            need.update({g: t for g in S.group(e["rel"], per)})
+                    if not p and prev:
+                        for g in S.group(e["rel"], prev):
+                            need.setdefault(g, None)
+                    elif not p:
+                        for g in S.group(e["rel"], per):
+                            need.setdefault(g, None)
+                x = {"id": f"{stamp}|{title}", "t": e["t"], "en": title, "he": translate(title) or "", "imp": imp, "f": "", "p": p, "a": a,
+                     "src": src_name, "url": url}
+                if per:
+                    x["per"] = per.split("-")[0] if "Q" in per else per
+                if series and now >= t and not a and now - t < timedelta(hours=12):
+                    x["wait"] = 1                                   # out by the clock, the figure has not reached us yet
+                out.append(x)
+    out.sort(key=lambda x: (x["t"], RANK[x["imp"]]))                # same minute: the important first, then the release's own order
+    return out, need
+
+
+def _pause(released: datetime | None, now: datetime) -> timedelta:
+    """How long to wait before asking for the same figures again."""
+    if released is None:
+        return timedelta(hours=6)
+    age = now - released
+    return timedelta(minutes=4 if age < timedelta(minutes=40) else 20 if age < timedelta(hours=4) else 180)
+
+
+def refresh_values(state: dict, need: dict, now: datetime, fetch) -> int:
+    """Download the missing figures, politely. Returns the number of groups that answered."""
+    tried, vals, n = state.setdefault("tried", {}), state.setdefault("vals", {}), 0
+    for g, released in need.items():
+        last = tried.get(g)
+        if last and not (released and _z(last) < released) and now - _z(last) < _pause(released, now):
+            continue
+        tried[g] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            for series, pts in S.fetch_group(g, now, fetch).items():
+                have = {**(vals.get(series) or {}), **pts}
+                vals[series] = dict(sorted(have.items())[-8:])
+            n += 1
+        except Exception as exc:  # noqa: BLE001  (tried again later; the event stays without the figure)
+            print(f"econ calendar: figures from {g} failed: {type(exc).__name__}: {str(exc)[:120]}", flush=True)
+    state["tried"] = {g: t for g, t in tried.items() if now - _z(t) < timedelta(days=3)}
+    return n
+
+
+def add_forecasts(events: list[dict], provider=None) -> None:
+    """The place for a licensed forecast provider: provider(events) -> {event id: "0.3%"}. None today, so 'f' stays empty."""
+    if provider:
+        got = provider(events) or {}
+        for e in events:
+            e["f"] = str(got.get(e["id"]) or "")
+
+
+def job_econ(store: MonitorStore, cfg=None, fetch=S.get, now: datetime | None = None, forecasts=None) -> int:
+    """Bring the calendar up to date and store it in kv 'econ'. Returns the number of events."""
+    now = now or datetime.now(timezone.utc)
+    state = store.kv_get(STATE, {}) or {}
+    working = refresh_dates(state, now, fetch)
+    if working < 2:                                                 # only the built-in BLS table: keep the last calendar
+        store.kv_set(STATE, state)
+        raise RuntimeError("no official source answered; the last calendar stays")
+    events, need = build(state, now)
+    got = refresh_values(state, need, now, fetch) if need else 0
+    if got:
+        events, need = build(state, now)
+    add_forecasts(events, forecasts)
+    store.kv_set(STATE, state)
+    store.kv_set("econ", {"fetched": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": SOURCE, "events": events})
+    print(f"econ calendar: {len(events)} US events, {sum(1 for e in events if e['a'])} with the actual figure, "
+          f"{len(need)} groups still missing" + (f" ({', '.join(sorted(need))})" if need else ""), flush=True)
     return len(events)
 
 

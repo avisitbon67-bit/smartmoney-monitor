@@ -1,6 +1,8 @@
 """Offline tests for the SmartMoney monitor (fake SEC, fake options provider, local HTTP server)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 from unittest import mock
@@ -8,7 +10,7 @@ import tempfile
 import threading
 import unittest
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -1161,59 +1163,182 @@ class TestPush(unittest.TestCase):
 
 
 class TestEconCalendar(unittest.TestCase):
-    """Economic calendar: USD only, Hebrew from the dictionary (AI only for the unknown), free, one push per event."""
-    FEED = json.dumps([
-        {"title": "Core PPI m/m", "country": "USD", "date": "2026-12-15T08:30:00-05:00", "impact": "High", "forecast": "0.2%", "previous": "0.3%"},
-        {"title": "Prelim UoM Consumer Sentiment", "country": "USD", "date": "2026-12-18T10:00:00-05:00", "impact": "Medium", "forecast": "55.0", "previous": "53.1"},
-        {"title": "FOMC Member Musalem Speaks", "country": "USD", "date": "2026-12-14T08:30:00-05:00", "impact": "Low", "forecast": "", "previous": ""},
-        {"title": "Some New Survey", "country": "USD", "date": "2026-12-16T09:00:00-05:00", "impact": "Low", "forecast": "", "previous": ""},
-        {"title": "CPI y/y", "country": "GBP", "date": "2026-12-16T02:00:00-05:00", "impact": "High", "forecast": "", "previous": ""}])
+    """The official economic calendar: real formats of each agency, one push per event, figures only for their own period."""
+    BEA_FULL = """<table><tr><th>Year 2026</th><th></th><th>Release</th></tr>
+      <tr><td><div>November 25</div><small>8:30 AM</small></td><td>News</td><td>Personal Income and Outlays, October 2026</td></tr>
+      <tr><td><div>December 23</div><small>8:30 AM</small></td><td>News</td><td>GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 3rd Quarter 2026</td></tr>
+      <tr><td><div>December 23</div><small>8:30 AM</small></td><td>News</td><td>Personal Income and Outlays, November 2026</td></tr></table>"""
+    BEA_NEXT = """<table><tr><th>Year 2027</th></tr><tr><td>January 28 <small>8:30 AM</small></td><td>News</td><td>GDP (Advance Estimate), 4th Quarter and Year 2026</td></tr></table>"""
+    CENSUS = """<table><tr><th>Indicator</th><th>Release Date</th><th>Time</th><th>Period Covered</th></tr>
+      <tr><td><a>Advance Report on Durable Goods--Manufacturers' Shipments, Inventories, and Orders</a></td><td>December 23, 2026</td><td>8:30 AM</td><td>November 2026</td></tr>
+      <tr><td><a>Preliminary U.S. Imports for Consumption of Steel Products</a></td><td>December 22, 2026</td><td>10:00 AM</td><td>November 2026</td></tr></table>"""
+    DOL = "<p>published on a day other than Thursday:</p><td>Release Date</td><td>Release Time</td><td>Wednesday, December 23rd, 2026</td><td>8:30 AM EST</td>"
+    FED = json.dumps({"events": [
+        {"title": "FOMC Minutes", "time": "2:00 p.m.", "month": "2026-12", "days": "30", "type": "FOMC"},
+        {"title": "Holiday - Christmas Day", "time": "", "month": "2026-12", "days": "25", "type": "Other"},
+        {"title": "Holiday - Columbus Day", "time": "", "month": "2027-10", "days": "11", "type": "Other"},
+        {"title": "Speech - Chair Dana Example", "time": "1:00 p.m.", "month": "2026-12", "days": "22", "type": "Speeches"},
+        {"title": "G.17 - Industrial Production and Capacity Utilization", "time": "9:15 a.m.", "month": "2027-01", "days": "15", "type": "Stat"},
+        {"title": "H.8 - Assets and Liabilities", "time": "4:15 p.m.", "month": "2026-12", "days": "4, 11", "type": "Stat"}]})
+    FOMC = "<h4>2027 FOMC Meetings</h4><b>January</b><div>26-27</div><b>March</b><div>16-17*</div><p>Last Update: December 09, 2026</p>"
+    PIO = """<table><tr><td>[Percent change from preceding month]</td></tr><tr><td>{a}</td><td>{b}</td></tr>
+      <tr><td>Current-dollar personal income</td><td>0.3</td><td>0.7</td></tr><tr><td>Current-dollar PCE</td><td>0.6</td><td>0.3</td></tr>
+      <tr><td>PCE price index</td><td>0.5</td><td>0.3</td></tr><tr><td>PCE price index excluding food and energy</td><td>0.3</td><td>{c}</td></tr></table>
+      <p>From the same month one year ago, the <strong>PCE price index</strong> for {b} increased 3.8 percent. Excluding food and energy, the PCE price index increased 3.3 percent from one year ago.</p>"""
+    GLANCE = """<h3>GDP (Second Estimate) and Corporate Profits, 3rd Quarter 2026</h3><b>Q3 2026 (2nd)</b><b>+4.3%</b><b>Q2 2026</b><b>+2.2%</b><p>x</p>"""
+    M3 = """CATEGORIES\ncat_idx,cat_code,cat_desc,cat_indent\n1,MDM,"Durable Goods",0\n2,DXT,"ex transportation",0\n\nDATA TYPES\ndt_idx,dt_code,dt_desc,dt_unit\n6,MPCNO,"New Orders",PCT\n
+TIME PERIODS\nper_idx,per_name\n417,Sep-2026\n418,Oct-2026\n\nNOTES\n"a note"\n\nDATA\nper_idx,cat_idx,dt_idx,geo_idx,is_adj,val\n418,1,6,1,0,9.9\n417,1,6,1,1,2.0\n418,1,6,1,1,0.2\n418,2,6,1,1,0.5\n"""
+    CLAIMS = """8:30 A.M. (Eastern) Thursday, December 17, 2026 text WEEK ENDING December 12 December 5 Change November 28 Prior Year1
+Initial Claims (SA) 181,000 195,000 -14,000 181,000 224,000 WEEK ENDING December 5 November 28 Change November 21 Prior Year1
+Insured Unemployment (SA) 1,683,000 1,653,000 +30,000 1,712,000 1,887,000 """
+    NOW = datetime(2026, 12, 21, 21, 0, tzinfo=timezone.utc)
 
     def setUp(self):
         self.st = MonitorStore(":memory:")
+        self.asked, self.down, self.pio_out = [], set(), False
 
-    def test_dictionary(self):
+    def net(self, url, data=None):
+        import io, zipfile
+        self.asked.append(url)
+        if any(d in url for d in self.down):
+            raise OSError("down")
+        for k, v in (("schedule/full", self.BEA_FULL), ("schedule/next-year", self.BEA_NEXT), ("calendar-listview", self.CENSUS), ("claims_arch", self.DOL),
+                     ("calendar.json", self.FED), ("fomccalendars", self.FOMC), ("news/glance", self.GLANCE), ("outlays-october-2026", self.PIO.format(a="September", b="October", c="0.3"))):
+            if k in url:
+                return v.encode()
+        if "outlays-november-2026" in url and self.pio_out:
+            return self.PIO.format(a="October", b="November", c="0.2").encode()
+        if "programCode=M3ADV" in url:
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w") as z:
+                z.writestr("M3ADV-mf.csv", self.M3)
+            return b.getvalue()
+        raise OSError("404")
+
+    def run_job(self, now=None):
+        from quantbot.monitor import econ, econ_sources
+        with mock.patch.object(econ_sources, "pdf_text", lambda raw: self.CLAIMS), contextlib.redirect_stdout(io.StringIO()):
+            econ.job_econ(self.st, fetch=lambda u, d=None: b"%PDF" if "data.pdf" in u else self.net(u, d), now=now or self.NOW)
+        return {e["en"]: e for e in econ.econ_block(self.st)["events"]}
+
+    def test_dictionary_covers_every_release(self):
         from quantbot.monitor.econ import translate
+        from quantbot.monitor.econ_sources import RELEASES
         self.assertEqual(translate("Core PPI m/m"), "מדד המחירים ליצרן, ליבה (Core PPI), שינוי חודשי")
-        self.assertEqual(translate("Advance GDP q/q"), "התוצר (GDP), אומדן מוקדם, שינוי רבעוני")
-        self.assertEqual(translate("10-y Bond Auction"), 'מכרז אג"ח ל-10 שנים')
-        self.assertIn("Bowman", translate("FOMC Member Bowman Speaks"))
-        self.assertIsNone(translate("Some New Survey"))
+        for _, url, ms in RELEASES.values():
+            self.assertTrue(url.startswith("https://www.") and ".gov/" in url)
+            for title, imp, _, _ in ms:
+                self.assertTrue(translate(title), title)
+                self.assertIn(imp, ("high", "medium", "low"))
 
-    def test_job_payload_and_free_tier(self):
-        from quantbot.monitor import econ
+    def test_dates_previous_and_free_tier(self):
         from quantbot.monitor.publish import BASE_KEYS
-        asked = []
-        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
-            n = econ.job_econ(self.st, fetch=lambda url: self.FEED, ai=lambda t, k: asked.append(t) or {"Some New Survey": "סקר חדש"})
-            econ.job_econ(self.st, fetch=lambda url: self.FEED, ai=lambda t, k: asked.append(t) or {})
-        self.assertEqual(n, 4)                                         # the GBP event is dropped
-        self.assertEqual(asked, [["Some New Survey"]])                 # once; the answer is remembered
-        ev = econ.econ_block(self.st)["events"]
-        self.assertEqual([e["en"] for e in ev][0], "FOMC Member Musalem Speaks")   # sorted by time
-        ppi = next(e for e in ev if e["en"] == "Core PPI m/m")
-        self.assertEqual((ppi["t"], ppi["imp"], ppi["f"], ppi["p"]), ("2026-12-15T13:30:00Z", "high", "0.2%", "0.3%"))
-        self.assertEqual(next(e for e in ev if e["en"] == "Some New Survey")["he"], "סקר חדש")
-        self.assertIn("econ", BASE_KEYS)                               # free for everyone
+        ev = self.run_job()
+        gdp, pce, dur, cl = ev["GDP Third Estimate"], ev["Core PCE Price Index m/m"], ev["Durable Goods Orders m/m"], ev["Unemployment Claims"]
+        self.assertEqual((gdp["t"], gdp["p"], gdp["a"], gdp["imp"]), ("2026-12-23T13:30:00Z", "4.3%", "", "medium"))   # against the second estimate
+        self.assertEqual((pce["p"], pce["imp"], pce["per"]), ("0.3%", "high", "2026-11"))
+        self.assertEqual(ev["Core PCE Price Index y/y"]["p"], "3.3%")
+        self.assertEqual((dur["p"], ev["Core Durable Goods Orders m/m"]["p"]), ("0.2%", "0.5%"))       # the adjusted row, not 9.9
+        self.assertEqual(cl["p"], "181K")
+        self.assertEqual(ev["FOMC Meeting Minutes"]["t"], "2026-12-30T19:00:00Z")
+        self.assertEqual((ev["Speech - Chair Dana Example"]["imp"], ev["Bank Holiday: Christmas Day"]["imp"]), ("high", "holiday"))
+        self.assertNotIn("GDP Advance Estimate", ev)                    # a month away: not in this week or the next
+        self.assertTrue(all(e["f"] == "" for e in ev.values()))         # no forecast without a licensed source
+        self.assertFalse(any("forex" in u.lower() or "faireconomy" in u for u in self.asked))
+        self.assertIn("econ", BASE_KEYS)                                # free for everyone
 
-    def test_failed_fetch_keeps_last_week(self):
+    def test_claims_move_with_the_holiday(self):
         from quantbot.monitor import econ
-        econ.job_econ(self.st, fetch=lambda url: self.FEED, ai=lambda t, k: {})
-        def boom(url): raise OSError("down")
-        with self.assertRaises(OSError):
-            econ.job_econ(self.st, fetch=boom)
-        self.assertEqual(len(econ.econ_block(self.st)["events"]), 4)
+        self.run_job()
+        t = [(e["t"], e["per"]) for e in econ.econ_block(self.st)["events"] if e["en"] == "Unemployment Claims"]
+        self.assertEqual(t, [("2026-12-23T13:30:00Z", "2026-12-19"), ("2026-12-31T13:30:00Z", "2026-12-26")])
+
+    def test_actual_appears_after_the_release_and_downloads_stop(self):
+        self.run_job()
+        n = len(self.asked)
+        self.run_job(self.NOW + timedelta(minutes=5))
+        self.assertEqual(len(self.asked), n)                            # nothing due: not one request
+        at = datetime(2026, 12, 23, 13, 31, tzinfo=timezone.utc)
+        ev = self.run_job(at)
+        self.assertEqual((ev["Core PCE Price Index m/m"]["a"], ev["Core PCE Price Index m/m"].get("wait")), ("", 1))
+        self.pio_out = True
+        ev = self.run_job(at + timedelta(minutes=5))
+        self.assertEqual((ev["Core PCE Price Index m/m"]["a"], ev["Core PCE Price Index m/m"]["p"]), ("0.2%", "0.3%"))
+        self.assertEqual(ev["GDP Third Estimate"]["a"], "")             # the page still shows the second estimate: never shown as the third
+        self.asked.clear(); self.run_job(at + timedelta(minutes=10))
+        self.assertFalse(any("outlays" in u for u in self.asked))
+
+    def test_nothing_is_shown_before_its_time(self):
+        self.pio_out = True
+        from quantbot.monitor import econ
+        self.run_job()
+        state = self.st.kv_get(econ.STATE)
+        state["vals"]["cpce_mm"]["2026-11"] = 0.2                       # even if the figure is already in our hands
+        ev = {e["en"]: e for e in econ.build(state, datetime(2026, 12, 23, 13, 29, tzinfo=timezone.utc))[0]}
+        self.assertEqual(ev["Core PCE Price Index m/m"]["a"], "")
+
+    def test_one_source_down_keeps_its_events(self):
+        self.run_job()
+        self.down = {"bea.gov", "census.gov"}
+        ev = self.run_job(self.NOW + timedelta(hours=7))
+        self.assertIn("GDP Third Estimate", ev); self.assertIn("Durable Goods Orders m/m", ev)
+
+    def test_everything_down_keeps_the_last_calendar(self):
+        from quantbot.monitor import econ
+        self.down = {"http"}
+        with self.assertRaises(RuntimeError):
+            self.run_job()
+        self.assertEqual(econ.econ_block(self.st), {})
+
+    def test_bls_figures(self):
+        from quantbot.monitor import econ_sources as S
+        ser = lambda i, *d: {"seriesID": i, "data": [{"year": y, "period": p, "value": v, "footnotes": [{"code": c} if c else {}]} for y, p, v, c in d]}
+        v = S.bls_values(json.dumps({"status": "REQUEST_SUCCEEDED", "Results": {"series": [
+            ser("CUSR0000SA0", ("2026", "M11", "337.196", ""), ("2026", "M10", "337.476", ""), ("2026", "M09", "-", "")),
+            ser("CUUR0000SA0", ("2026", "M11", "336.040", ""), ("2025", "M11", "324.122", "")),
+            ser("CES0000000001", ("2026", "M11", "159209", "P"), ("2026", "M10", "159215", "P")),
+            ser("PRS85006092", ("2026", "Q03", "4.9", "R"), ("2026", "Q04", "2.0", "P"))]}}))
+        self.assertEqual((v["cpi_mm"], v["cpi_yy"]["2026-11"], v["nfp"]), ({"2026-11": -0.1}, 3.7, {"2026-11": -6}))
+        self.assertEqual(v["prod"], {"2026Q3-R": 4.9, "2026Q4-P": 2.0})
+        self.assertEqual((S.fmt(-6, "k"), S.fmt(-0.0, "pct"), S.fmt(1191, "ku"), S.fmt(-120.267, "b")), ("-6K", "0.0%", "1.19M", "-120.3B"))
+
+    def test_bls_table_is_sane(self):
+        from quantbot.monitor import econ_sources as S
+        ev = S.bls_dates()
+        for e in ev:
+            d = datetime.fromisoformat(e["t"].replace("Z", "+00:00")).astimezone(S.ET)
+            self.assertLess(d.weekday(), 5, e); self.assertIn((d.hour, d.minute), ((8, 30), (10, 0)))
+        for rel in ("jobs", "cpi", "ppi", "impexp", "jolts"):
+            self.assertEqual(len([e for e in ev if e["rel"] == rel and e["t"] >= "2027"]), 12, rel)
+            self.assertEqual(len({e["per"] for e in ev if e["rel"] == rel}), len([e for e in ev if e["rel"] == rel]), rel)
+        self.assertEqual([e["per"] for e in ev if e["rel"] == "cpi" and e["t"].startswith("2027-01")], ["2026-12"])
+
+    def test_fed_pages(self):
+        from quantbot.monitor import econ_sources as S
+        f = {(e["rel"], e["t"]): e for e in S.fomc_dates(self.FOMC)}
+        self.assertIn(("fomc", "2027-01-27T19:00:00Z"), f); self.assertIn(("fomcsep", "2027-03-17T18:00:00Z"), f)
+        self.assertNotIn(("fomcsep", "2027-01-27T19:00:00Z"), f)
+        st = "<p>The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent, in support.</p>"
+        self.assertEqual(S.fomc_value(st, "monetary20261209a.htm"), {"ffr": {"2026-12-09": "4.00%–4.25%"}})
+        self.assertEqual(S.fomc_value("<p>maintain the target range for the federal funds rate at 3-1/2 to 3-3/4 percent.</p>", "monetary20260128a.htm")["ffr"]["2026-01-28"], "3.50%–3.75%")
+        self.assertIn("הבורסה פתוחה", next(e for e in S.fed_dates(self.FED) if "Columbus" in e.get("en", ""))["he"])
+
+    def test_weeks_and_previous_periods(self):
+        from quantbot.monitor import econ, econ_sources as S
+        lo, hi = econ.window(datetime(2026, 12, 26, 21, 30, tzinfo=timezone.utc))       # Saturday 23:30 in Israel: still this week
+        self.assertEqual((lo.date().isoformat(), hi.date().isoformat()), ("2026-12-20", "2027-01-03"))
+        self.assertEqual(econ.window(datetime(2026, 12, 26, 22, 30, tzinfo=timezone.utc))[0].date().isoformat(), "2026-12-27")
+        self.assertEqual((S.shift("2027-01"), S.shift("2027Q1"), S.before("gdp", "2027Q1-1", {}), S.before("prod", "2026Q4-R", {})), ("2026-12", "2026Q4", "2026Q4-3", "2026Q4-P"))
 
     def test_push_once_before_high_impact(self):
-        from datetime import datetime, timezone
         from quantbot.monitor import econ
-        econ.job_econ(self.st, fetch=lambda url: self.FEED, ai=lambda t, k: {})
-        t = datetime(2026, 12, 15, 13, 5, tzinfo=timezone.utc)        # 25 minutes before Core PPI
+        self.run_job()
+        t = datetime(2026, 12, 30, 18, 35, tzinfo=timezone.utc)         # 25 minutes before the FOMC minutes
         got = econ.due_alerts(self.st, now=t)
         self.assertEqual(len(got), 1)
-        self.assertIn("15:30", got[0][1]); self.assertIn("בעוד 25", got[0][1])
-        self.assertEqual(econ.due_alerts(self.st, now=t), [])          # never twice
-        self.assertEqual(econ.due_alerts(self.st, now=datetime(2026, 12, 18, 14, 50, tzinfo=timezone.utc)), [])  # medium: no push
+        self.assertIn("21:00", got[0][1]); self.assertIn("בעוד 25", got[0][1])
+        self.assertEqual(econ.due_alerts(self.st, now=t), [])           # never twice
+        self.assertEqual(econ.due_alerts(self.st, now=datetime(2026, 12, 31, 13, 5, tzinfo=timezone.utc)), [])  # claims, medium: no push
 
 
 class TestGrantTesters(unittest.TestCase):
