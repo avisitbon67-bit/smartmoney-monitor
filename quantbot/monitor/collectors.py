@@ -307,7 +307,19 @@ SPARK = ["^GSPC", "^NDX", "^DJI", "^RUT", "^VIX", "ILS=X", "GC=F", "CL=F", "BTC-
 def job_indices(store: MonitorStore, cfg: MonitorConfig, provider=None) -> int:
     """Last value, previous close and date of every index and future (futures trade almost around the clock)."""
     provider = provider or YFinancePrices()
-    got = provider.last_two([s for s, _, _ in INDICES + FUTURES + FOREX + COMMODITIES + CRYPTO])
+    syms = [s for s, _, _ in INDICES + FUTURES + FOREX + COMMODITIES + CRYPTO]
+    got = provider.last_two(syms)
+    if hasattr(provider, "day_quote"):            # Yahoo's own price and previous close: the change its quote page shows
+        try:
+            dq = provider.day_quote(syms)
+            for s, (px, pc) in dq.items():
+                day = got[s][2] if s in got else datetime.now(NY).date().isoformat()
+                got[s] = (px, pc, day)
+            for s in ("ES=F", "NQ=F", "YM=F", "GC=F", "BTC-USD"):
+                if s in dq:
+                    log.info("indices %s %.2f prev %.2f (%+.2f%%)", s, dq[s][0], dq[s][1], (dq[s][0] / dq[s][1] - 1) * 100)
+        except Exception as exc:  # noqa: BLE001
+            log.info("day quote: %s", exc)
     store.kv_set("indices", {s: list(v) for s, v in got.items()})
     if hasattr(provider, "intraday"):             # the day's line for the cards on the home screen
         try:
