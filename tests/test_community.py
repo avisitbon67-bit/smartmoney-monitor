@@ -43,24 +43,42 @@ def run(now, answer, db=None, **kw):
 
 class TestCommunity(unittest.TestCase):
     def test_slots(self):
-        self.assertEqual(C.due_slot(MOOD_AT)[1], "mood")
-        self.assertIsNone(C.due_slot(datetime(2026, 12, 21, 8, 0, tzinfo=U)))         # between slots
-        self.assertIsNone(C.due_slot(datetime(2026, 12, 20, 7, 5, tzinfo=U)))          # Sunday
-        self.assertIsNone(C.due_slot(datetime(2026, 12, 25, 7, 5, tzinfo=U)))          # Christmas
-        self.assertEqual(C.due_slot(datetime(2026, 12, 21, 14, 5, tzinfo=U))[0], "2026-12-21/3")     # 09:05 in New York
+        due = lambda *a: [x[:2] for x in C.due_slots(datetime(2026, 12, *a, tzinfo=U))]  # noqa: E731
+        self.assertEqual(due(21, 7, 5), [("2026-12-21/0", "mood")])
+        self.assertEqual(due(21, 8, 0), [])                                             # between slots
+        self.assertEqual(due(20, 7, 5), [])                                             # Sunday
+        self.assertEqual(due(25, 7, 5), [])                                             # Christmas
+        self.assertEqual(due(24, 19, 20), [])                                           # a half day: closed since 13:00
 
     def test_a_full_day(self):
         got = {}
         for m in range(0, 24 * 60, 5):
-            s = C.due_slot(datetime(2026, 12, 22, m // 60, m % 60, tzinfo=U))
-            if s:
-                got.setdefault(s[0], s)
-        kinds = [s[1] for s in got.values()]
-        self.assertEqual((len(got), kinds.count("mood"), kinds.count("scan"), kinds.count("learn")), (16, 9, 4, 3))
-        self.assertIsNone(C.due_slot(datetime(2026, 12, 24, 19, 20, tzinfo=U)))        # a half day: closed since 13:00
-        self.assertEqual({C.MOOD_DESKS[s[3] % 6] for s in got.values() if s[1] == "mood"}, set(C.MOOD_DESKS))      # all six speak every day
+            for x in C.due_slots(datetime(2026, 12, 22, m // 60, m % 60, tzinfo=U)):
+                got.setdefault(x[0], x)
+        kinds = [x[1] for x in got.values()]
+        self.assertEqual((len(got), kinds.count("mood"), kinds.count("scan"), kinds.count("learn")), (20, 13, 4, 3))
         self.assertEqual(len({x[0] for x in C.SLOTS}), len(C.SLOTS))
         self.assertEqual(len({t[0] for t in C.TERMS}), len(C.TERMS))
+
+    def test_every_desk_writes_before_the_opening(self):
+        said = iter(f"רגוע, חלק {n}." for n in range(1, 7))
+        db, seen = Db(), []
+
+        def call(prompt, *a):
+            seen.append(prompt)
+            return {"text": next(said)}
+        for at in (datetime(2026, 12, 22, 13, 45, tzinfo=U), datetime(2026, 12, 22, 14, 20, tzinfo=U)):          # a slow bot: two runs only
+            C.run_community(CFG, CORE, NEWS, rest=db, call=call, now=at, key="k")
+            db.rows = db.posted[::-1]
+        self.assertEqual({p["writer"] for p in db.posted}, set(C.MOOD_DESKS))
+        self.assertEqual(len(db.posted), 6)
+        self.assertIn("רגוע, חלק 5.", seen[5])                                          # the last desk was shown what the others said
+        late = C.due_slots(datetime(2026, 12, 22, 14, 31, tzinfo=U))
+        self.assertFalse([x for x in late if "/p" in x[0]])                             # nothing "before the opening" after it
+
+    def test_a_past_close_is_named_as_such(self):
+        core = {"indices": {"idx": [{"s": "^GSPC", "v": 7301.33, "pc": 0.0146, "d": "2026-12-18"}]}}
+        self.assertIn("סגירה של 18.12, לא של היום", C.market_facts(core, [], MOOD_AT))
 
     def test_never_the_same_desk_twice_in_a_row(self):
         first = run(MOOD_AT, {"text": "רגוע."})[1].posted[0]["writer"]
