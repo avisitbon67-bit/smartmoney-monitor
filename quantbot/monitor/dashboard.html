@@ -885,6 +885,48 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 .aiev .k{font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 7px;align-self:flex-start}.aiev .k.e{background:#eef2ff;color:#3730a3}.aiev .k.r{background:#fff4e5;color:#b45309}
 .airat .ch{font-size:12.5px;color:#334155}
 @media (min-width:920px){.aiscr>div{flex-basis:300px}.aigrid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}.aigrid>.sec{margin:0}}
+/* ---------- the community (הקהילה): a floating window over every section ---------- */
+.cmfab{position:fixed;inset-inline-end:10px;bottom:calc(138px + env(safe-area-inset-bottom));z-index:59;width:54px;height:54px;padding:0;border-radius:50%;border:2px solid #fff;cursor:pointer;display:grid;place-items:center;color:#fff;background:var(--activeg);box-shadow:var(--activesh),0 8px 20px #0b2a6b55}
+.cmfab svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.cmfab .n{position:absolute;top:-5px;inset-inline-start:-5px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#c1121f;color:#fff;border:2px solid #fff;font:800 11px/18px Arial,sans-serif;text-align:center}
+.cm{position:fixed;z-index:70;inset-inline:10px;bottom:calc(var(--navh) + 14px + env(safe-area-inset-bottom));height:min(620px,calc(100dvh - var(--navh) - 90px));display:flex;flex-direction:column;overflow:hidden;border-radius:22px;border:1.5px solid #fff;background:#eef4fc;box-shadow:0 24px 60px #0b1f4a59,0 0 0 1px #9fb8da66;animation:up var(--t-move) ease}
+.cm.kb{bottom:auto;top:var(--cmt);height:var(--cmh)}
+@media (min-width:620px){.cm{inset-inline:auto 18px;width:410px;bottom:18px;height:min(680px,calc(100dvh - 36px))}.cmfab{bottom:80px;inset-inline-end:12px}.cmh{cursor:move;touch-action:none}}
+.cmh{flex:none;display:flex;align-items:center;gap:4px;padding:10px 14px 10px 8px;color:#fff;background:linear-gradient(120deg,#0b1f4a,#163a7d);user-select:none;-webkit-user-select:none}
+.cmh h2{margin:0;font-size:17px;font-weight:800;flex:1}.cmh h2 small{display:block;font-size:12px;font-weight:600;color:#c3d5f5}
+.cmh button{all:unset;cursor:pointer;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;color:#fff}.cmh button:hover{background:#ffffff1f}.cmh svg{width:21px;height:21px}
+.cm svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cmt{flex:none;display:flex;gap:6px;padding:9px 12px;overflow-x:auto;scrollbar-width:none;background:#fff;border-bottom:1px solid #d5e1f1}
+.cmt button{all:unset;cursor:pointer;flex:none;padding:8px 13px;border-radius:99px;font-size:13.5px;font-weight:700;color:var(--tab);background:var(--pill)}.cmt button.on{background:#0549de;color:#fff}
+.cml{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:12px}
+.cmday{align-self:center;font-size:12px;font-weight:700;color:var(--sub)}
+.cmp{display:grid;grid-template-columns:36px minmax(0,1fr);gap:9px;align-items:start}
+.cmav{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;background:#64789d}
+.cmav svg{width:20px;height:20px}.cmav.k-macro{background:#1c6fd6}.cmav.k-tech{background:#3f4fd0}.cmav.k-israel{background:#0a3d91}.cmav.k-energy{background:#a85f0c}.cmav.k-health{background:#0b7a69}.cmav.k-money{background:#34435f}.cmav.own{background:#8a6d45}
+.cmb{background:#fff;border-radius:6px 16px 16px 16px;padding:9px 12px 5px;box-shadow:0 2px 8px #26427017;overflow-wrap:anywhere}
+[dir=rtl] .cmb{border-radius:16px 6px 16px 16px}
+.cmp.me .cmb{background:#dbe8ff}.cmp.hid .cmb{background:#fde8ec}
+.cmn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;margin-bottom:2px}.cmn b{font-weight:800}
+.cmn time{margin-right:auto;color:var(--sub);font-size:12px}
+.cmn i{font-style:normal;font-size:11px;font-weight:800;border-radius:6px;padding:1px 7px;color:#0549de;background:#e8f0fc}.cmn i.own{color:#6b4e18;background:#f6ead2}
+.cmk{font-size:11px;font-weight:800;border-radius:6px;padding:1px 7px;background:#eef1f6;color:#40506a}.cmk.idea{background:#fff1d6;color:#7a4b00}.cmk.setup{background:#dff3ea;color:#0a5a3c}
+.cmb p{margin:0;font-size:15px;line-height:1.55;white-space:pre-wrap}.cmb h3{margin:3px 0 4px;font-size:16px;font-weight:800;line-height:1.35}
+.cmb .tk{all:unset;cursor:pointer;color:#0549de;font-weight:800;direction:ltr;unicode-bidi:isolate}
+.cmset{display:grid;gap:5px;margin:8px 0 4px;padding-top:8px;border-top:1px solid #dde7f4;font-size:14px;line-height:1.5}.cmset b{font-weight:800}
+.cmsrc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:7px;font-size:13px;color:var(--sub)}.cmsrc a{font-weight:700}
+.cmq{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;font-size:13px;color:var(--sub);background:#eef4fc;border-radius:9px;padding:5px 9px;margin:4px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmq b{color:var(--ink)}
+.cma{display:flex;gap:2px;margin:2px -8px 0}.cma button{all:unset;cursor:pointer;min-width:38px;min-height:36px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--sub);font-size:13px;font-weight:700;border-radius:10px}
+.cma svg{width:18px;height:18px}.cma .on{color:#c1121f}.cma .on svg{fill:#c1121f}.cma .mo{margin-inline-start:auto}
+.cmm{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 7px}.cmm button,.cmold{all:unset;cursor:pointer;font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px;background:var(--pill);color:var(--blue2)}.cmm .del{color:var(--neg);background:#fde8ec}
+.cmold{align-self:center}
+.cmf{flex:none;background:#fff;border-top:1px solid #d5e1f1;padding:8px 10px 9px}
+.cmf .kinds{display:flex;gap:6px;margin-bottom:7px}.cmf .kinds button{all:unset;cursor:pointer;font-size:13px;font-weight:700;padding:6px 11px;border-radius:9px;color:var(--sub)}.cmf .kinds button.on{background:var(--pill);color:#0549de}
+.cmin{display:flex;gap:8px;align-items:flex-end}.cmin textarea{flex:1;resize:none;height:44px;max-height:120px;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:#f2f6fc;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.cmin button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;cursor:pointer;color:#fff;background:var(--activeg);display:grid;place-items:center}.cmin button:disabled{opacity:.45}.cmin svg{width:21px;height:21px}
+.cmre{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px;color:var(--sub)}.cmre span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmre button{all:unset;cursor:pointer;padding:6px 10px;font-weight:800}
+.cmerr{color:var(--neg);font-size:13.5px;font-weight:700;margin-bottom:6px}.cmdis{font-size:12px;color:var(--sub);margin-top:6px;text-align:center}
+.cmw{padding:22px 18px;overflow-y:auto;flex:1}.cmw h3{margin:0 0 8px;font-size:20px;font-weight:800}.cmw p{margin:0 0 14px;line-height:1.6;font-size:15px}.cmw ul{margin:0 0 16px;padding-inline-start:20px;line-height:1.6;font-size:14.5px}.cmw li{margin-bottom:5px}
+html.a11y-big .cml,html.a11y-big .cmw{zoom:1.15}html.a11y-bigger .cml,html.a11y-bigger .cmw{zoom:1.3}
+html.a11y-contrast .cmb{border:1px solid #1a2440;background:#fff!important}
 </style>
 </head>
 <body>
@@ -917,6 +959,8 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 <footer class="legal"><button data-a11y="1">נגישות</button><span aria-hidden="true">·</span><button data-goto="a11ystmt">הצהרת נגישות</button><span aria-hidden="true">·</span><button data-goto="terms">תנאי שימוש</button><span aria-hidden="true">·</span><button data-tour="1">סיור באפליקציה</button></footer>
 </div>
 <button class="a11yfab" data-a11y="1" aria-label="תפריט נגישות" title="נגישות"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.2" r="2"/><path d="M5 8.5c2.4.7 4.6 1 7 1s4.6-.3 7-1M12 9.5v5m0 0-3.2 6.3M12 14.5l3.2 6.3"/></svg></button>
+<button class="cmfab" id="cmfab" aria-label="הקהילה" hidden></button>
+<div class="cm" id="cm" role="dialog" aria-label="הקהילה" hidden></div>
 <div class="a11yp" id="a11yp" role="dialog" aria-modal="true" aria-labelledby="a11yh" hidden></div>
 <aside class="drawer" id="drawer" aria-label="כרטיס חברה"></aside>
 
@@ -941,7 +985,7 @@ let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 
 const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
-  {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
+  {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["קהילת המנויים וכתבי ה-AI",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
   {k:"insiders", n:"בעלי עניין", m:199, y:1990, f:[["כל מה שבמסלול חדשות",1],["רכישות ומכירות של בעלי עניין (Form 4)",1],["סיכום לפי חברה וציון בעלי עניין",1],["התראות: קנייה של מנכ\"ל, קנייה מקובצת, מכירה חריגה",1],["כל שאר המדורים",0]]},
   {k:"pro", n:"פרו – הכול", m:399, y:3990, best:true, f:[["כל מה שבמסלולי חדשות ובעלי עניין",1],["סקירה: דירוג חברות, מפת חום ופיד התראות מלא",1],["מוסדיים: שינויי החזקות 13F ודיווחי 13D/13G",1],["אופציות חריגות: אימות למחרת, IV ותנועה צפויה",1],["ניתוח טכני: מגמה, חוזק יחסי, RSI",1],["פונדמנטלי ושווי: מרווחים, תזרים, מכפילים",1],["ביצועי התראות: מה באמת עבד",1],["דף חברה עם גרף ואירועים",1]]}];
 const NEED_PLAN = {1:"חדשות",2:"בעלי עניין",3:"פרו"};
@@ -1233,7 +1277,7 @@ function mkt(){
 }
 function render(){
   $("#demo").hidden = !D.demo;
-  rail(); tabs(); mkt(); view();
+  rail(); tabs(); mkt(); view(); cmBadge(); cmSync().catch(() => {});
 }
 async function view(){
   const t = tab;
@@ -1989,7 +2033,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.a11yk) { const k = t.dataset.a11yk; A11Y[k] = !A11Y[k]; if (k === "bigger" && A11Y.bigger) A11Y.big = false; if (k === "big" && A11Y.big) A11Y.bigger = false;
     a11ySave(); a11yPanel(true); $(`[data-a11yk="${k}"]`).focus(); }
 });
-const LEGAL_DATE = "19 בדצמבר 2026";
+const LEGAL_DATE = "21 בדצמבר 2026";
 function termsView(){
   return `<article class="sec legalpg"><h2>תנאי שימוש</h2><p class="lmeta">עודכן לאחרונה: ${LEGAL_DATE}</p>
   <h3>1. כללי</h3><p>האפליקציה Lord’s Alerts (להלן: "האפליקציה") מופעלת על ידי אבי סיטבון, Lord Investing (להלן: "המפעיל"). השימוש באפליקציה מהווה הסכמה לתנאים אלה. מי שאינו מסכים לתנאים מתבקש שלא להשתמש באפליקציה. התנאים מנוסחים בלשון זכר מטעמי נוחות בלבד ומתייחסים לכל המגדרים.</p>
@@ -2006,7 +2050,8 @@ function termsView(){
   <h3>12. פרטיות</h3><p>האפליקציה שומרת על המכשיר העדפות כגון התיק האישי והגדרות הנגישות. מנויים מחוברים: פרטי ההתחברות והתיק האישי נשמרים בשרת מאובטח לצורך מתן השירות בלבד, ואינם מועברים לצדדים שלישיים למעט ספקי השירות הדרושים להפעלתו.</p>
   <h3>13. שינויים בתנאים ובשירות</h3><p>המפעיל רשאי לשנות את התנאים, את המדורים ואת השירות מעת לעת. הנוסח המחייב הוא הנוסח המופיע באפליקציה בעת השימוש.</p>
   <h3>14. דין וסמכות שיפוט</h3><p>על תנאים אלה יחולו דיני מדינת ישראל, וסמכות השיפוט הבלעדית נתונה לבתי המשפט המוסמכים במחוז תל אביב-יפו.</p>
-  <h3>15. יצירת קשר</h3><p>לשאלות ולפניות: avisitbon67@gmail.com</p></article>`;
+  <h3>15. קהילת המנויים</h3><p>ההודעות בקהילה הן דעות של מנויים ושל כתבים אוטומטיים (בינה מלאכותית). הן אינן ייעוץ השקעות או המלצה, והמפעיל אינו בודק אותן מראש ואינו אחראי לתוכנן. אסור לפרסם תוכן פוגעני, מטעה או בלתי חוקי, פרטים אישיים של אחרים, פרסומות, קישורים או תוכן שנועד להשפיע על שער של נייר ערך. אפשר לדווח על הודעה ולחסום כותב מתוך האפליקציה. המפעיל רשאי להסתיר או למחוק הודעות ולהשהות משתמשים שמפרים את הכללים. הכינוי וההודעות גלויים לכל המנויים, נשמרים בשרת עד 90 יום ונמחקים עם מחיקת החשבון.</p>
+  <h3>16. יצירת קשר</h3><p>לשאלות ולפניות: avisitbon67@gmail.com</p></article>`;
 }
 function a11yStmtView(){
   return `<article class="sec legalpg"><h2>הצהרת נגישות</h2><p class="lmeta">עודכנה לאחרונה: ${LEGAL_DATE}</p>
@@ -2482,7 +2527,7 @@ function delPanel(){
   if (!session || OWNER) return "";
   const grow = subRow && subRow.status === "active" && subRow.period === "monthly" && subRow.direct_debit_id && subRow.direct_debit_id !== "tester";
   const body = DEL.step === 0 ? `<button class="link" data-delacct="ask" style="color:var(--neg)">מחיקת החשבון</button>`
-    : `<p><b>למחוק את החשבון לצמיתות?</b> המחיקה כוללת את פרטי ההתחברות, המנוי, התיק שלי וההתראות לטלפון. אי אפשר לשחזר אותם אחרי המחיקה.</p>
+    : `<p><b>למחוק את החשבון לצמיתות?</b> המחיקה כוללת את פרטי ההתחברות, המנוי, התיק שלי, ההתראות לטלפון וההודעות שכתבת בקהילה. אי אפשר לשחזר אותם אחרי המחיקה.</p>
       ${grow ? `<p class="neg" style="font-weight:700">יש לך הוראת קבע פעילה ב-Grow, והמחיקה לא מבטלת אותה. קודם צריך לבטל אותה דרך הקבלה מ-Grow שנשלחה למייל, או בפנייה אלינו.</p>` : ""}
       <div class="pills"><button class="pill" data-delacct="go" style="background:var(--neg);color:#fff" ${DEL.busy?"disabled":""}>${DEL.busy?"מוחק…":"כן, למחוק לצמיתות"}</button><button class="pill" data-delacct="no">ביטול</button></div>`;
   return `<section class="sec"><div class="sech">מחיקת חשבון</div>${body}${DEL.msg?`<div class="msg err">${esc(DEL.msg)}</div>`:""}</section>`;
@@ -3521,6 +3566,226 @@ document.addEventListener("click", async e => {
   if (e.target.id === "runAll") { await fetch("api/run/all",{method:"POST"}); e.target.textContent = "נשלח לבוט ✓"; setTimeout(load, 4000); }
 });
 new MutationObserver(()=>{ const b=$("#install"); if (b) b.hidden = !deferred; }).observe($("#view"), {childList:true});
+/* ---------- the community (הקהילה): a floating window that stays open while moving between the sections ----------
+   Paying members talk to each other, and the AI desks share how the market reads to them, opportunities and setups.
+   The database decides who reads and writes (supabase/migrations/*_community.sql); this is only the window.
+   Without members mode (the demo file) the same window works on sample posts kept in memory. */
+const CM_KIND = {chat:"שיחה", mood:"תחושת שוק", idea:"הזדמנות", setup:"סט אפ"};
+const CM_TABS = [["all","הכול"],["ai","הכתבים"],["idea","הזדמנויות"],["setup","סט אפים"]];
+const CM_HINT = {chat:"מה אתם רואים בשוק?", idea:"איזו מניה, ולמה היא מעניינת עכשיו?", setup:"איזו מניה, מה רואים בה, ומה יבטל את הרעיון?"};
+const CM_ERR = [["refused_link","אי אפשר לשלוח קישורים, מספרי טלפון או הזמנות לקבוצות."],["too_fast","יותר מדי הודעות בדקה אחת. נסו שוב עוד רגע."],["too_many","הגעתם למכסת ההודעות להיום."],
+  ["repeat","כבר שלחתם את ההודעה הזאת."],["suspended","החשבון שלכם מושהה מכתיבה בקהילה. לשאלות: avisitbon67@gmail.com"],["nick_taken","הכינוי תפוס. בחרו כינוי אחר."],["nick_reserved","הכינוי הזה שמור. בחרו כינוי אחר."],
+  ["bad_nick","כינוי באורך 2 עד 20 תווים: אותיות, מספרים ורווחים."],["no_plan","הקהילה פתוחה למנויים."]];
+const CM_IC = {chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>', min:'<path d="M6 9l6 6 6-6"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', heart:'<path d="M12 20s-7-4.600-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.400-7 10-7 10z"/>',
+  reply:'<path d="M14 7l5 5-5 5M19 12H9a5 5 0 0 0-5 5"/>', more:'<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>', send:'<path d="M20 12H5M11 6l-6 6 6 6"/>'};
+const cmSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${CM_IC[k]}</svg>`;
+const CM = {open:false, uid:null, nick:null, ready:false, posts:null, refs:{}, likes:new Set(), blocks:0, f:"all", lim:60, reply:null, kind:"chat", menu:null, sure:null, info:false, err:"", busy:false, unread:0, ch:null, at:0, seq:0};
+const cmDemo = () => !MEMBERS && EMBED && EMBED.community ? EMBED.community : null;
+const cmMe = () => MEMBERS ? (session ? session.user.id : null) : "me";
+const cmErr = e => { const m = String((e && e.message) || e || ""), r = CM_ERR.find(([k]) => m.includes(k)); return r ? r[1] : "הפעולה לא הצליחה. נסו שוב."; };
+const cmState = () => MEMBERS && !session ? "guest" : LEVEL < 1 && !OWNER ? "locked" : !CM.ready ? "wait" : !CM.nick ? "join" : "chat";
+const cmSeenKey = () => "lord_cm_seen_" + (cmMe() || "");
+const cmMatch = p => CM.f === "all" || (CM.f === "ai" ? p.role === "ai" : p.kind === CM.f);
+/* the account changed, or the plan: start again. Otherwise only count what is new for the bubble */
+async function cmSync(){
+  if (!MEMBERS && !cmDemo()) return;                                       // no community on a private panel
+  $("#cmfab").hidden = CM.open;
+  const uid = (cmMe() || "") + "/" + (LEVEL > 0 || OWNER);
+  if (CM.uid !== uid) {
+    if (CM.ch) { try { sb.removeChannel(CM.ch); } catch(e) {} CM.ch = null; }
+    Object.assign(CM, {uid, nick:null, ready:false, posts:null, refs:{}, likes:new Set(), blocks:0, reply:null, menu:null, err:"", unread:0, at:0});
+    if (cmState() === "wait") {
+      if (cmDemo()) CM.ready = true;
+      else { const [m, b] = await Promise.all([sb.from("community_members").select("nick").eq("user_id", cmMe()).maybeSingle(), sb.from("community_blocks").select("blocked", {count:"exact", head:true})]);
+        if (CM.uid !== uid) return;
+        if (m.error) { $("#cmfab").hidden = true; CM.uid = null; cmToggle(false, true); return; }       // the tables are not there yet, or no connection: no bubble
+        CM.nick = (m.data || {}).nick || null; CM.blocks = b.count || 0; CM.ready = true; }
+    }
+    if (CM.open) { cmDraw(); if (cmState() === "chat") cmLoad(true); }
+  }
+  if (!CM.open && CM.ready && Date.now() - CM.at > 100000) cmCount();
+}
+async function cmCount(){
+  CM.at = Date.now();
+  const seen = +lsGet(cmSeenKey(), "0");
+  if (cmDemo()) CM.unread = cmDemo().filter(p => p.id > seen).length;
+  else { const r = await sb.from("community_posts").select("id", {count:"exact", head:true}).gt("id", seen).or("user_id.is.null,user_id.neq." + cmMe()); if (r.error) return; CM.unread = r.count || 0; }
+  cmBadge();
+}
+function cmBadge(){ const b = $("#cmfab"); b.innerHTML = cmSvg("chat") + (CM.unread ? `<span class="n">${CM.unread > 99 ? "99+" : CM.unread}</span>` : "");
+  b.setAttribute("aria-label", "הקהילה" + (CM.unread ? `, ${CM.unread} הודעות חדשות` : "")); }
+async function cmLoad(bottom){
+  const n = ++CM.seq;
+  if (cmDemo()) { CM.posts = cmDemo().filter(cmMatch).slice(-CM.lim); CM.refs = Object.fromEntries(cmDemo().map(p => [p.id, p])); }
+  else {
+    let q = sb.from("community_posts").select("*").order("id", {ascending:false}).limit(CM.lim);
+    if (CM.f === "ai") q = q.eq("role", "ai"); else if (CM.f !== "all") q = q.eq("kind", CM.f);
+    const r = await q; if (n !== CM.seq) return;
+    if (r.error) { if (!CM.posts) { CM.err = "ההודעות לא נטענו. בדקו את החיבור לאינטרנט."; cmFoot(); } return; }
+    const posts = r.data.reverse(), ids = posts.map(p => p.id), have = new Set(ids), miss = posts.map(p => p.reply_to).filter(i => i && !have.has(i));
+    const [lk, rf] = await Promise.all([ids.length ? sb.from("community_likes").select("post_id").in("post_id", ids) : {data:[]}, miss.length ? sb.from("community_posts").select("id,nick,body").in("id", miss) : {data:[]}]);
+    if (n !== CM.seq) return;
+    CM.posts = posts; CM.likes = new Set((lk.data || []).map(x => x.post_id)); CM.refs = Object.fromEntries(posts.concat(rf.data || []).map(p => [p.id, p]));
+  }
+  if (CM.open && cmState() === "chat") { cmList(bottom);
+    if (CM.f === "all" && CM.posts.length) { lsSet(cmSeenKey(), String(Math.max(+lsGet(cmSeenKey(), "0"), CM.posts[CM.posts.length-1].id))); CM.unread = 0; cmBadge(); } }
+}
+let cmT = null;
+const cmSoon = () => { clearTimeout(cmT); cmT = setTimeout(() => { if (CM.open && !document.hidden && cmState() === "chat") cmLoad(); }, 500); };
+function cmLive(){
+  if (!MEMBERS || CM.ch || cmState() !== "chat") return;
+  CM.ch = sb.channel("community").on("postgres_changes", {event:"*", schema:"public", table:"community_posts"}, cmSoon).subscribe();
+}
+setInterval(cmSoon, 30000);                                                // deletions, and phones that lost the live connection
+document.addEventListener("visibilitychange", cmSoon);
+
+const cmTracked = s => !!(D && D.companies && D.companies[s]);
+const cmTk = s => `<button class="tk" ${cmTracked(s) ? `data-full="${esc(s)}"` : `data-wlite="${esc(s)}"`}>${esc(s)}</button>`;
+/* stock symbols in a message open the stock page: tracked companies as written, any other stock as $SYMBOL */
+const cmText = t => esc(t).replace(/(\$)?(?<![A-Za-z&#])([A-Z]{1,5}(?:-[A-Z])?)(?![A-Za-z])/g, (m, d, s) => d || (s.length > 1 && cmTracked(s)) ? cmTk(s) : m);
+const cmHue = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+function cmPost(p){
+  const ai = p.role === "ai", mine = !ai && p.user_id === cmMe(), d = ai && p.data || null, own = p.role === "owner", re = p.reply_to && CM.refs[p.reply_to], w = new Date(p.created_at);
+  const av = ai ? `<span class="cmav k-${esc(p.writer)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[p.writer] || DESK_IC.money}</svg></span>`
+    : `<span class="cmav ${own ? "own" : ""}" ${own ? "" : `style="background:hsl(${cmHue(p.nick)} 42% 40%)"`} aria-hidden="true">${esc(p.nick.trim().charAt(0).toUpperCase())}</span>`;
+  const b = (k, l, c) => `<button data-cm="${k}" data-id="${p.id}" class="${c || ""}">${l}</button>`;
+  const menu = CM.menu !== p.id ? "" : `<div class="cmm">${CM.sure ? `<span style="width:100%;font-size:14px">${CM.sure === "del" ? "למחוק את ההודעה? אי אפשר לשחזר אותה." : CM.sure === "ban" ? "להשהות את הכותב מכתיבה ל-7 ימים?" : "לא תראו יותר הודעות של " + esc(p.nick) + "."}</span>${b("sure", CM.sure === "del" ? "כן, למחוק" : CM.sure === "ban" ? "כן, להשהות" : "חסימה", "del")}${b("menu", "ביטול")}`
+    : (mine || OWNER ? b("del", "מחיקה", "del") : "") + (mine ? "" : b("rep", "דיווח על ההודעה")) + (mine || ai || own ? "" : b("blk", "חסימת הכותב"))
+      + (OWNER && !ai && !mine ? b("ban", "השהיה ל-7 ימים", "del") + b("unban", "ביטול השהיה") : "") + (OWNER && (p.hidden || p.reports > 0) ? b("clr", "ההודעה תקינה") : "")}</div>`;
+  return `<article class="cmp ${mine ? "me" : ""} ${p.hidden ? "hid" : ""}" id="cmp${p.id}">${av}<div class="cmb">
+    <div class="cmn"><b>${esc(p.nick)}</b>${ai ? `<i>${["tech","energy","money"].includes(p.writer) ? "כתבת" : "כתב"} AI</i>` : own ? '<i class="own">בעלים</i>' : ""}${p.kind !== "chat" ? `<span class="cmk ${esc(p.kind)}">${CM_KIND[p.kind] || ""}</span>` : ""}<time class="num">${hhmm(w, "Asia/Jerusalem")}</time></div>
+    ${p.hidden ? `<div class="cmerr">${mine ? "ההודעה הוסתרה אחרי דיווחים ונמצאת בבדיקה." : "הוסתרה אחרי דיווחים של 3 מנויים."}</div>` : OWNER && p.reports > 0 ? `<div class="cmerr">דיווחים: ${p.reports}</div>` : ""}
+    ${re ? `<button class="cmq" data-cm="goto" data-id="${re.id}"><b>${esc(re.nick)}:</b> ${esc(re.body.slice(0, 90))}</button>` : ""}
+    ${d && d.t ? `<h3 dir="rtl">${esc(d.t)}</h3>` : ""}<p dir="${/[א-ת]/.test(p.body) ? "rtl" : "auto"}">${cmText(p.body)}</p>
+    ${d ? `<div class="cmset">${d.conf ? `<div><b class="pos">מה יחזק:</b> ${esc(d.conf)}</div>` : ""}${d.inv ? `<div><b class="neg">מה יבטל:</b> ${esc(d.inv)}</div>` : ""}</div>
+      <div class="cmsrc">${d.sym ? cmTk(d.sym) : ""}${d.url ? `<a href="${esc(webUrl(d.url))}" target="_blank" rel="noopener">מקור: ${esc(d.src)} ↗</a>` : d.src ? `<span>מקור: ${esc(d.src)}</span>` : ""}</div>` : ""}
+    <div class="cma"><button data-cm="like" data-id="${p.id}" class="${CM.likes.has(p.id) ? "on" : ""}" aria-pressed="${CM.likes.has(p.id)}" aria-label="אהבתי">${cmSvg("heart")}${p.likes || ""}</button><button data-cm="reply" data-id="${p.id}" aria-label="תגובה אל ${esc(p.nick)}">${cmSvg("reply")}</button><button class="mo" data-cm="menu" data-id="${p.id}" aria-label="עוד פעולות" aria-expanded="${CM.menu === p.id}">${cmSvg("more")}</button></div>${menu}
+  </div></article>`;
+}
+function cmList(bottom){
+  const L = $("#cml"); if (!L) return;
+  const near = L.scrollHeight - L.scrollTop - L.clientHeight < 90, fromEnd = L.scrollHeight - L.scrollTop;
+  let day = "";
+  const dayOf = p => new Date(p.created_at).toLocaleDateString("he-IL", {timeZone:"Asia/Jerusalem", weekday:"long", day:"numeric", month:"numeric"}), today = dayOf({created_at:Date.now()});
+  const html = !CM.posts ? '<div class="empty">טוען…</div>' : !CM.posts.length ? `<div class="empty">${CM.f === "all" ? "עוד אין הודעות. תהיו הראשונים לכתוב." : "עוד אין הודעות מהסוג הזה."}</div>`
+    : (CM.posts.length >= CM.lim ? '<button class="cmold" data-cm="old">הודעות קודמות</button>' : "") + CM.posts.map(p => { const k = dayOf(p), h = k !== day ? `<div class="cmday">${k === today ? "היום" : k}</div>` : ""; day = k; return h + cmPost(p); }).join("");
+  if (L._h === html && !bottom) return;
+  L.innerHTML = L._h = html;
+  L.scrollTop = bottom || near ? L.scrollHeight : bottom === null ? L.scrollHeight - fromEnd : L.scrollTop;
+}
+function cmFoot(){
+  const F = $("#cmx"); if (!F) return;
+  const r = CM.reply && CM.refs[CM.reply];
+  F.innerHTML = (CM.err ? `<div class="cmerr" role="alert">${esc(CM.err)}</div>` : "") + (r ? `<div class="cmre"><span>תגובה אל <b>${esc(r.nick)}</b>: ${esc(r.body.slice(0, 60))}</span><button data-cm="noreply" aria-label="ביטול התגובה">✕</button></div>` : "")
+    + `<div class="kinds" role="group" aria-label="סוג ההודעה">${["chat","idea","setup"].map(k => `<button data-cm="kind" data-k="${k}" class="${CM.kind === k ? "on" : ""}" aria-pressed="${CM.kind === k}">${CM_KIND[k]}</button>`).join("")}</div>`;
+  $("#cmta").placeholder = CM_HINT[CM.kind]; $("#cmsend").disabled = CM.busy;
+}
+const CM_RULES = `<ul><li>כותבים בכבוד. בלי קללות, הסתה או פרטים אישיים של אחרים.</li><li>דעה היא דעה. לא מבטיחים רווחים ולא לוחצים על אחרים לקנות או למכור.</li><li>יש לכם החזקה במניה שאתם כותבים עליה? תגידו.</li>
+  <li>בלי קישורים, מספרי טלפון או הזמנות לקבוצות.</li><li>הכתבים הם AI. הם משתפים לאורך יום המסחר, עלולים לטעות, ולא עונים לתגובות.</li><li>שום דבר כאן אינו ייעוץ השקעות.</li></ul>`;
+function cmDraw(){
+  const w = $("#cm"), st = cmState();
+  const head = `<div class="cmh" id="cmh"><h2>הקהילה<small>מנויים וכתבי AI</small></h2>${st === "chat" ? `<button data-cm="info" aria-label="כללי הקהילה" aria-pressed="${CM.info}">${cmSvg("info")}</button>` : ""}<button data-cm="close" aria-label="מזעור הקהילה">${cmSvg("min")}</button></div>`;
+  let body;
+  if (st === "guest" || st === "locked") body = `<div class="cmw"><h3>המקום של המנויים לדבר על השוק</h3><p>מחליפים רעיונות עם מנויים אחרים, וקוראים מה הכתבים מרגישים מהשוק, אילו הזדמנויות מצאו ברשת ואילו סט אפים הם רואים בנתונים.</p><p><b>הקהילה פתוחה לכל מסלול בתשלום.</b></p><button class="cta" data-cm="plans">${st === "guest" ? "הרשמה או התחברות" : "למסלולים"}</button></div>`;
+  else if (st === "wait") body = '<div class="cmw"><div class="empty">טוען…</div></div>';
+  else if (st === "join") body = `<form class="cmw" id="cmjoin"><h3>איך יקראו לכם בקהילה?</h3><p>המנויים האחרים יראו רק את הכינוי, לא את השם המלא, הטלפון או המייל.</p>${CM.err ? `<div class="msg err" role="alert">${esc(CM.err)}</div>` : ""}
+    <label class="fld"><span>כינוי</span><input name="nick" id="cmnick" required minlength="2" maxlength="20" autocomplete="off"></label>${CM_RULES}<button class="cta" ${CM.busy ? "disabled" : ""}>מסכימים לכללים ומצטרפים</button></form>`;
+  else if (CM.info) body = `<div class="cmw"><h3>כללי הקהילה</h3>${CM_RULES}<p>הודעה לא מתאימה? לוחצים על שלוש הנקודות שלה ובוחרים דיווח. אפשר גם לפנות למייל avisitbon67@gmail.com.</p>${CM.blocks ? `<p><button class="link" data-cm="unblock">ביטול כל החסימות (${CM.blocks})</button></p>` : ""}<button class="cta" data-cm="info">חזרה לשיחה</button></div>`;
+  else body = `<div class="cmt" role="group" aria-label="סינון ההודעות">${CM_TABS.map(([k, l]) => `<button data-cm="tab" data-k="${k}" class="${CM.f === k ? "on" : ""}" aria-pressed="${CM.f === k}">${l}</button>`).join("")}</div><div class="cml" id="cml" tabindex="0" role="log" aria-label="הודעות"></div>
+    <form class="cmf" id="cmform"><div id="cmx"></div><div class="cmin"><textarea id="cmta" maxlength="1000" rows="1" aria-label="הודעה חדשה" dir="rtl"></textarea><button id="cmsend" aria-label="שליחה">${cmSvg("send")}</button></div><div class="cmdis">דעות בלבד, לא ייעוץ השקעות</div></form>`;
+  const ta = $("#cmta"); if (ta) CM.draft = ta.value;                       // what was typed survives a redraw
+  w.innerHTML = head + body;
+  if (st === "chat" && !CM.info) { $("#cmta").value = CM.draft || ""; cmFoot(); cmList(true); }
+}
+function cmToggle(open, quiet){
+  if (CM.open === open) return;
+  CM.open = open; const w = $("#cm"); w.hidden = !open;
+  if (!quiet) $("#cmfab").hidden = open;
+  if (!open) { const ta = $("#cmta"); if (ta) CM.draft = ta.value; w.innerHTML = ""; w.classList.remove("kb"); if (CM.ch) { try { sb.removeChannel(CM.ch); } catch(e) {} CM.ch = null; } if (!quiet) { cmBadge(); $("#cmfab").focus({preventScroll:true}); } return; }
+  $("#sheet").hidden = true; CM.err = ""; CM.info = false; CM.menu = null; cmDraw();
+  if (cmState() === "chat") { cmLoad(true); cmLive(); }
+  const x = w.querySelector('[data-cm="close"]'); if (x) x.focus({preventScroll:true});
+}
+async function cmAct(k, id, el){
+  const p = id && (CM.posts || []).find(x => x.id === id), demo = cmDemo();
+  const run = async (pr, f) => { if (demo) { f && f(); return true; } const r = await pr(); if (r.error) { CM.err = cmErr(r.error); cmFoot(); return false; } return true; };
+  if (k === "close") cmToggle(false);
+  else if (k === "plans") { tab = MEMBERS && !session ? "account" : "plans"; cmToggle(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0, 0); view(); }
+  else if (k === "info") { CM.info = !CM.info; cmDraw(); }
+  else if (k === "tab") { CM.f = el.dataset.k; CM.lim = 60; CM.posts = null; cmDraw(); cmLoad(true); }
+  else if (k === "old") { CM.lim += 60; await cmLoad(null); }
+  else if (k === "kind") { CM.kind = el.dataset.k; cmFoot(); $("#cmta").focus(); }
+  else if (k === "reply" && p) { CM.reply = id; CM.refs[id] = p; cmFoot(); $("#cmta").focus(); }
+  else if (k === "noreply") { CM.reply = null; cmFoot(); }
+  else if (k === "goto") { const e = document.getElementById("cmp" + id); if (e) e.scrollIntoView({block:"center", behavior:"smooth"}); }
+  else if (k === "menu") { CM.menu = CM.menu === id && !CM.sure ? null : id; CM.sure = null; cmList(); }
+  else if (k === "del" || k === "ban" || k === "blk") { CM.sure = k; cmList(); }
+  else if (k === "like" && p) { const on = CM.likes.has(id); on ? CM.likes.delete(id) : CM.likes.add(id); p.likes = Math.max(0, p.likes + (on ? -1 : 1)); cmList();
+    if (!await run(() => on ? sb.from("community_likes").delete().eq("post_id", id).eq("user_id", cmMe()) : sb.from("community_likes").insert({post_id:id}))) cmLoad(); }
+  else if (k === "unblock") { if (await run(() => sb.from("community_blocks").delete().eq("user_id", cmMe()))) { CM.blocks = 0; CM.info = false; cmDraw(); cmLoad(true); } }
+  else if (p) {
+    let ok = false;
+    if (k === "rep") { const r = demo ? {} : await sb.from("community_reports").insert({post_id:id}); ok = !r.error || r.error.code === "23505"; CM.err = ok ? "הדיווח התקבל. תודה." : cmErr(r.error); }
+    else if (k === "clr") ok = await run(() => sb.rpc("community_mod", {p_post:id, p_action:"clear"}));
+    else if (k === "unban") { ok = await run(() => sb.rpc("community_mod", {p_post:id, p_action:"suspend", p_days:0})); if (ok) CM.err = "ההשהיה בוטלה."; }
+    else if (k === "sure") {
+      const a = CM.sure, gone = f => { for (let i = demo.length - 1; i >= 0; i--) if (f(demo[i])) demo.splice(i, 1); };
+      if (a === "del") ok = await run(() => p.user_id === cmMe() ? sb.from("community_posts").delete().eq("id", id) : sb.rpc("community_mod", {p_post:id, p_action:"delete"}), () => gone(x => x.id === id));
+      if (a === "ban") { ok = await run(() => sb.rpc("community_mod", {p_post:id, p_action:"suspend", p_days:7})); if (ok) CM.err = p.nick + " הושהה ל-7 ימים."; }
+      if (a === "blk") { ok = await run(() => sb.from("community_blocks").insert({blocked:p.user_id}), () => gone(x => x.user_id === p.user_id)); if (ok) CM.blocks++; }
+    }
+    if (ok) { CM.menu = CM.sure = null; if (CM.reply === id && !demo) CM.reply = null; cmFoot(); cmList(); cmLoad(); }
+  }
+}
+async function cmSend(){
+  const ta = $("#cmta"), body = ta.value.trim(); if (!body || CM.busy) return;
+  CM.busy = true; CM.err = ""; cmFoot();
+  const row = {body, kind:CM.kind, reply_to:CM.reply}, demo = cmDemo();
+  let r = {};
+  if (demo) demo.push({...row, id: demo.reduce((a, p) => Math.max(a, p.id), 0) + 1, user_id:"me", nick:CM.nick, role:"member", likes:0, reports:0, created_at:new Date().toISOString()});
+  else { try { r = await sb.from("community_posts").insert(row); } catch(e) { r = {error:e}; } }
+  CM.busy = false;
+  if (r.error) { CM.err = cmErr(r.error); if (CM.open) cmFoot(); return; }        // the text stays in the box
+  CM.draft = ""; CM.reply = null; CM.kind = "chat";
+  if (!CM.open) return;
+  ta.value = ""; ta.style.height = ""; cmFoot();
+  if (CM.f !== "all") { CM.f = "all"; CM.posts = null; cmDraw(); }
+  cmLoad(true);
+}
+$("#cmfab").onclick = () => cmToggle(true);
+$("#cm").addEventListener("click", e => { const b = e.target.closest("[data-cm]");
+  if (b) { e.preventDefault(); e.stopPropagation(); cmAct(b.dataset.cm, b.dataset.id ? +b.dataset.id : null, b); }
+  else if (e.target.closest("[data-full],[data-wlite]") && innerWidth < 620) cmToggle(false); });      // on a phone the stock page needs the screen
+$("#cm").addEventListener("submit", async e => { e.preventDefault(); e.stopPropagation();
+  if (e.target.id === "cmform") return cmSend();
+  if (e.target.id !== "cmjoin" || CM.busy) return;
+  const nick = $("#cmnick").value.trim(); CM.busy = true; CM.err = "";
+  const r = cmDemo() ? {data:nick} : await sb.rpc("community_join", {p_nick:nick}); CM.busy = false;
+  if (r.error) { CM.err = cmErr(r.error); cmDraw(); const i = $("#cmnick"); if (i) { i.value = nick; i.focus(); } return; }
+  CM.nick = r.data; cmDraw(); cmLoad(true); cmLive(); });
+$("#cm").addEventListener("input", e => { if (e.target.id === "cmta") { e.target.style.height = "44px"; e.target.style.height = Math.min(120, e.target.scrollHeight + 2) + "px"; } });
+$("#cm").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); cmToggle(false); }
+  else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target.id === "cmta" && matchMedia("(hover:hover) and (pointer:fine)").matches) { e.preventDefault(); cmSend(); } });
+/* a computer or an open fold: the window is dragged by its header */
+$("#cm").addEventListener("pointerdown", e => {
+  if (innerWidth < 620 || !e.target.closest("#cmh") || e.target.closest("button")) return;
+  const w = $("#cm"), r = w.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+  const mv = m => { w.style.inset = "auto"; w.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, m.clientX - dx)) + "px"; w.style.top = Math.max(4, Math.min(innerHeight - r.height - 4, m.clientY - dy)) + "px"; };
+  const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
+  addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up); e.preventDefault();
+});
+/* the phone's keyboard: the window shrinks to what is left of the screen, so the box stays above it */
+function cmFit(){
+  const w = $("#cm"), v = window.visualViewport; if (!v || !CM.open) return;
+  const kb = innerWidth < 620 && w.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && screen.height - v.height > 250 && v.height < (CM.full || innerHeight) - 120;
+  if (!kb) { if (!w.classList.contains("kb")) CM.full = Math.max(innerHeight, v.height); w.classList.remove("kb"); return; }
+  w.style.setProperty("--cmt", v.offsetTop + 6 + "px"); w.style.setProperty("--cmh", v.height - 12 + "px");
+  if (!w.classList.contains("kb")) { w.classList.add("kb"); const L = $("#cml"); if (L) L.scrollTop = L.scrollHeight; }
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", cmFit); visualViewport.addEventListener("scroll", cmFit); }
+$("#cm").addEventListener("focusin", cmFit); $("#cm").addEventListener("focusout", () => setTimeout(cmFit, 60));
+addEventListener("resize", () => { const w = $("#cm"); if (innerWidth < 620 || CM.w !== innerWidth) { w.style.inset = w.style.left = w.style.top = ""; } CM.w = innerWidth; });
+
 /* ---------- first-run tour: shown once (per device) on the overview; "סיור באפליקציה" in the footer runs it again ---------- */
 const TOUR_KEY = "lord_tour_v1";
 const vis = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
@@ -3539,7 +3804,8 @@ const TOUR = [
 const PLAN_TOUR = {
   1:[{tab:"news", t:"חדשות מלאות", p:"כל הידיעות, עם הפרטים והמספרים, בלי כתבות מגזין. ידיעה על מניה שבתיק שלכם מודגשת."},
      {tab:"videos", t:"סרטונים", p:"סרטוני הניתוח של אבי. לחיצה על סרטון מנגנת אותו, ואפשר לעבור למסך מלא."},
-     {tab:"analyses", t:"ניתוחים", p:"ניתוחים גרפיים של אבי על מניות, מדדים ומטבעות. לחיצה על ניתוח מגדילה אותו."}],
+     {tab:"analyses", t:"ניתוחים", p:"ניתוחים גרפיים של אבי על מניות, מדדים ומטבעות. לחיצה על ניתוח מגדילה אותו."},
+     {tab:"overview", s:["#cmfab"], t:"הקהילה", p:"החלון הצף של המנויים. מחליפים רעיונות, וקוראים את תחושות השוק, ההזדמנויות והסט אפים של הכתבים. הוא נשאר פתוח גם כשעוברים בין מדורים."}],
   2:[{tab:"insiders", t:"בעלי עניין", p:"קניות ומכירות של מנהלים ודירקטורים בחברה שלהם (Form 4), סיכום לפי חברה וציון. קנייה של מנכ״ל או קנייה של כמה מנהלים יחד היא סימן שכדאי לשים לב אליו."}],
   3:[{tab:"overview", s:['section[aria-label="מרכז התראות"]'], t:"מרכז התראות", p:"כל ההתראות של הכסף החכם במקום אחד, עם חשיבות לכל אחת. מתחת: דירוג החברות לפי הציון המשולב ומפת חום."},
      {tab:"inst", t:"מוסדיים", p:"קרנות גדולות שמגדילות או מקטינות החזקות (13F), ודיווחים על מעבר של 5% (13D/13G)."},
