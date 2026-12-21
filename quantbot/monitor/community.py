@@ -114,6 +114,24 @@ def idea_candidates(news: list[dict], used: set[str]) -> list[dict]:
     return out
 
 
+def levels(px: dict | None) -> list[float] | None:
+    """[support, resistance]: the lowest low and the highest high of the last 30 days, without the last two bars, so a
+    breakout of today shows as one. Drawn on the setup's candle chart and given to the desk as facts."""
+    k = (px or {}).get("k") or {}
+    if len(k.get("h") or []) < 32:
+        return None
+    return [min(k["l"][-32:-2]), max(k["h"][-32:-2])]
+
+
+def with_levels(c: dict, px) -> dict:
+    p = px(c["sym"]) if px else None
+    lv = levels(p)
+    if not lv:
+        return c
+    return {**c, "lv": lv, "facts": c["facts"] + f"\nבגרף הנרות היומי (30 הימים האחרונים): אזור תמיכה {lv[0]:,.2f} דולר, אזור התנגדות {lv[1]:,.2f} דולר, "
+            f"סגירה אחרונה {p['c'][-1]:,.2f} דולר"}
+
+
 def setup_candidates(core: dict, used: set[str]) -> list[dict]:
     """Tracked stocks where at least two independent signals of our own data point the same way, strongest first."""
     tech, comps, scores = core.get("tech") or {}, core.get("companies") or {}, core.get("scores") or {}
@@ -209,15 +227,15 @@ def write_stock(kind: str, c: dict, key: str, call) -> dict | None:
     what = ("הזדמנות שכדאי לבדוק, בעקבות ידיעה מהרשת" if kind == "idea" else "סט אפ: מצב שבו כמה נתונים על אותה מניה מסתדרים באותו כיוון")
     got = _ask(f"שמך {name}, {GENDER[c['writer'] in WOMEN]}. התחום שלך: {beat}. דרך החשיבה: {mind}. {RULES}\n\nשתף את קהילת המנויים ב{what}. המניה: {c['sym']}.\n"
                "- title: עד 60 תווים, קונקרטי.\n- text: 2 עד 3 משפטים, מה אתה רואה ולמה זה מעניין אותך.\n"
-               "- confirm: משפט אחד, מה יחזק את הרעיון.\n- invalidate: משפט אחד, מה יבטל אותו.", SETUP_TOOL, c["facts"], key, call)
+               "- לכתבה מצורף גרף נרות יומי עם קווי התמיכה וההתנגדות שבעובדות. אם הם בעובדות, אפשר להתייחס אליהם כתיאור של הגרף.\n- confirm: משפט אחד, מה יחזק את הרעיון.\n- invalidate: משפט אחד, מה יבטל אותו.", SETUP_TOOL, c["facts"], key, call)
     if not got:
         return None
     return {"body": got["text"][:900], "data": {"t": got["title"][:80], "conf": got["confirm"][:260], "inv": got["invalidate"][:260],
-                                                "sym": c["sym"], "src": c["src"][:60], "url": c["url"][:500]}}
+                                                "sym": c["sym"], "lv": c.get("lv"), "src": c["src"][:60], "url": c["url"][:500]}}
 
 
 # ---------------------------------------------------------------- the run
-def run_community(cfg, core: dict, news: list[dict], rest=None, call=WR.ask, now: datetime | None = None, key: str | None = None) -> str:
+def run_community(cfg, core: dict, news: list[dict], px=None, rest=None, call=WR.ask, now: datetime | None = None, key: str | None = None) -> str:
     """One post when a slot is due. Returns what happened, for the run's log."""
     if rest is None:
         from .push import _rest as rest
@@ -241,6 +259,7 @@ def run_community(cfg, core: dict, news: list[dict], rest=None, call=WR.ask, now
     if kind != "mood":
         cands = idea_candidates(news, used) if kind == "idea" else setup_candidates(core, used)
         for c in cands[:2]:
+            c = with_levels(c, px)
             post, writer = write_stock(kind, c, key, call), c["writer"]
             if post:
                 break
@@ -267,6 +286,7 @@ def run_community(cfg, core: dict, news: list[dict], rest=None, call=WR.ask, now
 def demo_posts(parts: dict, now: datetime | None = None) -> list[dict]:
     """MADE-UP conversation for the design preview."""
     now = now or datetime.now(timezone.utc)
+    lv = lambda s: levels((parts.get("px") or {}).get(s))  # noqa: E731
     ago = lambda m: (now - timedelta(minutes=m)).isoformat()  # noqa: E731
     ai = lambda w, k, m, body, data=None, likes=0: {"role": "ai", "writer": w, "nick": WR.WRITERS[w][0], "kind": k, "body": body, "data": data, "likes": likes, "created_at": ago(m)}  # noqa: E731
     me = lambda u, nick, m, body, k="chat", likes=0, **kw: {"role": "member", "user_id": u, "nick": nick, "kind": k, "body": body, "likes": likes, "created_at": ago(m), **kw}  # noqa: E731
@@ -275,12 +295,12 @@ def demo_posts(parts: dict, now: datetime | None = None) -> list[dict]:
         me("u1", "דני_טרייד", 288, "גם לי. כל שנה לפני החג המחזורים יורדים וקשה לסמוך על התנועות", likes=4),
         ai("tech", "idea", 214, "כולם מסתכלים על יצרניות השבבים, ואני מסתכלת שלב אחד אחורה. בלי הציוד שמייצר את הזיכרון, ההרחבות שהוכרזו פשוט לא קורות.",
            {"t": "מי מוכר את הציוד למפעלי הזיכרון", "conf": "הזמנות חדשות מיצרניות הזיכרון ברבעון הקרוב.", "inv": "דחייה של תוכניות ההרחבה, או ירידה במחירי הזיכרון.",
-            "sym": "LRCX", "src": "CNBC", "url": "https://www.cnbc.com/"}, 14),
+            "sym": "LRCX", "lv": lv("LRCX"), "src": "CNBC", "url": "https://www.cnbc.com/"}, 14),
         me("u2", "Maya K", 190, "רעיון יפה. אני עוקבת גם אחרי AMAT מאותה סיבה, אבל מחכה לדוח", likes=6, reply_to=3),
         me("u3", "רועי מחיפה", 121, "NVDA: שבועיים שהיא מדשדשת באותו טווח. מה שיבטל לי את הרעיון זה ירידה מתחת לתחתית של הטווח", "setup", 5),
         ai("money", "setup", 64, "שני דברים שונים מסתדרים פה באותו כיוון: מנהלים קנו מניות בשוק, והמניה קרובה לשיא השנתי. לבד כל אחד מהם רעש, ביחד זה כבר מעניין אותי.",
            {"t": "בעלי עניין קונים ליד השיא", "conf": "קנייה של מנהל נוסף, או מחזור גבוה מהממוצע.", "inv": "מכירות של בעלי עניין, או שבירה של המגמה העולה.",
-            "sym": "JPM", "src": "נתוני Lord's Alerts", "url": ""}, 11),
+            "sym": "JPM", "lv": lv("JPM"), "src": "נתוני Lord's Alerts", "url": ""}, 11),
         me("u1", "דני_טרייד", 41, "מיכל תמיד מוצאת את הצד השני של הסיפור 🙂", likes=3),
         ai("macro", "mood", 12, "חצי שעה לפני הפתיחה, והתחושה שלי חשדנית: המדדים ירוקים, אבל באופציות החריגות יש יותר פרמיה על ירידות מאשר על עליות. מישהו קונה ביטוח.", likes=2),
     ]

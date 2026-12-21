@@ -36,10 +36,18 @@ Deno.serve(async (req) => {
   const res = js?.chart?.result?.[0];
   if (!res) return json({ error: "not_found" }, 404);
   const m = res.meta ?? {}, ts: number[] = res.timestamp ?? [], cl: (number | null)[] = res.indicators?.quote?.[0]?.close ?? [];
-  const t: number[] = [], c: number[] = [];
-  ts.forEach((x, i) => { const v = cl[i]; if (v != null && isFinite(v)) { t.push(x); c.push(Math.round(v * 100) / 100); } });
+  // o, h, l, v (thousands): the candle chart in the community; same length as c
+  const q = res.indicators?.quote?.[0] ?? {}, r2 = (v: number) => Math.round(v * 100) / 100;
+  const t: number[] = [], c: number[] = [], o: number[] = [], h: number[] = [], l: number[] = [], vol: number[] = [];
+  ts.forEach((x, i) => {
+    const v = cl[i];
+    if (v == null || !isFinite(v)) return;
+    const op = q.open?.[i] ?? v;
+    t.push(x); c.push(r2(v)); o.push(r2(op)); h.push(r2(Math.max(q.high?.[i] ?? v, op, v))); l.push(r2(Math.min(q.low?.[i] ?? v, op, v)));
+    vol.push(Math.round((q.volume?.[i] ?? 0) / 1000));
+  });
   return json({
-    s, r, t, c,
+    s, r, t, c, o, h, l, v: vol,
     pc: m.chartPreviousClose ?? m.previousClose ?? null,   // the day chart's baseline: yesterday's close
     p: m.regularMarketPrice ?? (c.length ? c[c.length - 1] : null),
     h52: m.fiftyTwoWeekHigh ?? null, l52: m.fiftyTwoWeekLow ?? null,

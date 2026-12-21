@@ -78,6 +78,14 @@ class TestCommunity(unittest.TestCase):
         self.assertIn("3 בעלי עניין", asked[0])
         self.assertIn("לשון נקבה", asked[0])
 
+    def test_setup_gets_candle_levels(self):
+        k = {"o": [100] * 40, "h": [110] * 38 + [130, 130], "l": [95] * 10 + [90] + [96] * 29, "v": [1] * 40}
+        self.assertEqual(C.levels({"k": k}), [90, 110])                                 # the last two bars do not move the levels
+        self.assertIsNone(C.levels(None))
+        _, db, asked = run(SETUP_AT, {**GOOD, "invalidate": "ירידה מתחת לתמיכה ב-90."}, px=lambda s: {"c": [128.0], "k": k})
+        self.assertEqual(db.posted[0]["data"]["lv"], [90, 110])
+        self.assertIn("התנגדות 110.00", asked[0])
+
     def test_sql_is_locked_down_and_in_the_one_paste_setup(self):
         root = Path(__file__).resolve().parents[1] / "supabase"
         sql = (root / "migrations/20261223000000_community.sql").read_text(encoding="utf-8")

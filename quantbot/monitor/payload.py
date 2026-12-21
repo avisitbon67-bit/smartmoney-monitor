@@ -239,7 +239,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
         s200 = cc.rolling(200).mean().iloc[-260:]
         parts[f"px/{s}"] = {"d": [str(i.date()) for i in tail.index], "c": [round(float(x), 2) for x in tail["close"]],
                             "s50": [None if pd.isna(x) else round(float(x), 2) for x in s50],
-                            "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200], **long_range(c)}
+                            "s200": [None if pd.isna(x) else round(float(x), 2) for x in s200], "k": candles(c), **long_range(c)}
     from .wide import build_wide_parts
     parts.update(build_wide_parts(store))       # search index of every listed stock + light data by letter
     # last price and day change of every listed stock, free (a free account's portfolio shows price and % only)
@@ -253,6 +253,15 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     parts["news"] = build_news_part(store)       # Telegram news as infographic cards
     parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
     return {k: _clean(v) for k, v in parts.items()}
+
+
+def candles(c: pd.DataFrame, n: int = 130) -> dict:
+    """Open, high, low and volume (thousands) of the last ``n`` days, for the candle chart in the community's setups.
+    They line up with the end of the "d" and "c" lists. A missing value becomes the close, so a bar is never broken."""
+    t = c.iloc[-n:]
+    o, h, l = (t[k].fillna(t["close"]) for k in ("open", "high", "low"))
+    h, l = pd.concat([o, h, t["close"]], axis=1).max(axis=1), pd.concat([o, l, t["close"]], axis=1).min(axis=1)
+    return {**{k: [round(float(x), 2) for x in v] for k, v in (("o", o), ("h", h), ("l", l))}, "v": [round(float(x) / 1000) for x in t["volume"].fillna(0)]}
 
 
 def long_range(c: pd.DataFrame) -> dict:
