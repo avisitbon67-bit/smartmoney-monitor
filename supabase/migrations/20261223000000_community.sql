@@ -21,7 +21,7 @@ create table if not exists public.community_posts (
   role       text not null default 'member' check (role in ('member', 'owner', 'ai')),
   writer     text check (writer in ('macro', 'tech', 'israel', 'energy', 'health', 'money', 'scan')),
   nick       text not null,
-  kind       text not null default 'chat' check (kind in ('chat', 'mood', 'learn', 'scan', 'idea', 'setup')),
+  kind       text not null default 'chat' check (kind in ('chat', 'mood', 'learn', 'scan', 'idea')),
   body       text not null check (char_length(body) between 1 and 1000),
   data       jsonb,                                                 -- scanner posts: {t, hits, of, sym, lv}; learn posts: {t}
   reply_to   bigint references public.community_posts(id) on delete set null,
@@ -72,7 +72,7 @@ begin
   if auth.uid() is null or plan_level() < 1 then raise exception 'no_plan'; end if;
   if char_length(n) not between 2 and 20 or n !~ '^[A-Za-z0-9א-ת _''"״׳.-]+$' or community_refused(n) then raise exception 'bad_nick'; end if;
   -- nobody poses as the app, its owner or an AI desk
-  if not is_owner() and (n ~* '(lord|admin|support|מנהל|תמיכה|הנהלה|צוות|כתב|סורק|סיטבון|\mAI\M)'
+  if not is_owner() and (n ~* '(lord|admin|support|מנהל|תמיכה|הנהלה|צוות|כתב|סורק|סט אפ|סיטבון|\mAI\M)'
      or n in ('אורי', 'נועה', 'יונתן', 'תמר', 'דניאל', 'מיכל', 'אבי')) then raise exception 'nick_reserved'; end if;
   insert into community_members (user_id, nick) values (auth.uid(), n)
     on conflict (user_id) do update set nick = excluded.nick;
@@ -91,6 +91,7 @@ begin
   if m.banned_until > now() then raise exception 'suspended'; end if;
   new.user_id := auth.uid(); new.nick := m.nick; new.writer := null; new.data := null; new.slot := null;
   new.role := case when is_owner() then 'owner' else 'member' end;
+  if new.kind not in ('chat', 'idea') then raise exception 'bad_kind'; end if;      -- moods, terms and setups are not written by members
   new.likes := 0; new.reports := 0; new.hidden := false; new.created_at := now();
   new.body := btrim(new.body);
   if new.body = '' then raise exception 'empty'; end if;

@@ -88,7 +88,7 @@ class TestCommunity(unittest.TestCase):
         self.assertIsNone(C.levels(None))
         _, db, asked = run(SCAN_AT, {"text": "x"}, px=lambda s: {"k": k})
         p = db.posted[0]
-        self.assertEqual((asked, p["writer"], p["nick"], p["data"]["sym"], len(p["data"]["hits"]), p["data"]["lv"]), ([], "scan", "הסורק", "JPM", 3, [90, 110]))
+        self.assertEqual((asked, p["writer"], p["nick"], p["data"]["sym"], len(p["data"]["hits"]), p["data"]["lv"]), ([], "scan", "סט אפים", "JPM", 3, [90, 110]))
         self.assertEqual(C.problems_of([p["body"], *p["data"]["hits"]], p["body"] + " ".join(p["data"]["hits"])), [])
         self.assertEqual(run(SCAN_AT, None, Db([{"slot": "o", "data": {"sym": "JPM"}}]))[1].posted, [])          # not the same stock again; XOM meets nothing
 
