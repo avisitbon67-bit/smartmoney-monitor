@@ -25,16 +25,24 @@ from . import writers as WR
 IL, NY = ZoneInfo("Asia/Jerusalem"), ZoneInfo("America/New_York")
 MAX_LATE = timedelta(minutes=50)
 KEEP_DAYS = 90
-# trading days. (zone, hour, minute, kind, what the moment is)
+# trading days. (key, zone, hour, minute, kind, what the moment is). The key is part of the post's id: never reuse or change one
 SLOTS = (
-    (IL, 9, 0, "mood", "הבוקר בישראל, לפני יום המסחר. מה קרה בלילה ומה עומד על הפרק"),
-    (IL, 11, 30, "learn", ""),
-    (IL, 14, 0, "scan", ""),
-    (NY, 9, 0, "mood", "חצי שעה לפני הפתיחה בוול סטריט"),
-    (NY, 10, 45, "learn", ""),
-    (NY, 12, 30, "scan", ""),
-    (NY, 14, 15, "mood", "אמצע יום המסחר בוול סטריט"),
-    (NY, 16, 20, "mood", "אחרי הסגירה בוול סטריט: איך נראה היום ומה נשאר פתוח"),
+    ("0", IL, 9, 0, "mood", "הבוקר בישראל, לפני יום המסחר. מה קרה בלילה ומה עומד על הפרק"),
+    ("8", IL, 10, 30, "mood", "אמצע הבוקר בישראל. וול סטריט סגורה והחוזים העתידיים נסחרים"),
+    ("1", IL, 11, 30, "learn", ""),
+    ("9", IL, 12, 30, "mood", "צהריים בישראל. אירופה באמצע יום המסחר וניו יורק עוד ישנה"),
+    ("10", IL, 13, 15, "learn", ""),
+    ("2", IL, 14, 0, "scan", ""),
+    ("11", IL, 14, 45, "mood", "המסחר המוקדם בוול סטריט כבר פעיל. מה אפשר ומה אי אפשר ללמוד ממנו עכשיו"),
+    ("3", NY, 9, 0, "mood", "חצי שעה לפני הפתיחה בוול סטריט"),
+    ("12", NY, 10, 0, "mood", "חצי שעה אחרי הפתיחה בוול סטריט. התגובה הראשונה של השוק"),
+    ("13", NY, 10, 30, "scan", ""),
+    ("4", NY, 11, 0, "learn", ""),
+    ("14", NY, 12, 0, "mood", "צהריים בניו יורק, השעות השקטות של היום"),
+    ("5", NY, 12, 45, "scan", ""),
+    ("6", NY, 14, 15, "mood", "אמצע יום המסחר בוול סטריט"),
+    ("15", NY, 15, 0, "scan", ""),
+    ("7", NY, 16, 20, "mood", "אחרי הסגירה בוול סטריט: איך נראה היום ומה נשאר פתוח"),
 )
 MOOD_DESKS = ("macro", "tech", "israel", "money", "energy", "health")
 INDEX_NAMES = {"^GSPC": "S&P 500", "^NDX": "נאסד״ק 100", "^DJI": "דאו ג׳ונס", "^RUT": "ראסל 2000", "^VIX": "VIX", "ES=F": "חוזה S&P 500",
@@ -65,23 +73,50 @@ TERMS = (
     ("שלבי ניסוי קליני", "health", "תרופה עוברת שלבים של בטיחות, מינון ויעילות. הצלחה בשלב מוקדם לא מבטיחה אישור"),
     ("שורט", "money", "מכירה של מניה מושאלת כדי לקנות אותה אחר כך. ההפסד האפשרי אינו מוגבל, כי מחיר יכול לעלות בלי תקרה"),
     ("תחזית הנהלה", "israel", "מה שהחברה מעריכה לגבי הרבעונים הבאים. לפעמים השוק מגיב אליה יותר מאשר לתוצאות עצמן"),
+    ("שווי שוק", "israel", "מחיר המניה כפול מספר המניות. מחיר גבוה למניה אחת לא אומר שהחברה גדולה או יקרה"),
+    ("ETF", "israel", "קרן סל שנסחרת כמו מניה ומחזיקה הרבה ניירות. הפיזור תלוי במה שיש בתוכה, ויש קרנות מרוכזות מאוד"),
+    ("מינוף", "money", "השקעה בכסף מושאל או במכשיר שמכפיל תנועה. הוא מגדיל הפסדים בדיוק כמו רווחים"),
+    ("דיבידנד", "israel", "חלוקת חלק מהרווח לבעלי המניות. ביום האקס המחיר יורד בדרך כלל בערך בגובה החלוקה"),
+    ("רכישה עצמית", "money", "חברה קונה מניות של עצמה ומספר המניות קטן. הרווח למניה יכול לעלות גם כשהרווח עצמו לא השתנה"),
+    ("פיצול מניה", "tech", "חלוקה של כל מניה ליותר מניות במחיר נמוך יותר. שווי ההחזקה והחברה לא משתנים"),
+    ("מדד המחירים לצרכן", "macro", "השינוי במחיר של סל מוצרים ושירותים. מדד הליבה מוציא מזון ואנרגיה, כי הם תנודתיים"),
+    ("עקום תשואות הפוך", "macro", "מצב שבו ריבית לטווח קצר גבוהה מהריבית לטווח ארוך. הוא הקדים מיתונים בעבר, אבל לא תמיד ולא בתזמון קבוע"),
+    ("עליית ריבית", "macro", "הבנק המרכזי מייקר את הכסף כדי לקרר ביקושים. ההשפעה על הכלכלה מגיעה באיחור"),
+    ("ציפיות מגולמות", "macro", "מה שהשוק כבר מתמחר לפני שהחדשות יוצאות. לכן נתון טוב יכול להוביל לירידה אם ציפו ליותר"),
+    ("נזילות", "money", "כמה קל לקנות או למכור בלי להזיז את המחיר. בנזילות נמוכה גם עסקה קטנה יחסית מזיזה מחיר"),
+    ("מרווח קנייה-מכירה", "money", "ההפרש בין המחיר שקונים מציעים למחיר שמוכרים מבקשים. זו עלות שלא מופיעה כעמלה"),
+    ("גאפ", "tech", "פער בין הסגירה של יום אחד לפתיחה של הבא. האמונה שכל גאפ חייב להיסגר אינה נכונה"),
+    ("RSI", "tech", "מדד מ-0 עד 100 שמשווה עוצמת עליות לעוצמת ירידות. קניית יתר יכולה להימשך זמן רב במגמה חזקה"),
+    ("מגמה", "tech", "רצף של שיאים ושפלים עולים או יורדים. בטווחי זמן שונים אפשר לראות מגמות הפוכות באותו גרף"),
+    ("תנודתיות", "macro", "כמה המחיר זז לשני הכיוונים. תנודתיות גבוהה היא לא אותו דבר כמו ירידות"),
+    ("מניות צמיחה ומניות ערך", "israel", "צמיחה: משלמים היום על רווחים עתידיים. ערך: מחיר נמוך ביחס לרווח או להון, לפעמים מסיבה מוצדקת"),
+    ("תזרים מזומנים חופשי", "israel", "המזומן שנשאר אחרי הוצאות והשקעות. חברה יכולה להציג רווח חשבונאי ועדיין לשרוף מזומן"),
+    ("מניות מחזוריות והגנתיות", "energy", "מחזוריות תלויות במצב הכלכלה. הגנתיות מוכרות דברים שצריך תמיד, וגם הן יכולות לרדת"),
+    ("מלאי נפט", "energy", "דיווח שבועי בארה״ב על כמות הנפט במאגרים. החשוב הוא ההפרש מהצפי, לא רק עלייה או ירידה"),
+    ("זהב וריבית ריאלית", "energy", "זהב לא משלם ריבית. לכן כשהריבית אחרי אינפלציה עולה, ההחזקה בו נעשית יקרה יותר ביחס לחלופות"),
+    ("אישור תרופה", "health", "הרשות בארה״ב בוחנת בטיחות ויעילות. אישור אינו הבטחה למכירות, כי יש גם ביטוח, מחיר ומתחרים"),
+    ("פקיעת פטנט", "health", "כשהפטנט נגמר, מתחרים יכולים למכור גרסה גנרית זולה. חברות מתכוננות לזה שנים מראש"),
+    ("אפקט הבסיס", "health", "השוואה לתקופה חריגה מעוותת אחוזי שינוי. צמיחה גבוהה אחרי שנה חלשה יכולה להיות רק חזרה לרגיל"),
 )
 
 
 # ---------------------------------------------------------------- when
 def due_slot(now: datetime) -> tuple[str, str, str, int] | None:
-    """(slot id, kind, moment, running number) of the slot that is due now, or None."""
-    best = None
-    for n, (zone, h, m, kind, moment) in enumerate(SLOTS):
+    """(slot id, kind, moment, running number among the posts of this kind) of the latest slot that is due, or None."""
+    best, best_at = None, None
+    for i, (sid, zone, h, m, kind, moment) in enumerate(SLOTS):
         day = now.astimezone(zone).date()
         at = datetime.combine(day, time(h, m), zone)
-        if timedelta(0) <= now - at <= MAX_LATE and trading_day(day):
-            best = (f"{day.isoformat()}/{n}", kind, moment, day.toordinal() * len(SLOTS) + n)
+        if timedelta(0) <= now - at <= MAX_LATE and trading_day(day) and not (zone is NY and h >= 13 and day.isoformat() in NYSE_HALF) and (best_at is None or at > best_at):
+            same = [k for k, x in enumerate(SLOTS) if x[4] == kind]
+            best, best_at = (f"{day.isoformat()}/{sid}", kind, moment, day.toordinal() * len(same) + same.index(i)), at
     return best
 
 
 NYSE_OFF = {"2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06",
             "2027-11-25", "2027-12-24"}
+
+NYSE_HALF = {"2026-12-24", "2027-11-26"}                   # closes at 13:00: nothing about an afternoon that is not traded
 
 
 def trading_day(d) -> bool:
@@ -246,7 +281,7 @@ def run_community(cfg, core: dict, news: list[dict], px=None, rest=None, call=WR
     sid, kind, moment, n = slot
     try:
         since = (now - timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        old = rest(cfg.url, cfg.service_key, f"community_posts?select=slot,kind,writer,body,data,created_at&role=eq.ai&created_at=gte.{since}&order=id.desc&limit=60") or []
+        old = rest(cfg.url, cfg.service_key, f"community_posts?select=slot,kind,writer,body,data,created_at&role=eq.ai&created_at=gte.{since}&order=id.desc&limit=120") or []
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return "waiting for the database migration (20261223000000_community.sql)"
@@ -260,12 +295,13 @@ def run_community(cfg, core: dict, news: list[dict], px=None, rest=None, call=WR
         c, writer = scan(core, {d.get("sym") for d in data}), "scan"
         post = scan_post(c, levels(px(c["sym"]) if px else None)) if c else None
     elif kind == "learn":
-        term = TERMS[(n // len(SLOTS) * 2 + (n % len(SLOTS) > 2)) % len(TERMS)]
+        term = TERMS[n % len(TERMS)]
         writer, post = term[1], write_learn(term, key, call, names)
     else:
         day = now.astimezone(IL).date().isoformat()
         before = [p["body"] for p in old if p.get("kind") == "mood" and str(p.get("slot", "")).startswith(day)]
-        writer = MOOD_DESKS[n % len(MOOD_DESKS)]
+        last = next((p.get("writer") for p in old if p.get("kind") == "mood"), None)
+        writer = next(w for w in (MOOD_DESKS[(n + k) % len(MOOD_DESKS)] for k in (0, 1)) if w != last)      # never the same desk twice in a row
         facts = market_facts(core, [x for x in news if not x.get("tk") and not names_in(str(x.get("h")), names)], now)
         post = write_mood(writer, moment, facts, before, key, call, names) if facts else None
     if not post:

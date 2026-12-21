@@ -44,10 +44,27 @@ def run(now, answer, db=None, **kw):
 class TestCommunity(unittest.TestCase):
     def test_slots(self):
         self.assertEqual(C.due_slot(MOOD_AT)[1], "mood")
-        self.assertIsNone(C.due_slot(datetime(2026, 12, 21, 8, 30, tzinfo=U)))         # between slots
+        self.assertIsNone(C.due_slot(datetime(2026, 12, 21, 8, 0, tzinfo=U)))         # between slots
         self.assertIsNone(C.due_slot(datetime(2026, 12, 20, 7, 5, tzinfo=U)))          # Sunday
         self.assertIsNone(C.due_slot(datetime(2026, 12, 25, 7, 5, tzinfo=U)))          # Christmas
         self.assertEqual(C.due_slot(datetime(2026, 12, 21, 14, 5, tzinfo=U))[0], "2026-12-21/3")     # 09:05 in New York
+
+    def test_a_full_day(self):
+        got = {}
+        for m in range(0, 24 * 60, 5):
+            s = C.due_slot(datetime(2026, 12, 22, m // 60, m % 60, tzinfo=U))
+            if s:
+                got.setdefault(s[0], s)
+        kinds = [s[1] for s in got.values()]
+        self.assertEqual((len(got), kinds.count("mood"), kinds.count("scan"), kinds.count("learn")), (16, 9, 4, 3))
+        self.assertIsNone(C.due_slot(datetime(2026, 12, 24, 19, 20, tzinfo=U)))        # a half day: closed since 13:00
+        self.assertEqual({C.MOOD_DESKS[s[3] % 6] for s in got.values() if s[1] == "mood"}, set(C.MOOD_DESKS))      # all six speak every day
+        self.assertEqual(len({x[0] for x in C.SLOTS}), len(C.SLOTS))
+        self.assertEqual(len({t[0] for t in C.TERMS}), len(C.TERMS))
+
+    def test_never_the_same_desk_twice_in_a_row(self):
+        first = run(MOOD_AT, {"text": "רגוע."})[1].posted[0]["writer"]
+        self.assertNotEqual(run(MOOD_AT, {"text": "רגוע."}, Db([{"slot": "o", "kind": "mood", "writer": first, "body": "x"}]))[1].posted[0]["writer"], first)
 
     def test_mood_posted_once_and_as_an_ai(self):
         log, db, asked = run(MOOD_AT, {"text": "הבוקר מרגיש לי רגוע, S&P 500 ב-6,850.25."})
