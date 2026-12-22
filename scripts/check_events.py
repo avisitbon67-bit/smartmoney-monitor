@@ -20,7 +20,7 @@ for s in sys.argv[1:]:
         text = CE.filing_text(cl, e)
         o = CE.write_event(s, ct[s]["title"], e["filed"], text, os.environ["ANTHROPIC_API_KEY"].strip())
         tot = [a + b for a, b in zip(tot, (o or {}).get("usage") or (0, 0, 0, 0))]
-        print(f"\n#### {s} {e['filed']} items {e['items']} -> {'NONE' if o is None else 'HIDE' if o.get('show') is False else o['k']}\nT: {(o or {}).get('t')}\nX: {(o or {}).get('x')}\nW: {(o or {}).get('w')}\nSRC: {' '.join(text.split())[:350]}")
+        print(f"\n#### {s} {e['filed']} items {e['items']} -> {'NONE' if o is None else 'HIDE' if o.get('show') is False else o['k']}\nT: {(o or {}).get('t')}\nX: {(o or {}).get('x')}\nW: {(o or {}).get('w')}\nSRC: {' '.join(text.split())[:200]}")
 print("tokens", tot)
 got = CE.feed_ciks(cl._get(CE.FEED.format(0)))
 print("feed", len(got), list(got.items())[:3])

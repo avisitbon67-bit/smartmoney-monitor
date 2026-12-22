@@ -47,6 +47,9 @@ class TestEvents(unittest.TestCase):
         self.assertEqual(CE.unknown_numbers("11.9 מיליארד דולר, 22 בנובמבר 2026, ל-20 שנה, 12 אתרים, 486,532 רכבים, 6.5%", src), [])
         self.assertEqual(CE.unknown_numbers("ב-13 מיליארד דולר", src), [13.0])
         self.assertTrue(CE.problems({"t": "כדאי לקנות", "x": "כך כתוב"}, src))
+        self.assertTrue(CE.problems({"t": "אג\"ח", "x": "למשקיעים institutional בלבד"}, src))
+        self.assertTrue(CE.problems({"t": "רווח", "x": "ההכנסות לא נמסרו בקטע שהתקבל"}, src))
+        self.assertEqual(CE.problems({"t": "הסכם עם X-energy ו-AT&T", "x": "ל-20 שנה"}, src), [])
 
     def test_job_writes_feed_filing_and_keeps_failures_waiting(self):
         out = {"show": True, "k": "deal", "t": "רכישה", "x": "ב-11.9 מיליארד דולר", "w": ""}
