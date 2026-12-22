@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="rtl" android:orientation="vertical" android:background="@drawable/lord_w_bg" android:padding="14dp" android:clipToOutline="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:orientation="horizontal" android:gravity="center_vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
         <ImageView android:layout_width="38dp" android:layout_height="38dp" android:src="@drawable/lord_w_logo" android:layout_marginEnd="10dp" android:importantForAccessibility="no" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                 <ImageView android:id="@+id/w_dot" android:layout_width="9dp" android:layout_height="9dp" android:src="@drawable/lord_w_dot" android:layout_marginEnd="7dp" android:importantForAccessibility="no" />
                 <TextView android:id="@+id/w_state" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="17sp" android:textColor="@color/w_ink" android:maxLines="1" android:includeFontPadding="false" android:textStyle="bold" android:ellipsize="end" />
             </LinearLayout>
-            <TextView android:id="@+id/w_state_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/w_sub" android:maxLines="1" android:includeFontPadding="false" android:ellipsize="end" android:layout_marginTop="3dp" />
+            <TextView android:id="@+id/w_state_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/w_sub" android:maxLines="1" android:includeFontPadding="false" android:ellipsize="end" android:layout_marginTop="1dp" />
         </LinearLayout>
         <TextView android:id="@+id/w_updated" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:includeFontPadding="false" android:ellipsize="end" android:layout_marginStart="6dp" />
         <ImageView android:id="@+id/w_refresh" android:layout_width="44dp" android:layout_height="40dp" android:scaleType="center" android:src="@drawable/lord_w_refresh" android:contentDescription="רענון" android:layout_marginEnd="-8dp" />
