@@ -31,6 +31,9 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: widget-pictures-android, path: "mobile/android/app/build/widget-pictures/*.png\nmobile/android/app/build/reports/tests", if-no-files-found: ignore}
+      - name: TEMP sheet
+        if: always()
+        run: python3 -c "import re,glob;[print('FAILMSG',m[:300]) for f in glob.glob('mobile/android/app/build/test-results/**/*.xml',recursive=True) for m in re.findall(r'failure message=\"([^\"]*)',open(f).read())]"; pip install -q --break-system-packages pillow; python3 mobile/native/sheet.py 'mobile/android/app/build/widget-pictures/*.png'
       - name: APK for direct install
         working-directory: mobile/android
         run: ./gradlew --no-daemon assembleDebug
