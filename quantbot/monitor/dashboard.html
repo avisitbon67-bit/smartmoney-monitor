@@ -1287,6 +1287,7 @@ function moreSheet(lock){
   const ghtml = groups.filter(([,ks]) => ks.length).map(([t,ks]) => `<div class="mxt">${t}</div><div class="mxg">${ks.map(row).join("")}</div>`).join("");
   const acct = [have.has("account") ? row("account") : "",
     MEMBERS ? `<button data-goto="plans" role="menuitem">${ic(MX_IC.plans)}<span class="lb">מסלולים ומחירים</span>${cv}</button>` : "",
+    OWNER && MEMBERS ? `<button data-journal="1" role="menuitem">${ic(IC.calc)}<span class="lb">יומן המסחר (בבדיקה)</span>${cv}</button>` : "",   // owner only until it is approved for members
     `<button data-tour="1" role="menuitem">${ic(MX_IC.tour)}<span class="lb">סיור באפליקציה</span>${cv}</button>`,
     have.has("more") ? row("more") : ""].join("");
   return `<div class="sheet-in" role="menu" aria-label="עוד">${head}${promo}${qhtml}${ghtml}<div class="mxt">חשבון ועזרה</div><div class="mxg">${acct}</div></div>`;
@@ -4239,6 +4240,7 @@ function tourPlace(){
   b.style.left = x + "px"; b.style.top = Math.max(m, y) + "px";
 }
 document.addEventListener("click", e => {
+  if (e.target.closest("[data-journal]")) { location.href = "journal/"; return; }
   if (e.target.closest("[data-tour]")) { tourStart(true); return; }
   const t = e.target.closest("[data-tourx]"); if (!t || !TR) return;
   const a = t.dataset.tourx;

@@ -140,6 +140,9 @@ def cmd_export(args) -> int:
     return 0
 
 
+JOURNAL = Path(__file__).with_name("journal")
+
+
 def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=None) -> Path:
     """Static, installable copy of the panel for any static host (GitHub Pages).
 
@@ -180,6 +183,15 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
     for f in STATIC.iterdir():
         if f.name != "sw.js":
             shutil.copy(f, out / "static" / f.name)
+    if members is not None:                             # the trading journal: its own page, same sign-in as the app
+        (out / "journal").mkdir(exist_ok=True)
+        for f in JOURNAL.iterdir():
+            text = f.read_text(encoding="utf-8")
+            if f.name == "index.html":
+                text = text.replace('<script src="core.js">', '<script src="host.js"></script><script src="core.js">')
+            elif f.name == "host.js":
+                text = text.replace("/*__AUTH__*/null", json.dumps(members.public()))
+            (out / "journal" / f.name).write_text(text, encoding="utf-8")
     from .payload import ANALYSES_DIR                   # the owner's analysis images
     if ANALYSES_DIR.is_dir():
         (out / "analyses").mkdir(parents=True, exist_ok=True)
