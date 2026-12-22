@@ -550,6 +550,16 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 .edfit{display:flex;flex-direction:column;gap:10px}.edform input[type=range]{padding:10px 0;border:0;background:none;width:100%;accent-color:#0a4bdc}
 .edform fieldset{border:1px solid #dbe5f5;border-radius:14px;padding:10px}.edform legend{font-size:13px;font-weight:800}
 .edpts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.spans{display:grid;gap:12px}
+.spanl{all:unset;cursor:pointer;display:flex;gap:16px;align-items:center;padding:12px;border-radius:20px;border:1px solid #fff;background:linear-gradient(135deg,#ffffffd9,#eef4ffb3);box-shadow:var(--shadow)}
+.spanl:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
+.spanl .th{position:relative;flex:none;width:46%;max-width:330px;aspect-ratio:960/520;border-radius:13px;overflow:hidden;background:#111827}
+.spanl .th img{position:absolute;left:-6.25%;width:112.5%;max-width:none;height:auto;display:block}
+.spanl .tx{display:flex;flex-direction:column;gap:7px;min-width:0;flex:1}.spanl b{font-size:16.5px;line-height:1.35;color:var(--ink)}
+.spanl .d{font-size:12.5px;color:var(--sub)}.spanl .pt{display:flex;flex-wrap:wrap;gap:6px}
+.spanl .pt span{font-size:12.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#e3f4e5;color:#1c6b2a}.spanl .pt .dn{background:#fde8e6;color:#a3261d}
+.spanl .go{font-size:13.5px;font-weight:800;color:#0549de}
+@media (max-width:619px){.spanl{gap:12px;padding:10px;border-radius:16px}.spanl b{font-size:14.5px}.spanl .tx{gap:5px}.spanl .pt span{font-size:11.5px;padding:2px 7px}}
 .edprev canvas{display:block;width:100%;max-width:520px;margin:0 auto;border-radius:16px;box-shadow:var(--shadow)}
 .edbtns{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}.edmsg{text-align:center;margin-top:8px;font-weight:700;min-height:1.4em}
 .pushl{display:grid;gap:4px;margin-bottom:8px}
@@ -1916,6 +1926,13 @@ async function analyses(){
         <div class="afoot">${link?`<button class="ntk" ${link}>לפרופיל ${esc(a.sym)}</button>`:""}
         ${own?`<button class="adel" data-adel="${esc(a.id)}">מחיקה</button>`:""}</div></div></article>`; }).join("")}</div></section>`;
 }
+function anlCard(a){                                    // an analysis on the stock page: its chart (cut out of the image), title and price points
+  const pts = (a.pts||[]).map(v => String(v||"").trim()), num = v => /^\d[\d.,]*$/.test(v), chips = pts.map((v, i) => num(v) ? `<span class="num ${i < 3 ? "up" : "dn"}">${esc(v)}</span>` : "").join("");
+  const below = a.cb || 442 + (pts.slice(0,3).some(Boolean) ? 150 : 0) + (pts.slice(3).some(Boolean) ? 150 : 0);   // from the chart's bottom to the image's bottom, on a 1080-wide image
+  return `<button class="spanl" data-anl="${ANL.findIndex(x => x.id === a.id)}" aria-label="לניתוח המלא: ${esc(a.title || a.sym)}">
+    <span class="th"><img src="${esc(a.img)}" alt="" loading="lazy" style="bottom:${(-below/5.2).toFixed(2)}%"></span>
+    <span class="tx"><b>${esc(a.title || a.sym)}</b><span class="d">ניתוח מ-<span class="num">${dm((a.ts||"").slice(0,10))}</span></span>${chips ? `<span class="pt">${chips}</span>` : ""}<span class="go">לניתוח המלא ‹</span></span></button>`;
+}
 function analysisSheet(i){
   const a = ANL[i]; if (!a) return;
   DRSYM = null;
@@ -2090,7 +2107,7 @@ async function drawAnalysis(cv){
   const pts = ED.pts.map(v=>String(v||"").trim());
   const rows = [pts.slice(0,3).some(Boolean), pts.slice(3).some(Boolean)];
   const ptsH = (rows[0]?150:0) + (rows[1]?150:0);
-  const H = top + 550 + ptsH + 70 + dl.length*34 + 70;
+  const H = top + 550 + ptsH + 70 + dl.length*34 + 70; ED.cb = H - top - 520;
   const R = 2; cv.width = W*R; cv.height = H*R;         // twice the layout size, so the numbers on the chart stay sharp
   const ctx = cv.getContext("2d"); ctx.scale(R, R); ctx.direction = "rtl";
   ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, W, H);
@@ -2193,7 +2210,7 @@ async function edPublish(){
     await gh("PUT", `content/analyses/${id}.jpg`, {message:`Analysis ${id}`, branch:"main", content: b64(await blob.arrayBuffer())});
     const [js, sha] = await ghIndex();
     js.analyses = [{id, ts:new Date().toISOString(), sym:ED.sym.trim().toUpperCase(), title:ED.title.trim(), type:ED.type, text:ED.text.trim(),
-                    pts:ED.pts.map(v=>String(v).trim()), img:`analyses/${id}.jpg`}, ...(js.analyses||[])];
+                    pts:ED.pts.map(v=>String(v).trim()), cb:ED.cb, img:`analyses/${id}.jpg`}, ...(js.analyses||[])];
     await ghPutIndex(js, sha, `Analysis ${id}: add to the list`);
     m.textContent = "פורסם. הניתוח יופיע במדור הניתוחים בעוד כ-3 דקות.";
     Object.assign(ED, {sym:"", title:"", text:"", pts:["","","","","",""], chart:null});
@@ -3498,9 +3515,10 @@ async function spMore(sym){
   if (lv >= 1) { const [pn] = await need("news"); const re = new RegExp("(^|[^A-Z])" + sym.replace(/[-^]/g, "\\$&") + "([^A-Z]|$)");
     const N = ((pn && pn.news) || []).filter(n => (n.tk || []).includes(sym) || re.test(n.h || "") || re.test(n.s || "")).slice(0, 4);
     if (N.length) out.push(spSec("חדשות על המניה", `<div class="list">${N.map(n => `<div class="row" ${n.art?`data-art="${esc(n.id)}"`:'style="cursor:default"'}><div class="nm"><div class="s wrapt" style="color:var(--text);font-size:15px">${esc(n.h)}</div><div class="s">${esc(ago(n.ts))}</div></div></div>`).join("")}</div>`));
-    const [pa] = await need("analyses"); const A = ((pa && pa.analyses) || []); if (A.length && !ANL.length) ANL = A;
-    const mine = A.filter(a => a.sym === sym).slice(0, 4);
-    if (mine.length) out.push(spSec("ניתוחים של Lord", `<div class="list">${mine.map(a => `<button class="row" data-anl="${ANL.indexOf(a)}"><div class="nm"><div class="t" style="font-size:15px">${esc(a.title || a.sym)}</div><div class="s">${dm((a.ts||"").slice(0,10))}</div></div><div class="v"><div class="b" style="color:var(--info)">לניתוח ›</div></div></button>`).join("")}</div>`)); }
+    const [pa] = await need("analyses"); const A = ((pa && pa.analyses) || []); const dash = x => String(x||"").toUpperCase().replace(".", "-");     // BRK.B in an analysis is BRK-B here
+    const mine = A.filter(a => dash(a.sym) === dash(sym)).slice(0, 4);
+    if (mine.some(a => !ANL.some(x => x.id === a.id))) ANL = A;
+    if (mine.length) out.push(spSec("ניתוחים של Lord", `<div class="spans">${mine.map(anlCard).join("")}</div>`)); }
   else locks[1].push("חדשות על המניה, אירועים אחרונים בחברה וניתוחים של Lord");
   // company events (news plan): the company's own 8-K filings, in Hebrew, routine ones left out
   if (lv >= 1) { const [pe] = await need("events"); const EV = ((pe && pe.events) || {})[sym] || []; if (EV.length) out.push(evSec(sym, EV)); }
