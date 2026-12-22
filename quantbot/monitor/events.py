@@ -27,7 +27,7 @@ WRITE_MODEL = "claude-sonnet-5-5"              # writes the Hebrew
 KINDS = {"deal": "עסקה, רכישה, מיזוג, הסכם או שיתוף פעולה", "mgmt": "מינוי, עזיבה או שכר של מנהלים ודירקטורים",
          "results": "תוצאות או נתונים כספיים ותפעוליים", "money": "חוב, הלוואה, הנפקה, רכישה עצמית או דיבידנד",
          "vote": "הצבעת בעלי מניות", "other": "כל דבר אחר"}
-BACK_DAYS, PER_RUN, PER_DAY, BUDGET_S, KEEP = 60, 8, 60, 90.0, 6
+BACK_DAYS, PER_RUN, PER_DAY, BUDGET_S, KEEP = 60, 5, 60, 60.0, 6
 SCHEMA = """CREATE TABLE IF NOT EXISTS co_events (accession TEXT PRIMARY KEY, symbol TEXT, cik INTEGER, filed TEXT, items TEXT, doc TEXT,
   status TEXT, tries INTEGER DEFAULT 0, k TEXT, t TEXT, x TEXT, w TEXT, url TEXT, done_at TEXT);
 CREATE INDEX IF NOT EXISTS co_events_sym ON co_events (symbol, filed);"""

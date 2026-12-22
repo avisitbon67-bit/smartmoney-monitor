@@ -410,13 +410,13 @@ class TestCloud(unittest.TestCase):
         from quantbot.monitor.cli import cloud_run
         t0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)          # 10:00 New York: market open
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0),
-                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "ratings", "ai"])
-        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course", "news", "writers", "indices", "econ", "earn"])  # every run
+                         ["quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "events", "ratings", "ai"])
+        self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=10)), ["videos", "course", "news", "writers", "indices", "econ", "earn", "events"])  # every run
         ran = cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=31))
-        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn"])   # 15/30-minute jobs only
+        self.assertEqual(ran, ["quotes", "insiders", "options", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "events"])   # 15/30-minute jobs only
         self.assertEqual(cloud_run(self.cfg, self.store, self.sched, now=t0 + timedelta(minutes=35), force={"reports"}), ["reports", "videos", "course", "news", "writers", "indices", "econ"])
         nxt = self.store.kv_get("cloud_next_run")
-        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "ratings", "ai"})
+        self.assertEqual(set(nxt), {"quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "events", "ratings", "ai"})
 
     def test_export_site_is_static_relative_and_installable(self):
         from quantbot.monitor.cli import export_site
