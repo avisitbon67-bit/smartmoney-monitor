@@ -646,6 +646,35 @@ class TestMembers(unittest.TestCase):
         self.assertGreaterEqual(px["h52"], max(px["c"][-252:]))                            # the 52-week high
         self.assertLessEqual(px["l52"], min(px["c"][-252:]))
 
+    def test_widget_file_is_small_and_holds_only_what_is_free(self):
+        from quantbot.monitor.publish import tier_files, widget_file
+        w = tier_files(self.parts, None)["free/widget.json"]
+        self.assertEqual(set(w), {"v", "at", "idx", "px", "econ", "heads"})
+        self.assertLess(len(json.dumps(w, ensure_ascii=False).encode()), 60_000)
+        self.assertGreater(w["at"], 1_700_000_000_000)                       # milliseconds
+        self.assertTrue(w["px"] and all(len(v) == 2 and v[0] > 0 for v in w["px"].values()))
+        core = {"generated_at": "2026-12-23T10:00:00+00:00", "tech": {"A": {"close": 10.0, "ret_1d": 0.1}, "B": {"close": 5.0, "ret_1d": None}},
+                "quotes": {"A": {"p": 11.0, "c": 0.2, "ts": "x"}}, "jobs": [{"job": "indices", "finished": "2026-12-23T09:55:00+00:00"}],
+                "indices": {"idx": [{"s": "^GSPC", "v": 1.0, "pc": None}, {"s": "^VIX", "v": 1.0}]},
+                "econ": {"events": [{"t": "2099-01-01T13:30:00Z", "he": "", "en": "GDP", "imp": "high"}, {"t": "2020-01-01T13:30:00Z", "he": "x", "imp": "high"},
+                                    {"t": "2099-01-01T13:30:00Z", "he": "y", "imp": "low"}]}}
+        w = widget_file(core, [{"h": "כותרת", "ts": "2026-12-23T09:00:00"}])
+        self.assertEqual(w["px"], {"A": [11.0, 0.2], "B": [5.0, None]})      # the day's quote first, else the last close
+        self.assertEqual((w["at"], w["heads"][0]["t"]), (1798019700000, 1798016400000))
+        self.assertEqual([e["he"] for e in w["econ"]], ["GDP"])
+        self.assertEqual(list(w["idx"]), ["^GSPC"])
+
+    def test_the_widgets_know_the_same_holidays_as_the_page(self):
+        import re
+        root = Path(__file__).resolve().parents[1]
+        page = (root / "quantbot/monitor/dashboard.html").read_text(encoding="utf-8")
+        days = lambda s: re.findall(r"20\d\d-\d\d-\d\d", s)
+        want = [days(re.search(n + r" = new Set\(\[(.*?)\]\)", page, re.S)[1]) for n in ("NYSE_OFF", "NYSE_HALF")]
+        java = (root / "mobile/native/android/java/com/lordinvesting/alerts/MarketClock.java").read_text(encoding="utf-8")
+        swift = (root / "mobile/native/ios/LordWidget/MarketClock.swift").read_text(encoding="utf-8")
+        self.assertEqual([days(re.search(n + r" = new HashSet.*?\(Arrays.asList\((.*?)\)\)", java, re.S)[1]) for n in ("OFF", "HALF")], want)
+        self.assertEqual([days(re.search(n + r": Set<String> = \[(.*?)\]", swift, re.S)[1]) for n in ("off", "half")], want)
+
     def test_upload_uses_service_key_and_upsert(self):
         from quantbot.monitor.publish import SupabaseCfg, upload
         calls = []

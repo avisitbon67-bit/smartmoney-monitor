@@ -18,10 +18,23 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: mobile/prepare.sh ios
+      - name: Widgets - tests and pictures
+        working-directory: mobile/native/ios
+        run: |
+          mkdir -p "$RUNNER_TEMP/pics" && cp pictures.swift "$RUNNER_TEMP/main.swift"
+          swiftc -target arm64-apple-macos14.0 -o "$RUNNER_TEMP/pictures" Shared/LordStore.swift LordWidget/MarketClock.swift LordWidget/WidgetData.swift LordWidget/Views.swift "$RUNNER_TEMP/main.swift"
+          "$RUNNER_TEMP/pictures" LordWidget/Assets.xcassets/Logo.imageset/logo.png "$RUNNER_TEMP/pics"
+      - uses: actions/upload-artifact@v4
+        with: {name: widget-pictures-iphone, path: "${{ runner.temp }}/pics/*.png"}
       - name: Build for the simulator (unsigned)
         working-directory: mobile/ios/App
         run: |
+          set -o pipefail
           if [ -d App.xcworkspace ]; then SRC="-workspace App.xcworkspace"; else SRC="-project App.xcodeproj"; fi
           xcodebuild $SRC -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -25
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/xcode.log" 2>&1 || { grep -E "error:|failed" "$RUNNER_TEMP/xcode.log" | sort -u | head -40; exit 1; }
+          tail -5 "$RUNNER_TEMP/xcode.log"
+          find ~/Library/Developer/Xcode/DerivedData -path '*App.app/PlugIns/LordWidget.appex' -maxdepth 9 | grep -q appex   # the widgets are inside the app

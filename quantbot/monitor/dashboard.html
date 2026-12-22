@@ -2753,7 +2753,7 @@ function account(){
       <div><span>${subRow && subRow.period==="monthly" ? "חיוב הבא / בתוקף עד" : "בתוקף עד"}</span>${OWNER ? "ללא הגבלה" : end ? end.toLocaleDateString("he-IL") : "–"}</div></div>
     <div class="pills">${OWNER || (subRow && subRow.direct_debit_id === "tester") ? "" : `<button class="pill" data-goto="plans">${active ? "שינוי מסלול" : "בחירת מסלול"}</button>`}<button class="pill" id="logout">התנתקות</button></div>
     ${subRow && subRow.direct_debit_id === "tester" ? `<div class="note">גישת בודק ניתנה בחינם לתקופת הבדיקה. בלי תשלום ובלי חיוב.</div>` : `<div class="note">ביטול הוראת קבע חודשית: דרך הקבלה מ-Grow שנשלחה למייל, או בפנייה אלינו. הגישה נשארת עד סוף התקופה ששולמה.</div>`}</div>
-    ${pushPanel()}${delPanel()}${active ? "" : plansView()}`;
+    ${pushPanel()}${wgtPanel()}${delPanel()}${active ? "" : plansView()}`;
 }
 /* ---------- account deletion (App Store / Google Play): two taps, then the login and its data are gone ---------- */
 let DEL = {step:0, busy:false, msg:""};
@@ -2915,7 +2915,7 @@ function chart(px, events){
 /* ---------- personal portfolio ("התיק שלי"): symbols kept on this device, and in the member's account when signed in ---------- */
 let WL = wlLoad(), DRSYM = null;
 function wlLoad(){ try { const a = JSON.parse(localStorage.getItem("lord_watchlist") || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x==="string").slice(0,100) : []; } catch(e) { return []; } }
-function wlStore(){ try { localStorage.setItem("lord_watchlist", JSON.stringify(WL)); } catch(e) {} }
+function wlStore(){ try { localStorage.setItem("lord_watchlist", JSON.stringify(WL)); } catch(e) {} wgtPush(); }
 function wlSave(){ wlStore(); acctPush(); }
 async function wlPull(){
   if (!(MEMBERS && sb && session)) return;
@@ -3031,7 +3031,30 @@ function pfClean(o){
   n.u = num(o.u) || 0; return n;
 }
 function pfLoad(){ try { return pfClean(JSON.parse(localStorage.getItem("lord_pf") || "null")); } catch(e) { return pfNew(); } }
-function pfSave(){ PF.u = Date.now(); lsSet("lord_pf", JSON.stringify(PF)); acctPush(); }
+function pfSave(){ PF.u = Date.now(); lsSet("lord_pf", JSON.stringify(PF)); wgtPush(); acctPush(); }
+/* the phone's home-screen widgets (store apps only): they get the holdings, and by default show percentages without amounts.
+   The holdings stay on this phone; the widget multiplies them by the prices in free/widget.json */
+const LW = NATIVE ? (window.Capacitor.Plugins || {}).LordWidget : null;
+let wgtLast = "";
+function wgtPush(){
+  if (!LW) return;
+  try { const h = {}; for (const s of WL) if (PF.h[s]) h[s] = [PF.h[s].q, PF.h[s].p];
+    const j = JSON.stringify({h, amount: lsGet("lord_wamt", "0") === "1", cur: PFC});
+    if (j === wgtLast) return;
+    wgtLast = j; LW.setPortfolio({json: j}).catch(() => { wgtLast = ""; }); } catch(e) {}
+}
+if (LW) { wgtPush();
+  LW.addListener("open", ev => { const h = String((ev && ev.tab) || "");        // a tap on a widget opens its section
+    if (SECTIONS.some(([k]) => k === h)) { tab = h; if (D) { rail(); tabs(); mkt(); view(); } } }); }
+function wgtPanel(){
+  if (!LW) return "";
+  const on = lsGet("lord_wamt", "0") === "1";
+  return `<section class="sec"><div class="sech">ווידג'ט למסך הבית</div><div class="pushl"><div class="pushr"><span>להציג את סכום התיק בווידג'ט</span>
+    <button role="switch" aria-checked="${on}" aria-label="להציג את סכום התיק בווידג'ט" class="sw ${on ? "on" : ""}" data-wamt="1"></button></div></div>
+    <div class="note">כשזה כבוי, הווידג'ט מציג רק אחוזים. כשזה פעיל, כל מי שרואה את מסך הבית רואה את הסכום.</div></section>`;
+}
+document.addEventListener("click", e => { if (!e.target.closest("[data-wamt]")) return;
+  lsSet("lord_wamt", lsGet("lord_wamt", "0") === "1" ? "0" : "1"); wgtPush(); view(); });
 /* the account copy: symbols always; the portfolio too once its column exists (before the migration the first write fails and the symbols go alone) */
 function acctPush(){
   if (!(MEMBERS && sb && session)) return;
@@ -3271,7 +3294,7 @@ document.addEventListener("click", async e => {
   e.stopPropagation(); e.preventDefault();
   const ds = t.dataset;
   if (ds.pfv) { PFV = ds.pfv; lsSet("lord_pfv", PFV); view(); }
-  else if (ds.pfc) { PFC = ds.pfc; lsSet("lord_pfc", PFC); pfRefresh(); }
+  else if (ds.pfc) { PFC = ds.pfc; lsSet("lord_pfc", PFC); wgtPush(); pfRefresh(); }
   else if (ds.pfrow) stockPage(ds.pfrow);
   else if (ds.pfedit != null) { if (!D.companies[ds.pfedit]) await part("wpx"); pmOpen({k:"edit", s:ds.pfedit, mode:"set"}); }
   else if (ds.pftrade != null) { await part("wpx"); if (!ds.pftrade) await loadSearch(); const s = ds.pftrade; pmOpen({k:"trade", s, by: lsGet("lord_pmby", "q") === "$" ? "$" : "q", d: s && !PF.demo.pos[s] ? "B" : (PM && PM.d) || "B"}); }
