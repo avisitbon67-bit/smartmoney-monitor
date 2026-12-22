@@ -23,7 +23,7 @@ import org.json.JSONObject;
 final class WidgetRender {
     static final String EXTRA_TAB = "lord_tab", REFRESH = "com.lordinvesting.alerts.WIDGET_REFRESH", REDRAW = "com.lordinvesting.alerts.WIDGET_REDRAW";
     /** Heights in dp from which the market widget shows more. */
-    static final int NEWS_LINE = 156, LARGE = 292, ONE_NEWS = 352, TWO_NEWS = 408, LONG_NEWS = 456;
+    static final int NEWS_LINE = 156, LARGE = 292, ONE_NEWS = 352, TWO_NEWS = 384, LONG_NEWS = 432;
 
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
@@ -76,7 +76,7 @@ final class WidgetRender {
         if (large) {
             holdings(c, v, d); v.setOnClickPendingIntent(R.id.w_pf, open(c, "watch", 2));
             JSONObject e = d.event(now);
-            v.setTextViewText(R.id.w_ev_name, e == null ? "אין אירועים קרובים" : e.optString("he"));
+            v.setTextViewText(R.id.w_ev_name, e == null ? none(d) : e.optString("he"));
             v.setTextViewText(R.id.w_ev_time, e == null ? "" : MarketClock.when(e.optLong("t"), now, false));
             impact(v, e); v.setOnClickPendingIntent(R.id.w_ev, open(c, "econ", 3));
             v.setOnClickPendingIntent(R.id.w_refresh, PendingIntent.getBroadcast(c, 9, new Intent(REFRESH).setClass(c, LordWidgets.Market.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
@@ -127,7 +127,7 @@ final class WidgetRender {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.lord_widget_event); JSONObject e = d.event(now);
         v.setTextViewText(R.id.w_ev_day, e == null ? "" : MarketClock.day(e.optLong("t"), now));
         v.setTextViewText(R.id.w_ev_time, e == null ? "–" : MarketClock.hhmm(e.optLong("t")));
-        v.setTextViewText(R.id.w_ev_name, e == null ? "אין אירועים קרובים" : e.optString("he"));
+        v.setTextViewText(R.id.w_ev_name, e == null ? none(d) : e.optString("he"));
         impact(v, e); v.setOnClickPendingIntent(R.id.w_root, open(c, "econ", 3));
         return v;
     }
@@ -138,6 +138,8 @@ final class WidgetRender {
         v.setImageViewResource(R.id.w_ev_imp, high ? R.drawable.lord_imp_high : R.drawable.lord_imp_medium);
         v.setContentDescription(R.id.w_ev_imp, high ? "השפעה גבוהה" : "השפעה בינונית");
     }
+
+    private static String none(WidgetData d) { return d.empty() ? "עוד אין נתונים" : "אין אירועים קרובים"; }
 
     private static String updated(WidgetData d, long now) {
         long at = d.updated(); if (at == 0) return "";

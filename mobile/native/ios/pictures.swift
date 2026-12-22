@@ -6,9 +6,9 @@ let iso = ISO8601DateFormatter()
 func t(_ s: String) -> Date { iso.date(from: s)! }
 func ms(_ s: String) -> Int { Int(t(s).timeIntervalSince1970 * 1000) }
 let now = t("2026-12-23T12:12:00Z")
-for (at, title, line) in [("2026-12-23T12:12:00Z", "טרום מסחר", "וול סטריט נפתחת ב-16:30"), ("2026-12-23T14:30:00Z", "המסחר פתוח", "נסגר ב-23:00"), ("2026-12-23T21:30:00Z", "אחרי המסחר", "וול סטריט נפתחת מחר ב-16:30"),
-                          ("2026-12-24T17:00:00Z", "המסחר פתוח", "נסגר ב-20:00"), ("2026-12-25T15:00:00Z", "חג בבורסה", "וול סטריט נפתחת ביום שני ב-16:30"), ("2026-12-27T08:00:00Z", "המסחר סגור", "וול סטריט נפתחת מחר ב-16:30"),
-                          ("2027-03-15T13:00:00Z", "טרום מסחר", "וול סטריט נפתחת ב-15:30")] {
+for (at, title, line) in [("2026-12-23T12:12:00Z", "טרום מסחר", "נפתח ב-16:30"), ("2026-12-23T14:30:00Z", "המסחר פתוח", "נסגר ב-23:00"), ("2026-12-23T21:30:00Z", "אחרי המסחר", "נפתח מחר ב-16:30"),
+                          ("2026-12-24T17:00:00Z", "המסחר פתוח", "נסגר ב-20:00"), ("2026-12-25T15:00:00Z", "חג בבורסה", "נפתח ביום שני ב-16:30"), ("2026-12-27T08:00:00Z", "המסחר סגור", "נפתח מחר ב-16:30"),
+                          ("2027-03-15T13:00:00Z", "טרום מסחר", "נפתח ב-15:30")] {
     let k = MarketClock(t(at)); precondition(k.title == title && k.line(t(at)) == line && k.change > t(at), "\(at): \(k.title), \(k.line(t(at)))")
 }
 let json = """
@@ -39,6 +39,6 @@ let refresh = Image(systemName: "arrow.clockwise").font(.system(size: 16, weight
     shot("portfolio", 158, 158, { _ in Palette.strip }) { _ in PortfolioView(p: data(false).portfolio) }
     shot("portfolio-amount", 158, 158, { _ in Palette.strip }) { _ in PortfolioView(p: data(true).portfolio) }
     shot("portfolio-none", 148, 148, { _ in Palette.strip }) { _ in PortfolioView(p: nil) }
-    shot("event", 158, 158, bg) { EventView(e: data(false).events(after: now).first, now: now, dark: $0) }
+    shot("event", 158, 158, bg) { EventView(e: data(false).events(after: now).first, now: now, dark: $0, empty: false) }
 }
 MainActor.assumeIsolated { all() }

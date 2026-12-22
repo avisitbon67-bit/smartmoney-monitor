@@ -67,6 +67,18 @@ struct NewsRow: View { let h: WidgetData.Head, c: Palette
         Text(verbatim: h.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(c.ink).lineLimit(1)
         Spacer(minLength: 0) } } }
 private let noHoldings = "מוסיפים פרטי קנייה באפליקציה, והתיק יופיע כאן"
+/// A part of the widget that opens its own section. The Mac that draws the pictures cannot draw a Link.
+struct Tap<V: View>: View {
+    let to: String, content: V
+    init(to: String, @ViewBuilder _ content: () -> V) { self.to = to; self.content = content() }
+    var body: some View {
+        #if os(iOS)
+        Link(destination: lordURL(to)) { content }
+        #else
+        content
+        #endif
+    }
+}
 func lordURL(_ tab: String) -> URL { URL(string: "lordalerts://" + tab)! }
 
 struct MediumView: View {
@@ -78,7 +90,7 @@ struct MediumView: View {
             Spacer(minLength: 4)
             Tiles(d: d, open: k.kind == .open, spark: false, c: c)
             Spacer(minLength: 4)
-            if let h = d.heads.first { Link(destination: lordURL("news")) { NewsRow(h: h, c: c).padding(.horizontal, 4) } }
+            if let h = d.heads.first { Tap(to: "news") { NewsRow(h: h, c: c).padding(.horizontal, 4) } }
         }.environment(\.layoutDirection, .rightToLeft)
     }
 }
@@ -94,16 +106,16 @@ struct LargeView<Refresh: View>: View {
             Spacer(minLength: 6)
             Tiles(d: d, open: k.kind == .open, spark: true, c: c)
             Spacer(minLength: 6)
-            Link(destination: lordURL("watch")) { Strip(p: d.portfolio) }
+            Tap(to: "watch") { Strip(p: d.portfolio) }
             Spacer(minLength: 6)
-            Link(destination: lordURL("econ")) { let e = d.events(after: now).first
+            Tap(to: "econ") { let e = d.events(after: now).first, empty = d.updated == nil
                 HStack(spacing: 11) { if let e { Impact(high: e.high, c: c) }
                     VStack(alignment: .leading, spacing: 1) { Text(verbatim: "האירוע הבא").font(.system(size: 12, weight: .medium)).foregroundStyle(c.sub)
-                        Text(verbatim: e?.name ?? "אין אירועים קרובים").font(.system(size: 14.5, weight: .bold)).foregroundStyle(c.ink).lineLimit(1) }
+                        Text(verbatim: e?.name ?? (empty ? "עוד אין נתונים" : "אין אירועים קרובים")).font(.system(size: 14.5, weight: .bold)).foregroundStyle(c.ink).lineLimit(1) }
                     Spacer(minLength: 4)
                     if let e { Text(verbatim: MarketClock.day(e.t, now) + " " + MarketClock.hhmm(e.t)).font(.system(size: 14.5, weight: .bold)).foregroundStyle(c.blue).fixedSize() } }.padding(.horizontal, 4) }
             if !d.heads.isEmpty { Spacer(minLength: 6)
-                Link(destination: lordURL("news")) { ViewThatFits(in: .vertical) { news(2, c); news(1, c) } } }
+                Tap(to: "news") { ViewThatFits(in: .vertical) { news(2, c); news(1, c) } } }
         }.environment(\.layoutDirection, .rightToLeft)
     }
     private func news(_ n: Int, _ c: Palette) -> some View {
@@ -137,12 +149,12 @@ struct PortfolioView: View {
     }
 }
 struct EventView: View {
-    let e: WidgetData.Event?, now: Date, dark: Bool
+    let e: WidgetData.Event?, now: Date, dark: Bool, empty: Bool
     var body: some View { let c = Palette(dark: dark)
         VStack(alignment: .leading, spacing: 0) { HStack { Text(verbatim: "האירוע הבא").font(.system(size: 14, weight: .semibold)).foregroundStyle(c.ink); Spacer(minLength: 0); if let e { Impact(high: e.high, c: c) } }
             Spacer(minLength: 4)
             if let e { Text(verbatim: MarketClock.day(e.t, now)).font(.system(size: 14, weight: .bold)).foregroundStyle(c.blue); Num(MarketClock.hhmm(e.t), 30).foregroundStyle(c.blue); Spacer(minLength: 4) }
-            Text(verbatim: e?.name ?? "אין אירועים קרובים").font(.system(size: 14, weight: .semibold)).foregroundStyle(c.ink).lineLimit(2).minimumScaleFactor(0.85)
+            Text(verbatim: e?.name ?? (empty ? "עוד אין נתונים" : "אין אירועים קרובים")).font(.system(size: 14, weight: .semibold)).foregroundStyle(c.ink).lineLimit(2).minimumScaleFactor(0.85)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).environment(\.layoutDirection, .rightToLeft)
     }
 }
