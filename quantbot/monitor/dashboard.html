@@ -585,12 +585,15 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 /* economic calendar */
 .eco .eday2{margin:14px 2px 6px;display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:15px}
 .eco .eday2 span{color:var(--sub);font-size:12px;font-weight:600}.eco .eday2.today b::after{content:" · היום";color:var(--info);font-size:12px}
-.erow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 10px;padding:11px 4px;border-bottom:1px solid #bacbe16e;align-items:start}
+.erow{border-bottom:1px solid #bacbe16e}
+.ehit{all:unset;display:grid;grid-template-columns:52px minmax(0,1fr) 18px;gap:4px 10px;padding:11px 4px;align-items:start;width:100%;cursor:pointer}.ehit:focus-visible{outline:2px solid var(--info);outline-offset:-2px;border-radius:12px}
+.echev{width:18px;height:18px;fill:none;stroke:var(--sub);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:2px;transition:transform .15s}.erow.open .echev{transform:rotate(180deg)}
+.einfo{margin:0 4px 12px;padding:12px 14px;background:#fff;border:1px solid #d5e2f7;border-radius:12px;font-size:14px;line-height:1.6;color:var(--ink)}.einfo p{margin:0 0 8px}.einfo a{display:inline-block;padding:6px 0;color:#0549de;font-size:13px;font-weight:600}
 .erow:last-child{border-bottom:0}.erow.past .etm,.erow.past .ett{opacity:.6}
 .erow.next{background:#eaf2ff;border-radius:12px;box-shadow:inset 0 0 0 1px #c9dcfb}
 .etm{font-weight:800;font-size:15px;direction:ltr;text-align:right}.etm small{display:block;font-size:10.5px;color:var(--info);font-weight:700}
-.ett b{display:block;font-size:14.5px;line-height:1.35}.ett small{display:block;color:var(--sub);font-size:11.5px;direction:ltr;text-align:right;margin-top:2px}
-.evals{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.ett{display:block}.etm{display:block}.ett b{display:block;font-size:14.5px;line-height:1.35}.ett small{display:block;color:var(--sub);font-size:11.5px;direction:ltr;text-align:right;margin-top:2px}
+.evals{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .evals span{font-size:12px;color:var(--sub);background:#f4f7fc;border:1px solid #e3eaf6;border-radius:8px;padding:3px 8px}.evals b{color:var(--ink);direction:ltr;unicode-bidi:isolate}
 .evals .act{background:#eaf2ff;border-color:#b9d2fa;color:var(--ink);font-weight:700}.evals .act b{font-size:13.5px;color:#0549de}
 .evals .wait{background:#fff6e0;border-color:#f0dca6;color:#7a5a10}
@@ -2461,7 +2464,8 @@ function earnView(){
     ${body}
     <div class="note">החברות שבמעקב באפליקציה. מועדי הדוחות לפי Yahoo Finance ועשויים להשתנות. כשחברה מגישה את הודעת התוצאות ל-SEC, מופיע כאן סיכום אוטומטי בעברית שנכתב בבינה מלאכותית ממספרי ההודעה בלבד. זה מידע כללי ולא ייעוץ השקעות.</div></section>`;
 }
-let ecoDay = "", ecoImp = "all", ecoWk = "this";
+let ecoR = "today", ecoImp = "all", ecoOpen = new Set();
+const ECO_R = [["yest","אתמול"],["today","היום"],["tom","מחר"],["week","השבוע"],["next","שבוע הבא"],["last","שבוע שעבר"]];
 const IMP_HE = {low:"נמוכה", medium:"בינונית", high:"גבוהה", holiday:"חג"};
 const impBars = k => `<span class="imp ${k}" role="img" aria-label="השפעה ${IMP_HE[k]||""}"><i></i><i></i><i></i></span>`;
 const ecoNow = () => Date.now();
@@ -2482,36 +2486,37 @@ function econView(){
   const DOW = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
   const dow = d => DOW[new Date(d+"T12:00:00Z").getUTCDay()];
   const today = dayOf(now), t0 = new Date(today+"T12:00:00Z");
-  const sun = t0.getTime() - t0.getUTCDay()*864e5 + (ecoWk === "next" ? 7*864e5 : 0);      // Sunday to Saturday
-  const wk = [0,1,2,3,4,5,6].map(i => new Date(sun + i*864e5).toISOString().slice(0,10));
-  const inWk = all.filter(e => wk.includes(dayOf(e.t)));
-  const days = [...new Set(inWk.map(e=>dayOf(e.t)))].sort();
-  if (!ecoDay) ecoDay = ecoWk === "this" && days.includes(today) ? today : "all";
-  if (ecoDay !== "all" && !days.includes(ecoDay)) ecoDay = "all";
+  const at = n => new Date(t0.getTime() + n*864e5).toISOString().slice(0,10), wd = t0.getUTCDay();      // weeks run Sunday to Saturday
+  const one = {yest:-1, today:0, tom:1}[ecoR], w0 = -wd + ({next:7, last:-7}[ecoR] || 0);
+  const span = one !== undefined ? [at(one)] : [0,1,2,3,4,5,6].map(i => at(w0 + i));
   const keep = e => ecoImp === "all" || (ecoImp === "high" ? e.imp === "high" : e.imp === "high" || e.imp === "medium") || e.imp === "holiday";
-  const L = inWk.filter(keep);
+  const inR = all.filter(e => span.includes(dayOf(e.t))), L = inR.filter(keep);
   const next = all.filter(keep).find(e => Date.parse(e.t) > now && e.imp !== "holiday");
   const row = e => { const past = Date.parse(e.t) <= now, hol = e.imp === "holiday", nx = next && e.t === next.t && !hol;
     const vals = [["בפועל", e.a, "act"], ["תחזית", e.f, ""], ["קודם", e.p, ""]].filter(([,v])=>v);
     const sub = [ecoPer(e.per), e.src].filter(Boolean).join(" · ");
-    const src = !sub ? "" : e.url ? `<a class="esrc" href="${esc(e.url)}" target="_blank" rel="noopener">${esc(sub)} ↗</a>` : `<i class="esrc">${esc(sub)}</i>`;
-    return `<div class="erow ${past && !hol?"past":""} ${nx?"next":""}"><div class="etm num">${hol?"כל היום":hm(e.t)}${nx?"<small>הבא</small>":""}</div>
-      <div class="ett"><b>${impBars(e.imp)}${esc(e.he || e.en)}</b>${e.he?`<small>${esc(e.en)}</small>`:""}</div>
-      ${vals.length || e.wait?`<div class="evals">${e.wait && !e.a ? `<span class="wait">ממתין לנתון</span>` : ""}${vals.map(([l,v,c])=>`<span class="${c}">${l} <b class="num">${esc(v)}</b></span>`).join("")}${src}</div>`:src?`<div class="evals">${src}</div>`:""}</div>`; };
-  const shown = ecoDay === "all" ? days : [ecoDay];
-  const over = ecoWk === "this" && inWk.length && !inWk.some(e => Date.parse(e.t) > now);
-  const body = (over ? `<div class="empty">האירועים של השבוע הזה הסתיימו. <button class="pill" data-ecw="next">לשבוע הבא</button></div>` : "")
-    + (days.length ? shown.map(d => { const R = L.filter(e=>dayOf(e.t)===d);
+    const inf = (E.info || {})[e.en], open = ecoOpen.has(e.id), n = v => parseFloat(String(v).replace(/[^\d.+-]/g,"")), u = v => String(v).replace(/[\d.,+\-\s]/g,"");
+    const ltr = v => `<bdi class="num" dir="ltr">${esc(v)}</bdi>`, cmp = e.a && e.p && !/[–]/.test(e.a) && u(e.a) === u(e.p) ? Math.sign(n(e.a) - n(e.p)) : null;
+    const now1 = hol ? "" : e.a ? `פורסם ${ltr(e.a)}` + (e.p ? cmp === null ? `. הנתון הקודם היה ${ltr(e.p)}.` : cmp === 0 ? ", בלי שינוי מהנתון הקודם." : `, ${cmp > 0 ? "גבוה" : "נמוך"} מהנתון הקודם (${ltr(e.p)}).` : ".")
+      : e.p ? `${past ? "הנתון החדש עוד לא הגיע אלינו" : "עוד לא פורסם"}. הנתון הקודם היה ${ltr(e.p)}.` : "";
+    const more = open ? `<div class="einfo">${inf ? `<p><b>מה זה?</b> ${esc(inf[0])}</p><p><b>איך קוראים את זה?</b> ${esc(inf[1])}</p>` : ""}${now1 ? `<p><b>הפעם:</b> ${now1}</p>` : ""}${
+      e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">למקור הרשמי: ${esc(e.src)} ↗</a>` : ""}</div>` : "";
+    return `<div class="erow ${past && !hol?"past":""} ${nx?"next":""} ${open?"open":""}"><button class="ehit" data-eco="${esc(e.id)}" aria-expanded="${open}"><span class="etm num">${hol?"כל היום":hm(e.t)}${nx?"<small>הבא</small>":""}</span>
+      <span class="ett"><b>${impBars(e.imp)}${esc(e.he || e.en)}</b>${e.he?`<small>${esc(e.en)}</small>`:""}</span><svg class="echev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      ${vals.length || e.wait || sub ? `<span class="evals">${e.wait && !e.a ? `<span class="wait">ממתין לנתון</span>` : ""}${vals.map(([l,v,c])=>`<span class="${c}">${l} <b class="num">${esc(v)}</b></span>`).join("")}${sub?`<i class="esrc">${esc(sub)}</i>`:""}</span>`:""}</button>${more}</div>`; };
+  const days = one !== undefined ? span : span.filter(d => inR.some(e => dayOf(e.t) === d));
+  const nxAll = all.filter(e => Date.parse(e.t) > now && e.imp !== "holiday")[0];
+  const none = `<div class="empty">${{yest:"אתמול לא היו אירועים.", today:"היום אין אירועים.", tom:"מחר אין אירועים."}[ecoR] || "אין אירועים בשבוע הזה."}${
+    ecoR !== "yest" && ecoR !== "last" && nxAll ? ` האירוע הבא: יום ${dow(dayOf(nxAll.t))}, ${dm(dayOf(nxAll.t))}, ${hm(nxAll.t)}.` : ""}</div>`;
+  const body = !inR.length ? none : days.map(d => { const R = L.filter(e=>dayOf(e.t)===d);
     return `<div class="eday2 ${d===today?"today":""}"><b>יום ${dow(d)}</b><span class="num">${dm(d)}</span></div>
-      <div class="list">${R.map(row).join("") || '<div class="empty">אין אירועים בסינון הזה</div>'}</div>`; }).join("") : `<div class="empty">אין אירועים בשבוע הזה.</div>`);
-  const dayPills = [["all","כל השבוע"]].concat(days.map(d=>[d, "אבגדהוש"[new Date(d+"T12:00:00Z").getUTCDay()] + "׳ " + dm(d)]));
+      <div class="list">${R.map(row).join("") || '<div class="empty">אין אירועים בסינון הזה</div>'}</div>`; }).join("");
   return `<section class="sec eco"><div class="sech"><svg viewBox="0 0 24 24">${IC.econ}</svg>יומן כלכלי<span class="r">ארה"ב · שעון ישראל</span></div>
-    ${pills([["this","השבוע"],["next","שבוע הבא"]],"ecw",ecoWk)}
-    ${pills(dayPills,"eday",ecoDay).replace('class="pills"','class="pills ipills"')}
+    ${pills(ECO_R,"ecr",ecoR).replace('class="pills"','class="pills ipills"')}
     ${pills([["all","כל האירועים"],["mid","בינונית וגבוהה"],["high","רק גבוהה"]],"eimp",ecoImp)}
     <div class="elegend"><span>${impBars("high")}השפעה גבוהה</span><span>${impBars("medium")}בינונית</span><span>${impBars("low")}נמוכה</span></div>
     ${body}
-    <div class="note">המועדים והנתונים מהגופים הרשמיים בארה"ב: ${esc(E.source||"")}. עדכון אחרון ${E.fetched?new Date(E.fetched).toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}. מידת ההשפעה היא דירוג קבוע שלנו. "קודם" הוא הנתון המעודכן של התקופה הקודמת, ולכן הוא עשוי להיות שונה מהפרסום המקורי. חלק מהשינויים באחוזים מחושבים מהמדדים הרשמיים. הגופים האלה לא קשורים לאפליקציה ולא אחראים להצגת הנתונים בה <bdi dir="ltr">(BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov)</bdi>. מועדים עשויים להשתנות. המידע לצורך מעקב בלבד ואינו המלצה.</div></section>`;
+    <div class="note">לחיצה על אירוע פותחת הסבר. המועדים והנתונים מהגופים הרשמיים בארה"ב: ${esc(E.source||"")}. עדכון אחרון ${E.fetched?new Date(E.fetched).toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}. מידת ההשפעה היא דירוג קבוע שלנו. "קודם" הוא הנתון המעודכן של התקופה הקודמת, ולכן הוא עשוי להיות שונה מהפרסום המקורי. חלק מהשינויים באחוזים מחושבים מהמדדים הרשמיים. הגופים האלה לא קשורים לאפליקציה ולא אחראים להצגת הנתונים בה <bdi dir="ltr">(BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov)</bdi>. מועדים עשויים להשתנות. המידע לצורך מעקב בלבד ואינו המלצה.</div></section>`;
 }
 /* ---------- ה-AI קונה: free taste (ai_lite), all of it in pro (ai). Not investment advice. ---------- */
 let aiScr = null, aiRat = "up";
@@ -3699,8 +3704,8 @@ document.addEventListener("click", e=>{
   else if (t.dataset.ewk){ earnWk = t.dataset.ewk; earnDay = ""; view(); }
   else if (t.dataset.erd){ earnDay = t.dataset.erd; view(); }
   else if (t.dataset.eopen){ const k = t.dataset.eopen; earnOpen.has(k) ? earnOpen.delete(k) : earnOpen.add(k); view(); }
-  else if (t.dataset.ecw){ ecoWk = t.dataset.ecw; ecoDay = ""; view(); }
-  else if (t.dataset.eday){ ecoDay = t.dataset.eday; view(); }
+  else if (t.dataset.ecr){ ecoR = t.dataset.ecr; view(); }
+  else if (t.dataset.eco){ const k = t.dataset.eco; ecoOpen.has(k) ? ecoOpen.delete(k) : ecoOpen.add(k); view(); const b = document.querySelector(`[data-eco="${CSS.escape(k)}"]`); if (b) b.focus({preventScroll:true}); }
   else if (t.dataset.eimp){ ecoImp = t.dataset.eimp; view(); }
   else if (t.dataset.wsearch){ const i=$("#q"); i.classList.add("open"); i.focus(); window.scrollTo(0,0); }
   else if (t.dataset.wctx && t.dataset.sym){ focusSheet(t.dataset.sym, t.dataset.wctx, null); }

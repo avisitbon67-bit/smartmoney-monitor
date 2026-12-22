@@ -1223,12 +1223,14 @@ Insured Unemployment (SA) 1,683,000 1,653,000 +30,000 1,712,000 1,887,000 """
 
     def test_dictionary_covers_every_release(self):
         from quantbot.monitor.econ import translate
+        from quantbot.monitor.econ_info import info
         from quantbot.monitor.econ_sources import RELEASES
         self.assertEqual(translate("Core PPI m/m"), "מדד המחירים ליצרן, ליבה (Core PPI), שינוי חודשי")
         for _, url, ms in RELEASES.values():
-            self.assertTrue(url.startswith("https://www.") and ".gov/" in url)
+            self.assertRegex(url, r"^https://[a-z.]+\.gov/")
             for title, imp, _, _ in ms:
                 self.assertTrue(translate(title), title)
+                self.assertTrue(info(title), title)                     # a tap on the event always explains it
                 self.assertIn(imp, ("high", "medium", "low"))
 
     def test_dates_previous_and_free_tier(self):
@@ -1250,7 +1252,7 @@ Insured Unemployment (SA) 1,683,000 1,653,000 +30,000 1,712,000 1,887,000 """
         from quantbot.monitor import econ
         self.run_job()
         t = [(e["t"], e["per"], e["p"]) for e in econ.econ_block(self.st)["events"] if e["en"] == "Unemployment Claims"]
-        self.assertEqual(t, [("2026-12-23T13:30:00Z", "2026-12-19", "181K"), ("2026-12-31T13:30:00Z", "2026-12-26", "")])
+        self.assertEqual(t, [("2026-12-17T13:30:00Z", "2026-12-12", "195K"), ("2026-12-23T13:30:00Z", "2026-12-19", "181K"), ("2026-12-31T13:30:00Z", "2026-12-26", "")])
 
     def test_actual_appears_after_the_release_and_downloads_stop(self):
         self.run_job()
@@ -1325,9 +1327,40 @@ Insured Unemployment (SA) 1,683,000 1,653,000 +30,000 1,712,000 1,887,000 """
     def test_weeks_and_previous_periods(self):
         from quantbot.monitor import econ, econ_sources as S
         lo, hi = econ.window(datetime(2026, 12, 26, 21, 30, tzinfo=timezone.utc))       # Saturday 23:30 in Israel: still this week
-        self.assertEqual((lo.date().isoformat(), hi.date().isoformat()), ("2026-12-20", "2027-01-03"))
-        self.assertEqual(econ.window(datetime(2026, 12, 26, 22, 30, tzinfo=timezone.utc))[0].date().isoformat(), "2026-12-27")
+        self.assertEqual((lo.date().isoformat(), hi.date().isoformat()), ("2026-12-13", "2027-01-03"))
+        self.assertEqual(econ.window(datetime(2026, 12, 26, 22, 30, tzinfo=timezone.utc))[0].date().isoformat(), "2026-12-20")
         self.assertEqual((S.shift("2027-01"), S.shift("2027Q1"), S.before("gdp", "2027Q1-1", {}), S.before("prod", "2026Q4-R", {})), ("2026-12", "2026Q4", "2026Q4-3", "2026Q4-P"))
+
+    def test_treasury_energy_housing_and_money(self):
+        from quantbot.monitor import econ_sources as S
+        x = lambda **k: {"cashManagementBill": "No", "securityTerm": "", "originalSecurityTerm": "", "highRate": "", "highYield": "", "highDiscountMargin": "", "competitiveAuctionCloseTime": "", **k}
+        held = json.dumps([x(type="Bond", securityTerm="19-Year 11-Month", originalSecurityTerm="20-Year", competitiveAuctionCloseDate="2026-12-22T00:00:00", competitiveAuctionCloseTime="01:00 PM", highYield="5.440"),
+                           x(type="Bill", securityTerm="13-Week", originalSecurityTerm="52-Week", competitiveAuctionCloseDate="2026-12-14T00:00:00", highRate="4.280"),
+                           x(type="Bill", securityTerm="4-Week", originalSecurityTerm="17-Week", competitiveAuctionCloseDate="2026-12-17T00:00:00", highRate="4.135")])
+        xml = "".join(f"<AuctionCalendarDate><SecurityTermWeekYear>{t}</SecurityTermWeekYear><SecurityType>{k}</SecurityType><TIPS>{p}</TIPS><FloatingRate>N</FloatingRate><AuctionDate>{d}</AuctionDate></AuctionCalendarDate>"
+                      for t, k, p, d in (("20-Year", "BOND", "N", "2026-12-22"), ("5-Year", "NOTE", "Y", "2026-12-23"), ("2-Year", "NOTE", "N", "2026-12-28")))
+        got = {e["en"]: (e["t"], e["he"], e["imp"]) for e in S.auction_dates(xml, held)}
+        self.assertEqual(got["20-Year Bond Auction"], ("2026-12-22T18:00:00Z", 'מכרז אג"ח ממשלתיות ל-20 שנה', "medium"))
+        self.assertEqual(got["2-Year Note Auction"][:2], ("2026-12-28T18:00:00Z", 'מכרז אג"ח ממשלתיות לשנתיים'))
+        self.assertEqual(sorted(got), ["13-Week Bill Auction", "2-Year Note Auction", "20-Year Bond Auction", "5-Year TIPS Auction"])
+        self.assertEqual(S.auction_values(held), {"auc:Bond:20-Year": {"2026-12-22": 5.44}, "auc:Bill:13-Week": {"2026-12-14": 4.28}})
+        rows = [("FY 2026", "null"), ("November", "173277175122.92"), ("April", "-215024135197.77"), ("FY 2027", "null"), ("November", "182577698476.92"), ("Year-to-Date", "1")]
+        self.assertEqual(S.mts_values(json.dumps({"data": [{"record_date": "2026-11-30", "classification_desc": a, "current_month_dfct_sur_amt": b} for a, b in rows]})),
+                         {"budget": {"2025-11": -173.3, "2026-04": 215.0, "2026-11": -182.6}})
+        oil = "<p>standard release time</p><td>January 15, 2027</td><td>January 21, 2027</td><td>Thursday</td><td>12:00 p.m.</td>"
+        d = {e["per"]: e["t"] for e in S.crude_dates(oil, date(2027, 1, 12))}
+        self.assertEqual((d["2027-01-08"], d["2027-01-15"]), ("2027-01-13T15:30:00Z", "2027-01-21T17:00:00Z"))
+        gas = "<p>standard release time</p><td>December 23, 2026 -</td><td>(Updated)</td><td>Wednesday</td><td>12:00 p.m.</td>"
+        d = {e["per"]: e["t"] for e in S.natgas_dates(gas, date(2026, 12, 22))}
+        self.assertEqual((d["2026-12-11"], d["2026-12-18"]), ("2026-12-17T15:30:00Z", "2026-12-23T17:00:00Z"))
+        self.assertEqual(S.crude_values("<td>2026-Nov</td><td>11/27</td><td>422,194</td><td>2026-Dec</td><td>12/04</td><td>424,555</td><td>12/11</td><td>422,481</td><td>-</td>"),
+                         {"crude": {"2026-12-04": 2.361, "2026-12-11": -2.074}})
+        self.assertEqual((S.fmt(-2.074, "mb"), S.fmt(-55.0, "bcf"), S.fmt(23.6234, "t"), S.fmt(5.44, "pct3")), ("-2.1M", "-55 Bcf", "23.62T", "5.440%"))
+        self.assertEqual(S.h6_values("Money Stock Measures<td>Oct. 2026</td><td>20,167.2</td><td>23,532.1</td><td>2</td><td>Nov. 2026</td><td>20,243.7</td><td>23,623.4</td><td>2</td>")["m2"], {"2026-10": 23.5321, "2026-11": 23.6234})
+        self.assertEqual(S.hpi_dates("<h3>2026 HPI Release Dates</h3><td>Tuesday, December 29</td><td>Monthly Index</td><td>October 2026</td><h3>2027 HPI Release Dates</h3><p>x</p>"),
+                         [{"rel": "hpi", "t": "2026-12-29T14:00:00Z", "per": "2026-10"}])
+        head = "hpi_type,hpi_flavor,frequency,level,place_name,place_id,yr,period,index_nsa,index_sa\n"
+        self.assertEqual(S.hpi_values(head + "".join(f"traditional,purchase-only,monthly,USA or Census Division,United States,USA,2026,{m},1,{v}\n" for m, v in ((8, 400), (9, 402)))), {"hpi": {"2026-09": 0.5}})
 
     def test_push_once_before_high_impact(self):
         from quantbot.monitor import econ
