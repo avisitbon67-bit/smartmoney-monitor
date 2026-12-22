@@ -115,3 +115,70 @@ def fear_greed(store, optflow: dict | None = None, company_syms: list[str] | Non
             "prev": ago(1), "week": ago(5), "month": ago(21), "year": ago(252),
             "asof": total.index[-1].date().isoformat() if len(total) else None,
             "hist": [round(float(v)) for v in total.iloc[-60:]]}
+
+
+# ---- trial (logged only, not shown in the app): the scoring CNN describes - how far each indicator is from its
+# average, against how far it usually strays (a z-score over a year, turned into 0-100), and the junk-bond spread as a
+# level, not a 20-day change. Compared with CNN's page for a few days before it replaces the gauge above.
+def _z_score(series, window: int = 252, min_periods: int = 60):
+    import math
+    m = series.rolling(window, min_periods=min_periods).mean()
+    s = series.rolling(window, min_periods=min_periods).std()
+    z = (series - m) / s
+    return z.apply(lambda v: 50 * (1 + math.erf(v / math.sqrt(2))) if v == v else v)
+
+
+def fear_greed_trial(store, company_syms: list[str] | None = None) -> dict:
+    import pandas as pd
+
+    px = store.closes(FG_SYMBOLS)
+    c = {s: d["close"] for s, d in px.items() if len(d) > 130}
+    parts = {}
+    if "SPY" in c:
+        spy = c["SPY"]
+        parts["momentum"] = _z_score(spy / spy.rolling(125).mean() - 1)
+    if "^VIX" in c:
+        vix = c["^VIX"]
+        parts["volatility"] = 100 - _z_score(vix / vix.rolling(50).mean() - 1)
+    if "SPY" in c and "TLT" in c:
+        d = pd.concat([c["SPY"].pct_change(20), c["TLT"].pct_change(20)], axis=1).dropna()
+        parts["safe_haven"] = _z_score(d.iloc[:, 0] - d.iloc[:, 1])
+    if "HYG" in c and "LQD" in c:
+        d = pd.concat([c["HYG"], c["LQD"]], axis=1).dropna()
+        parts["junk"] = _z_score(d.iloc[:, 0] / d.iloc[:, 1])          # the level: junk cheap vs grade = wide spread
+    if company_syms:
+        try:
+            cp = store.closes(company_syms)
+            hi, lo, upv, dnv = {}, {}, {}, {}
+            for s, d in cp.items():
+                x, v = d["close"], d["volume"].fillna(0)
+                if len(x) < 260:
+                    continue
+                h, l = x.rolling(252).max(), x.rolling(252).min()
+                hi[s], lo[s] = (x >= h * 0.98).astype(float), (x <= l * 1.02).astype(float)
+                ch = x.diff()
+                upv[s], dnv[s] = v.where(ch > 0, 0.0), v.where(ch < 0, 0.0)
+            if hi:
+                H, L = pd.DataFrame(hi).sum(axis=1), pd.DataFrame(lo).sum(axis=1)
+                parts["strength"] = _z_score((H - L) / len(hi))
+                U, Dn = pd.DataFrame(upv).sum(axis=1), pd.DataFrame(dnv).sum(axis=1)
+                net = ((U - Dn) / (U + Dn).replace(0, float("nan"))).fillna(0) * 1000
+                osc = net.ewm(span=19, adjust=False).mean() - net.ewm(span=39, adjust=False).mean()
+                parts["breadth"] = _z_score(osc.rolling(10).sum())
+        except Exception as exc:  # noqa: BLE001
+            log.info("fear&greed trial strength/breadth: %s", exc)
+    pcr = store.kv_get("pcr", {}) if hasattr(store, "kv_get") else {}
+    if pcr:
+        s = pd.Series({pd.Timestamp(k): v for k, v in pcr.items() if v}).sort_index()
+        if len(s):
+            parts["putcall"] = _putcall_score(s)
+    out = {}
+    for k in ORDER:
+        s = parts.get(k)
+        s = s.dropna() if s is not None else None
+        if s is not None and len(s):
+            out[k] = round(float(s.iloc[-1]), 1)
+    if not out:
+        return {}
+    score = round(sum(out.values()) / len(out))
+    return {"score": score, "label": label(score), "parts": out}

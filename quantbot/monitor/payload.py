@@ -222,6 +222,11 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
         if core["fg"]:
             log.info("fear & greed %s (%s): %s", core["fg"]["score"], core["fg"]["asof"],
                      ", ".join(f'{p["k"]} {p["score"]:.0f}' for p in core["fg"]["parts"]))
+        from .feargreed import fear_greed_trial, label as fg_label
+        t = fear_greed_trial(store, list(comps))              # trial scoring, logged only (compared with CNN)
+        if t:
+            log.info("fear & greed trial %s %s: %s", t["score"], t["label"],
+                     ", ".join(f"{k} {v:.0f} {fg_label(v)}" for k, v in t["parts"].items()))
     except Exception as exc:  # noqa: BLE001
         log.warning("fear & greed: %s", exc)
         core["fg"] = {}
