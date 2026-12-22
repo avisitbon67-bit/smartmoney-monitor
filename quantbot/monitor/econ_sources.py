@@ -6,7 +6,10 @@ US agencies that publish them. All of it is US government work in the public dom
   BEA     dates: bea.gov release schedule. Figures: the news release pages.
   Census  dates: the economic indicator calendar. Figures: the public time-series files.
   DOL     weekly jobless claims: every Thursday 8:30, exceptions from the department's page. Figures: the release (PDF).
-  Fed     dates: the Board's calendar and FOMC pages. Figures: G.17, G.19 and the FOMC statement.
+  Fed     dates: the Board's calendar and FOMC pages. Figures: G.17, G.19, H.6 and the FOMC statement.
+  Treasury  auctions: treasurydirect.gov (announced and held) and the tentative schedule; the monthly budget: fiscaldata.treasury.gov.
+  EIA     weekly crude oil and natural gas stocks: the schedule pages, the series page and the storage file.
+  FHFA    house price index: the release dates on its page, the monthly file.
 
 Every parser takes text and returns plain data, so the tests need no network. A figure is kept by
 (series, reference period), never by "latest": an event only ever shows the number of its own period.
@@ -36,6 +39,7 @@ ORD = {"first": 1, "second": 2, "third": 3, "fourth": 4, "1st": 1, "2nd": 2, "3r
 #           permits, new home sales, industrial production, employment cost index, Beige Book, projections, testimony
 #   low     everything else
 BLS, BEA, CENSUS, DOL, FED = "BLS", "BEA", "Census", "משרד העבודה", "הפד"
+TREASURY, EIA, FHFA = "משרד האוצר", "EIA", "FHFA"
 RELEASES = {
     "jobs": (BLS, "https://www.bls.gov/news.release/empsit.nr0.htm", [
         ("Non-Farm Employment Change", "high", "nfp", "k"), ("Unemployment Rate", "high", "unrate", "pct"),
@@ -85,7 +89,13 @@ RELEASES = {
     "minutes": (FED, "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", [("FOMC Meeting Minutes", "high", "", "")]),
     "beige": (FED, "https://www.federalreserve.gov/monetarypolicy/publications/beige-book-default.htm", [("Beige Book", "medium", "", "")]),
     "sloos": (FED, "https://www.federalreserve.gov/data/sloos.htm", [("Senior Loan Officer Survey", "low", "", "")]),
+    "m2": (FED, "https://www.federalreserve.gov/releases/h6/current/default.htm", [("M2 Money Supply", "low", "m2", "t")]),
+    "budget": (TREASURY, "https://fiscaldata.treasury.gov/datasets/monthly-treasury-statement/", [("Federal Budget Balance", "low", "budget", "b")]),
+    "crude": (EIA, "https://www.eia.gov/petroleum/supply/weekly/", [("Crude Oil Inventories", "medium", "crude", "mb")]),
+    "natgas": (EIA, "https://ir.eia.gov/ngs/ngs.html", [("Natural Gas Storage", "low", "natgas", "bcf")]),
+    "hpi": (FHFA, "https://www.fhfa.gov/data/hpi", [("FHFA House Price Index m/m", "low", "hpi", "pct")]),
 }
+AUCTION_URL = "https://www.treasurydirect.gov/auctions/upcoming/"
 
 # BLS schedule: typed from https://www.bls.gov/schedule/2027/home.htm and /2026/12_sched_list.htm on 21.12.2026 and compared
 # with the OMB list of principal indicators for 2027 (whitehouse.gov, FY2027-PFEI.pdf), which has all but JOLTS.
@@ -164,7 +174,7 @@ def before(series: str, per: str, have: dict) -> str | None:
     if series in ("prod", "ulc"):                         # revised against preliminary; preliminary against last quarter
         q, k = per.split("-")
         return f"{q}-P" if k == "R" else f"{shift(q)}-R"
-    if series == "ffr":
+    if series == "ffr" or series.startswith("auc:"):
         return max((k for k in have if k < per), default=None)
     return shift(per)
 
@@ -287,6 +297,8 @@ def fed_dates(raw: bytes | str) -> list[dict]:
                 out.append(ev("ip", day, hm, shift(e["month"])))
             elif kind == "Stat" and title.startswith("G.19"):
                 out.append(ev("credit", day, hm, shift(e["month"], 2)))
+            elif kind == "Stat" and title.startswith("H.6"):
+                out.append(ev("m2", day, hm, shift(e["month"])))
             elif kind == "Stat" and title.startswith("Senior Loan Officer"):
                 out.append(ev("sloos", day, hm))
             elif kind in ("Speeches", "Testimony") and " - " in title:
@@ -514,6 +526,173 @@ def fomc_value(page: bytes | str, link: str) -> dict:
     return {"ffr": {f"{d[1]}-{d[2]}-{d[3]}": f"{num(m[1]):.2f}%–{num(m[2]):.2f}%"}}
 
 
+# ---------------------------------------------------------------- Treasury: auctions and the monthly budget
+BILLS = ("13-Week", "26-Week", "52-Week")                  # the very short ones are held every week and say little
+
+
+def _auction(kind: str, term: str) -> dict | None:
+    """kind Bill/Note/Bond/TIPS/FRN and a round term ('10-Year') -> titles, series and impact."""
+    m = re.fullmatch(r"(\d+)-(Year|Week)", term)
+    if not m or (kind == "Bill" and term not in BILLS):
+        return None
+    n = int(m[1])
+    span = f"ל-{n} שבועות" if m[2] == "Week" else "לשנתיים" if n == 2 else f"ל-{n} שנים" if n <= 10 else f"ל-{n} שנה"
+    name = {"Bill": 'מכרז מק"מ', "TIPS": 'מכרז אג"ח צמודות מדד (TIPS)', "FRN": 'מכרז אג"ח בריבית משתנה (FRN)'}.get(kind, 'מכרז אג"ח ממשלתיות')
+    return {"rel": "auction", "en": f"{term} {kind} Auction", "he": f"{name} {span}", "ser": f"auc:{kind}:{term}",
+            "imp": "medium" if kind in ("Note", "Bond") and n >= 10 else "low"}
+
+
+def _term(x: dict) -> str:
+    """A reopened 10-year note is '9-Year 11-Month' and is still the 10-year auction; a bill is named by its own length."""
+    return x.get("securityTerm") or "" if x.get("type") == "Bill" else x.get("originalSecurityTerm") or x.get("securityTerm") or ""
+
+
+def auction_dates(schedule: bytes | str, *lists: bytes | str) -> list[dict]:
+    """The tentative schedule (months ahead, no hour) and, over it, the announced auctions with their closing time."""
+    out: dict = {}
+
+    def add(kind: str, term: str, day: str, hm: str) -> None:
+        a = _auction(kind, term)
+        if a and re.fullmatch(r"\d{4}-\d\d-\d\d", day):
+            hm = hm or ("11:30 AM" if kind in ("Bill", "FRN") else "1:00 PM")
+            out[(a["ser"], day)] = {**a, "t": utc(date.fromisoformat(day), hm), "per": day}
+    xml = schedule.decode("utf-8", "replace") if isinstance(schedule, bytes) else schedule
+    for b in re.findall(r"(?s)<AuctionCalendarDate>.*?</AuctionCalendarDate>", xml):
+        g = lambda k: (re.search(rf"<{k}>\s*(.*?)\s*</{k}>", b) or [0, ""])[1]  # noqa: B023
+        kind = "TIPS" if g("TIPS") == "Y" else "FRN" if g("FloatingRate") == "Y" else g("SecurityType").title()
+        add(kind, g("SecurityTermWeekYear"), g("AuctionDate"), "")
+    for raw in lists:
+        for x in json.loads(raw):
+            if x.get("cashManagementBill") != "Yes":
+                add(x.get("type") or "", _term(x), (x.get("competitiveAuctionCloseDate") or "")[:10], x.get("competitiveAuctionCloseTime") or "")
+    return list(out.values())
+
+
+def auction_values(raw: bytes | str) -> dict:
+    out: dict = {}
+    for x in json.loads(raw):
+        a = _auction(x.get("type") or "", _term(x))
+        v = x.get("highRate") or x.get("highYield") or x.get("highDiscountMargin")
+        if a and v and x.get("cashManagementBill") != "Yes":
+            out.setdefault(a["ser"], {})[x["competitiveAuctionCloseDate"][:10]] = float(v)
+    return out
+
+
+MTS_ID = "015-BFS-2014Q1-13"                               # Monthly Treasury Statement, in the fiscaldata release calendar
+MTS_URL = ("https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/mts/mts_table_1?fields=record_date,classification_desc,"
+           "current_month_dfct_sur_amt,print_order_nbr&sort=-record_date,print_order_nbr&page[size]=40")
+
+
+def budget_dates(raw: bytes | str) -> list[dict]:
+    """The calendar's hours are UTC."""
+    return [{"rel": "budget", "t": f"{x['date']}T{x['time']}:00Z", "per": shift(x["date"][:7])} for x in json.loads(raw) if x.get("datasetId") == MTS_ID]
+
+
+def mts_values(raw: bytes | str) -> dict:
+    """Months under their 'FY 2027' heading; the file counts a deficit as a positive number, we show it as a minus."""
+    rows, out, fy = json.loads(raw)["data"], {}, 0
+    newest = max(r["record_date"] for r in rows)
+    for r in (r for r in rows if r["record_date"] == newest):
+        name = r["classification_desc"].strip()
+        if (m := re.fullmatch(r"FY (\d{4})", name)):
+            fy = int(m[1])
+        elif fy and name.lower() in MONTHS and r["current_month_dfct_sur_amt"] not in (None, "null"):
+            mo = MONTHS.index(name.lower()) + 1
+            out[f"{fy - (mo >= 10)}-{mo:02d}"] = round(-float(r["current_month_dfct_sur_amt"]) / 1e9, 1)
+    if not out:
+        raise ValueError("Treasury: no months in the budget table")
+    return {"budget": dict(sorted(out.items())[-8:])}
+
+
+# ---------------------------------------------------------------- EIA and FHFA
+def _day(s: str) -> date:
+    m = re.fullmatch(r"([A-Z][a-z]+) (\d{1,2}), (\d{4})", s)
+    return date(int(m[3]), month_no(m[1]), int(m[2]))
+
+
+def crude_dates(page: bytes | str, today: date, weeks: int = 9) -> list[dict]:
+    """Wednesdays at 10:30 for the week that ended on Friday; the page lists the exceptions."""
+    t, moved, out = text(page), {}, []
+    if "standard release time" not in t:
+        raise ValueError("EIA: the schedule page changed")
+    d = r"([A-Z][a-z]+ \d{1,2}, \d{4})"
+    for m in re.finditer(d + r"\|" + d + r"\|\w+day\|(\d{1,2}:\d\d [ap])\.?m", t):
+        moved[_day(m[1])] = (_day(m[2]), m[3])
+    fri = today - timedelta(days=(today.weekday() - 4) % 7 + 14)
+    for i in range(weeks):
+        w = fri + timedelta(days=7 * i)
+        day, hm = moved.get(w, (w + timedelta(days=5), "10:30 a"))
+        out.append(ev("crude", day, hm, w.isoformat()))
+    return out
+
+
+def natgas_dates(page: bytes | str, today: date, weeks: int = 9) -> list[dict]:
+    """Thursdays at 10:30 for the week that ended six days before; the page lists the exceptions by release day."""
+    t, moved, out = text(page), {}, []
+    if "standard release time" not in t:
+        raise ValueError("EIA: the storage schedule page changed")
+    for m in re.finditer(r"([A-Z][a-z]+ \d{1,2}, \d{4})(?: -)?\|(?:\(Updated\)\|)?\w+day\|(\d{1,2}:\d\d [ap])\.?m", t):
+        d = _day(m[1])                                     # a Monday or Tuesday release is the Thursday before, made up late
+        thu = d + timedelta(days=3 - d.weekday() - (7 if d.weekday() < 2 else 0))
+        moved[thu] = (d, m[2])
+    thu0 = today - timedelta(days=(today.weekday() - 3) % 7 + 14)
+    for i in range(weeks):
+        thu = thu0 + timedelta(days=7 * i)
+        day, hm = moved.get(thu, (thu, "10:30 a"))
+        out.append(ev("natgas", day, hm, (thu - timedelta(days=6)).isoformat()))
+    return out
+
+
+def crude_values(page: bytes | str) -> dict:
+    """The weekly series page: year-month, then pairs of day and level (thousand barrels). We keep the weekly change in millions."""
+    t, lv = text(page), {}
+    for m in re.finditer(r"\|(\d{4})-([A-Z][a-z]{2})((?:\|\d\d/\d\d\|[\d,]+)+)", t):
+        for d in re.finditer(r"\|(\d\d)/(\d\d)\|([\d,]+)", m[3]):
+            lv[f"{m[1]}-{d[1]}-{d[2]}"] = int(d[3].replace(",", ""))
+    out = {k: round((v - lv[shift(k)]) / 1000, 3) for k, v in lv.items() if shift(k) in lv}
+    if not out:
+        raise ValueError("EIA: the crude oil series was not found")
+    return {"crude": dict(sorted(out.items())[-8:])}
+
+
+def natgas_values(raw: bytes | str) -> dict:
+    js = json.loads(raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw)
+    s = next(x for x in js["series"] if x["name"] == "total lower 48 states")
+    return {"natgas": {js["current_week"]: float(s["calculated"]["net_change"])}}
+
+
+def hpi_dates(page: bytes | str) -> list[dict]:
+    """'2027 HPI Release Dates ... Tuesday, January 26 | Monthly Index | November 2026', always 9:00."""
+    t, out = text(page), []
+    for y in re.finditer(r"(\d{4}) HPI Release Dates\|(.*?)(?=\d{4} HPI Release Dates|For questions|$)", t):
+        for m in re.finditer(r"\w+day, ([A-Z][a-z]+) (\d{1,2})\|[^|]*Index[^|]*\|([A-Z][a-z]+ \d{4})", y[2]):
+            out.append(ev("hpi", date(int(y[1]), month_no(m[1]), int(m[2])), "9:00", period(m[3])))
+    return out
+
+
+def hpi_values(raw: bytes | str) -> dict:
+    """The national purchase-only monthly index, seasonally adjusted -> monthly change."""
+    lv: dict = {}
+    for r in csv.DictReader(io.StringIO(raw.decode("utf-8-sig", "replace") if isinstance(raw, bytes) else raw)):
+        if r["hpi_type"] == "traditional" and r["hpi_flavor"] == "purchase-only" and r["frequency"] == "monthly" and r["place_id"] == "USA" and r["index_sa"]:
+            lv[f"{int(r['yr'])}-{int(r['period']):02d}"] = float(r["index_sa"])
+    out = {k: round((v / lv[shift(k)] - 1) * 100, 1) for k, v in lv.items() if shift(k) in lv}
+    if not out:
+        raise ValueError("FHFA: the monthly index was not found")
+    return {"hpi": dict(sorted(out.items())[-8:])}
+
+
+def h6_values(page: bytes | str) -> dict:
+    """Money stock, table 1: 'Nov. 2026 | M1 | M2 | ...', seasonally adjusted, billions -> trillions."""
+    t, out = text(page), {}
+    for m in re.finditer(r"\|([A-Z][a-z]{2,8})\.? (\d{4})\|[\d,.]+\|([\d,.]+)\|", t[t.find("Money Stock Measures"):]):
+        k = f"{m[2]}-{month_no(m[1]):02d}"
+        out.setdefault(k, float(m[3].replace(",", "")) / 1000)     # later tables repeat the months with other columns
+    if not out:
+        raise ValueError("Fed H.6: the table was not found")
+    return {"m2": dict(sorted(out.items())[-8:])}
+
+
 def fmt(v, kind: str) -> str:
     if v is None or v == "":
         return ""
@@ -529,6 +708,14 @@ def fmt(v, kind: str) -> str:
         return f"{v / 1000:.2f}M" if v >= 1000 else f"{v:.0f}K"
     if kind == "m":
         return f"{v:.2f}M"
+    if kind == "pct3":
+        return f"{v:.3f}%"
+    if kind == "t":
+        return f"{v:.2f}T"
+    if kind == "mb":                                       # weekly change, millions of barrels
+        return f"{v:+.1f}M"
+    if kind == "bcf":
+        return f"{v:+.0f} Bcf"
     return f"{v:.1f}B"
 
 
@@ -544,7 +731,8 @@ def group(rel: str, per: str | None) -> list[str]:
          "businv": ["MTIS"], "wholesale": ["MWTS"], "trade": ["FTD"], "advind": ["FTDADV", "MWTSADV", "MRTSADV"]}
     if rel in m:
         return ["census:" + p for p in m[rel]]
-    return {"claims": ["claims"], "ip": ["g17"], "credit": ["g19"], "fomc": ["fomc"]}.get(rel, [])
+    return {"claims": ["claims"], "ip": ["g17"], "credit": ["g19"], "fomc": ["fomc"], "m2": ["h6"], "budget": ["mts"], "crude": ["crude"],
+            "natgas": ["natgas"], "hpi": ["hpi"], "auction": ["auctions"]}.get(rel, [])
 
 
 def fetch_group(g: str, now: datetime, get=get) -> dict:
@@ -568,6 +756,22 @@ def fetch_group(g: str, now: datetime, get=get) -> dict:
     if g == "fomc":
         link = max(fomc_links(get("https://www.federalreserve.gov/feeds/press_monetary.xml")))
         return fomc_value(get(link), link)
+    if g == "h6":
+        return h6_values(get("https://www.federalreserve.gov/releases/h6/current/default.htm"))
+    if g == "mts":
+        return mts_values(get(MTS_URL))
+    if g == "crude":
+        return crude_values(get("https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCESTUS1&f=W"))
+    if g == "natgas":
+        return natgas_values(get("https://ir.eia.gov/ngs/wngsr.json"))
+    if g == "hpi":
+        return hpi_values(get("https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv"))
+    if g == "auctions":
+        out: dict = {}
+        for q in ("Bill&days=40", "Note&days=130", "Bond&days=130", "TIPS&days=250", "FRN&days=70"):
+            for k, v in auction_values(get("https://www.treasurydirect.gov/TA_WS/securities/auctioned?format=json&type=" + q)).items():
+                out.setdefault(k, {}).update(v)
+        return out
     raise KeyError(g)
 
 
@@ -593,6 +797,16 @@ def fetch_dates(src: str, now: datetime, get=get) -> list[dict]:
     elif src == "fed":
         out = fed_dates(get("https://www.federalreserve.gov/json/calendar.json"))
         out += fomc_dates(get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"))
+    elif src == "treasury":
+        out = auction_dates(get("https://home.treasury.gov/system/files/221/Tentative-Auction-Schedule.xml"),
+                            get("https://www.treasurydirect.gov/TA_WS/securities/announced?format=json&days=21"),
+                            get("https://www.treasurydirect.gov/TA_WS/securities/upcoming?format=json"))
+        out += budget_dates(get("https://api.fiscaldata.treasury.gov/services/calendar/release"))
+    elif src == "eia":
+        out = crude_dates(get("https://www.eia.gov/petroleum/supply/weekly/schedule.php"), today)
+        out += natgas_dates(get("https://ir.eia.gov/ngs/schedule.html"), today)
+    elif src == "fhfa":
+        out = hpi_dates(get("https://www.fhfa.gov/data/hpi"))
     else:
         raise KeyError(src)
     if not out:
@@ -600,4 +814,4 @@ def fetch_dates(src: str, now: datetime, get=get) -> list[dict]:
     return out
 
 
-DATE_SOURCES = ("bls", "bea", "census", "dol", "fed")
+DATE_SOURCES = ("bls", "bea", "census", "dol", "fed", "treasury", "eia", "fhfa")

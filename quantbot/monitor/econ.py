@@ -1,7 +1,7 @@
-"""Economic calendar: US events of this week and next, in Hebrew, free for everyone.
+"""Economic calendar: US events of last week, this week and next, in Hebrew, free for everyone.
 
 Dates, times and figures come only from the agencies that publish them (econ_sources.py: BLS, BEA, Census,
-the Department of Labor, the Federal Reserve). Each event has a time, our own fixed impact rating, the
+the Department of Labor, the Federal Reserve, the Treasury, EIA, FHFA). Each event has a time, our own fixed impact rating, the
 previous figure and, once it is out, the actual one. There is no analyst forecast: no official source has
 one, so it needs a licensed provider; add_forecasts() is where it would plug in.
 
@@ -19,11 +19,12 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import econ_sources as S
+from .econ_info import info
 from .db import MonitorStore
 
 log = logging.getLogger(__name__)
 
-SOURCE = "BLS, BEA, Census, משרד העבודה והפד"
+SOURCE = "BLS, BEA, Census, EIA, FHFA, משרד העבודה, משרד האוצר והפד"
 IL = ZoneInfo("Asia/Jerusalem")
 STATE = "econ_official"          # kv: {"dates": {source: {at, ok, ev}}, "vals": {series: {period: v}}, "tried": {group: iso}}
 RANK = {"holiday": 0, "high": 1, "medium": 2, "low": 3}
@@ -98,10 +99,12 @@ HE = {
     "NAHB Housing Market Index": "מדד שוק הדיור (NAHB)",
     "HPI": "מדד מחירי הדיור (FHFA)",
     "S&P/CS Composite-20 HPI": "מדד מחירי הדיור קייס-שילר (20 ערים)",
-    "Crude Oil Inventories": "מלאי הנפט הגולמי",
+    "Crude Oil Inventories": "מלאי הנפט הגולמי, שינוי שבועי",
+    "M2 Money Supply": "היצע הכסף (M2)",
+    "FHFA House Price Index": "מדד מחירי הבתים (FHFA)",
     "API Weekly Statistical Bulletin": "מלאי הנפט השבועי (API)",
     "CB Leading Index": "מדד המדדים המובילים (Conference Board)",
-    "Natural Gas Storage": "מלאי הגז הטבעי",
+    "Natural Gas Storage": "מלאי הגז הטבעי, שינוי שבועי",
     "Bank Holiday": "חג בנקים, השווקים סגורים",
     "Retail Inventories": "מלאי קמעונאי",
     "GDP Advance Estimate": "התוצר (GDP), אומדן ראשון, קצב שנתי",
@@ -151,10 +154,10 @@ def _z(iso: str) -> datetime:
 
 
 def window(now: datetime) -> tuple[datetime, datetime]:
-    """This week and the next one, Sunday to Saturday in Israel."""
+    """Last week, this one and the next, Sunday to Saturday in Israel."""
     d = now.astimezone(IL)
     sun = (d - timedelta(days=(d.weekday() + 1) % 7)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return sun, sun + timedelta(days=14)                            # wall-clock days: right across a clock change
+    return sun - timedelta(days=7), sun + timedelta(days=14)                            # wall-clock days: right across a clock change
 
 
 def refresh_dates(state: dict, now: datetime, fetch) -> int:
@@ -165,7 +168,7 @@ def refresh_dates(state: dict, now: datetime, fetch) -> int:
         if old.get("at") and now - _z(old["at"]) < timedelta(minutes=360 if old.get("ok") else 30):
             continue
         rec = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "ok": True}
-        lo, hi = now - timedelta(days=15), now + timedelta(days=60)
+        lo, hi = now - timedelta(days=16), now + timedelta(days=60)
         try:
             new = [e for e in S.fetch_dates(src, now, fetch) if lo < _z(e["t"]) < hi]
             seen = {(e["rel"], e["t"], e.get("en")) for e in new}
@@ -195,7 +198,10 @@ def build(state: dict, now: datetime, span: tuple[datetime, datetime] | None = N
                             "imp": "holiday" if e["rel"] == "holiday" else e["imp"], "f": "", "p": "", "a": "",
                             "src": S.FED, "url": "https://www.federalreserve.gov/newsevents/calendar.htm"})
                 continue
-            src_name, url, measures = S.RELEASES[e["rel"]]
+            if e["rel"] == "auction":
+                src_name, url, measures = S.TREASURY, S.AUCTION_URL, [(e["en"], e["imp"], e["ser"], "pct3")]
+            else:
+                src_name, url, measures = S.RELEASES[e["rel"]]
             for title, imp, series, kind in measures:
                 have, per = vals.get(series) or {}, e.get("per")
                 a = p = ""
@@ -212,9 +218,9 @@ def build(state: dict, now: datetime, span: tuple[datetime, datetime] | None = N
                     elif not p:
                         for g in S.group(e["rel"], per):
                             need.setdefault(g, None)
-                x = {"id": f"{stamp}|{title}", "t": e["t"], "en": title, "he": translate(title) or "", "imp": imp, "f": "", "p": p, "a": a,
+                x = {"id": f"{stamp}|{title}", "t": e["t"], "en": title, "he": e.get("he") or translate(title) or "", "imp": imp, "f": "", "p": p, "a": a,
                      "src": src_name, "url": url}
-                if per:
+                if per and e["rel"] != "auction":
                     x["per"] = per.split("-")[0] if "Q" in per else per
                 if series and now >= t and not a and now - t < timedelta(hours=12):
                     x["wait"] = 1                                   # out by the clock, the figure has not reached us yet
@@ -272,7 +278,8 @@ def job_econ(store: MonitorStore, cfg=None, fetch=S.get, now: datetime | None = 
         events, need = build(state, now)
     add_forecasts(events, forecasts)
     store.kv_set(STATE, state)
-    store.kv_set("econ", {"fetched": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": SOURCE, "events": events})
+    about = {e["en"]: list(i) for e in events if (i := info(e["en"]))}
+    store.kv_set("econ", {"info": about, "fetched": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": SOURCE, "events": events})
     print(f"econ calendar: {len(events)} US events, {sum(1 for e in events if e['a'])} with the actual figure, "
           f"{len(need)} groups still missing" + (f" ({', '.join(sorted(need))})" if need else ""), flush=True)
     return len(events)
