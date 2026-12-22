@@ -1331,6 +1331,19 @@ Insured Unemployment (SA) 1,683,000 1,653,000 +30,000 1,712,000 1,887,000 """
         self.assertEqual(econ.window(datetime(2026, 12, 26, 22, 30, tzinfo=timezone.utc))[0].date().isoformat(), "2026-12-20")
         self.assertEqual((S.shift("2027-01"), S.shift("2027Q1"), S.before("gdp", "2027Q1-1", {}), S.before("prod", "2026Q4-R", {})), ("2026-12", "2026Q4", "2026Q4-3", "2026Q4-P"))
 
+    def test_a_treasury_site_that_is_down_leaves_the_others(self):
+        from quantbot.monitor import econ_sources as S
+        cal = json.dumps([{"datasetId": S.MTS_ID, "date": "2027-01-13", "time": "19:00"}])
+
+        def get(url):
+            if "fiscaldata" in url:
+                return cal
+            raise OSError("Network is unreachable")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            ev = S.fetch_dates("treasury", datetime(2026, 12, 23, tzinfo=timezone.utc), get)
+        self.assertEqual(ev, [{"rel": "budget", "t": "2027-01-13T19:00:00Z", "per": "2026-12"}])
+        self.assertIn("partly missing", out.getvalue())
+
     def test_treasury_energy_housing_and_money(self):
         from quantbot.monitor import econ_sources as S
         x = lambda **k: {"cashManagementBill": "No", "securityTerm": "", "originalSecurityTerm": "", "highRate": "", "highYield": "", "highDiscountMargin": "", "competitiveAuctionCloseTime": "", **k}

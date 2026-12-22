@@ -21,6 +21,8 @@ import html
 import io
 import json
 import re
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from datetime import date, datetime, timedelta, timezone
@@ -121,8 +123,17 @@ def get(url: str, data: bytes | None = None, timeout: float = 45.0) -> bytes:
     h = {"User-Agent": UA, "Accept": "*/*"}
     if data:
         h["Content-Type"] = "application/json"
-    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=timeout) as r:  # noqa: S310 (fixed https hosts)
-        return r.read()
+    for wait in (2, 6, None):                              # a dropped connection is tried again; an answer from the site, even 403, is final
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=timeout) as r:  # noqa: S310 (fixed https hosts)
+                return r.read()
+        except urllib.error.HTTPError:
+            raise
+        except OSError as exc:
+            if wait is None or isinstance(exc, TimeoutError):
+                raise OSError(f"{url.split('/')[2]}: {exc}") from None
+            time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def text(b: bytes | str) -> str:
@@ -798,10 +809,19 @@ def fetch_dates(src: str, now: datetime, get=get) -> list[dict]:
         out = fed_dates(get("https://www.federalreserve.gov/json/calendar.json"))
         out += fomc_dates(get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"))
     elif src == "treasury":
-        out = auction_dates(get("https://home.treasury.gov/system/files/221/Tentative-Auction-Schedule.xml"),
-                            get("https://www.treasurydirect.gov/TA_WS/securities/announced?format=json&days=21"),
-                            get("https://www.treasurydirect.gov/TA_WS/securities/upcoming?format=json"))
-        out += budget_dates(get("https://api.fiscaldata.treasury.gov/services/calendar/release"))
+        got, lost = [], []                                 # three sites: one that is down does not take the others with it
+        for u in ("https://home.treasury.gov/system/files/221/Tentative-Auction-Schedule.xml",
+                  "https://www.treasurydirect.gov/TA_WS/securities/announced?format=json&days=21",
+                  "https://www.treasurydirect.gov/TA_WS/securities/upcoming?format=json",
+                  "https://api.fiscaldata.treasury.gov/services/calendar/release"):
+            try:
+                got.append(get(u))
+            except OSError as exc:
+                got.append(b"[]")
+                lost.append(str(exc)[:80])
+        if lost:
+            print("econ calendar: Treasury, partly missing: " + "; ".join(lost), flush=True)
+        out = auction_dates(*got[:3]) + budget_dates(got[3])
     elif src == "eia":
         out = crude_dates(get("https://www.eia.gov/petroleum/supply/weekly/schedule.php"), today)
         out += natgas_dates(get("https://ir.eia.gov/ngs/schedule.html"), today)
