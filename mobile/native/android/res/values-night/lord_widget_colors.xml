@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_bg">#18233A</color>
+    <color name="w_card">#24324F</color>
+    <color name="w_ink">#F1F5FC</color>
+    <color name="w_sub">#AFBDD4</color>
+    <color name="w_blue">#8DB4FF</color>
+    <color name="w_up">#58D6A0</color>
+    <color name="w_down">#FF98A6</color>
+    <color name="w_amber">#E0B25E</color>
+    <color name="w_line">#3A4A6B</color>
+    <color name="w_strip">#0A3FC4</color>
+</resources>
