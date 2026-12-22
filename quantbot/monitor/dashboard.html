@@ -961,6 +961,14 @@ html.a11y-contrast .cmb{border:1px solid #1a2440;background:#fff!important}
 .cmbig .ohl{display:flex;gap:10px;flex-wrap:wrap;padding:8px 12px;font-size:13px;color:var(--sub)}.cmbig .ch{flex:1;min-height:0;direction:ltr}
 .cmbig .ft{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 12px 2px}.cmbig .rg{display:flex;gap:5px}.cmbig .ft button{all:unset;cursor:pointer;padding:9px 12px;border-radius:10px;font-size:13.5px;font-weight:700;color:var(--tab);background:var(--pill)}
 .cmbig .ft button.on{background:#0549de;color:#fff}.cmbig .ft .sp{margin-inline-start:auto;color:#0549de}.cmbig .cmdis{padding:0 12px 10px}
+/* company events on the stock page */
+.evs{display:grid;gap:10px}.evs details{display:grid;gap:10px}.evs details[open] .evr{margin-top:10px}
+.evs summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:var(--info);list-style:none}.evs summary::-webkit-details-marker{display:none}
+.evr{display:grid;gap:5px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--text);text-decoration:none}
+.evh{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub)}
+.evk{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:#e8edf5;color:#33415c}
+.evk.deal{background:#dff3ea;color:#0a6b46}.evk.mgmt{background:#fdeccf;color:#7a4a00}.evk.results{background:#e0eafc;color:#1c4fa3}.evk.money{background:#ece5fb;color:#55369b}
+.evr b{font-size:16.5px;line-height:1.35}.evx{font-size:15px;line-height:1.5}.evw{font-size:14px;line-height:1.5;color:var(--sub)}.evw i{font-style:normal;font-weight:700}.evl{font-size:13.5px;color:var(--info)}
 </style>
 </head>
 <body>
@@ -3324,6 +3332,11 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => { if (e.target.id === "paval") { SP.val = e.target.value; const pos = e.target.selectionStart; spAlerts(); const i = $("#paval"); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch(_) {} } } });
 document.addEventListener("keydown", e => { if (e.target.id === "paval" && e.key === "Enter") { e.preventDefault(); paSave(); } });
 /* ---------- the rest of the page: every section about the stock, each locked by plan ---------- */
+const EVK = {deal:"עסקה", mgmt:"הנהלה", results:"תוצאות", money:"מימון", vote:"אסיפה", other:"עדכון"};
+const evRow = e => `<a class="evr" href="${esc(e.url)}" target="_blank" rel="noopener"><span class="evh"><span class="evk ${EVK[e.k]?e.k:"other"}">${EVK[e.k]||EVK.other}</span><span class="num">${dm(e.d)}.${e.d.slice(2,4)}</span></span>
+  <b>${esc(e.t)}</b><span class="evx">${esc(e.x||"")}</span>${e.w ? `<span class="evw"><i>למה זה חשוב?</i> ${esc(e.w)}</span>` : ""}<span class="evl">לדיווח המקורי ↗</span></a>`;
+const evSec = (sym, L) => `<div class="sech">אירועים אחרונים</div><div class="evs">${L.slice(0,3).map(evRow).join("")}${L.length > 3 ? `<details><summary>${L.length === 4 ? "עוד אירוע אחד" : `עוד ${L.length-3} אירועים`}</summary>${L.slice(3).map(evRow).join("")}</details>` : ""}</div>
+  <div class="note">מהדיווחים של החברה לרשות ניירות ערך בארה"ב (SEC). הכותרות וההסברים נכתבו בעזרת AI. לא המלצה.</div>`;
 const spSec = (title, body, ctx, sym) => `<div class="sech">${title}${ctx ? `<button class="r link" data-wctx="${ctx}" data-sym="${esc(sym)}">לפירוט ›</button>` : ""}</div>${body}`;
 async function spMore(sym){
   const c = D.companies[sym], lv = GATE ? LEVEL : 3, out = [];
@@ -3337,6 +3350,9 @@ async function spMore(sym){
     const mine = A.filter(a => a.sym === sym).slice(0, 4);
     if (mine.length) out.push(spSec("ניתוחים של Lord", `<div class="list">${mine.map(a => `<button class="row" data-anl="${ANL.indexOf(a)}"><div class="nm"><div class="t" style="font-size:15px">${esc(a.title || a.sym)}</div><div class="s">${dm((a.ts||"").slice(0,10))}</div></div><div class="v"><div class="b" style="color:var(--info)">לניתוח ›</div></div></button>`).join("")}</div>`)); }
   else locks[1].push("חדשות על המניה וניתוחים של Lord");
+  // company events (news plan): the company's own 8-K filings, in Hebrew, routine ones left out
+  const EV = ((D.events||{})[sym]) || [];
+  if (EV.length) { if (lv >= 1) out.push(evSec(sym, EV)); else locks[1].push("אירועים אחרונים בחברה, מהדיווחים הרשמיים"); }
   if (!c) {   // a stock in the light scan: insiders, 13D/G and reports (pro)
     if (lv < 3) locks[3].push("עסקאות בעלי עניין, חציית 5% (13D/G) ודוחות");
     else { if (!SRCH) await loadSearch(); const w = await wideData(sym);
