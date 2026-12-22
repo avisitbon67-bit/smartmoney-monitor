@@ -186,6 +186,9 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
     if members is not None:                             # the trading journal: its own page, same sign-in as the app
         (out / "journal").mkdir(exist_ok=True)
         for f in JOURNAL.iterdir():
+            if f.suffix == ".png":
+                shutil.copy(f, out / "journal" / f.name)
+                continue
             text = f.read_text(encoding="utf-8")
             if f.name == "index.html":
                 text = text.replace('<script src="core.js">', '<script src="host.js"></script><script src="core.js">')
