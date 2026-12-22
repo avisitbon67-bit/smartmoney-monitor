@@ -222,7 +222,16 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
         if core["fg"]:
             log.info("fear & greed %s (%s): %s", core["fg"]["score"], core["fg"]["asof"],
                      ", ".join(f'{p["k"]} {p["score"]:.0f}' for p in core["fg"]["parts"]))
-        from .feargreed import fear_greed_trial, label as fg_label
+        from .feargreed import fear_greed_trial, label as fg_label, refresh_fred, trial_extras
+        import os
+        if os.environ.get("FRED_API_KEY"):
+            try:
+                refresh_fred(store, os.environ["FRED_API_KEY"])
+            except Exception as exc:  # noqa: BLE001
+                log.info("fred: %s", type(exc).__name__)          # never the key, which sits in the URL
+        ex = trial_extras(store)
+        if ex:
+            log.info("fear & greed trial extras: %s", ", ".join(f"{k} {v}" + (f" {fg_label(v)}" if k != "spread" else "") for k, v in ex.items()))
         t = fear_greed_trial(store, list(comps))              # trial scoring, logged only (compared with CNN)
         if t:
             log.info("fear & greed trial %s %s: %s", t["score"], t["label"],

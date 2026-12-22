@@ -53,3 +53,27 @@ def test_trial_scoring_runs_and_stays_in_range():
           "HYG": _frame([80 + (i % 5) for i in range(n)]), "LQD": _frame([95.0 + (i % 3) for i in range(n)])}
     t = fear_greed_trial(FakeStore(fr))
     assert 0 <= t["score"] <= 100 and all(0 <= v <= 100 for v in t["parts"].values())
+
+
+def test_fred_spread_is_stored_and_scored():
+    from quantbot.monitor.feargreed import refresh_fred, trial_extras
+    import pandas as pd
+
+    class KV(FakeStore):
+        def __init__(self):
+            super().__init__({}); self.kv = {}
+        def kv_get(self, k, d=None): return self.kv.get(k, d)
+        def kv_set(self, k, v): self.kv[k] = v
+
+    days = [d.date().isoformat() for d in pd.bdate_range("2025-01-01", periods=300)]
+    class R:
+        def __init__(self, sid): self.sid = sid
+        def raise_for_status(self): pass
+        def json(self):
+            hy = self.sid.startswith("BAMLH")
+            return {"observations": [{"date": d, "value": str((7.0 + (0.5 if i > 290 else 0) + 0.01 * (i % 3)) if hy else 5.0)}
+                                     for i, d in enumerate(days)]}
+    st = KV()
+    assert refresh_fred(st, "k", get=lambda url, params, timeout: R(params["series_id"])) == 300
+    ex = trial_extras(st)
+    assert round(ex["spread"], 1) == 2.5 and ex["junk_fred"] < 25          # the spread just widened: fear
