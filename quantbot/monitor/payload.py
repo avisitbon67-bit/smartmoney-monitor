@@ -259,6 +259,11 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     from .course import build_course_part
     parts["analyses"] = load_analyses()          # the owner's analyses (added from the in-app editor)
     from .tgnews import build_news_part
+    from .events import events_part
+    try:
+        parts["events"] = events_part(store)      # the companies' own 8-K filings, on the stock page
+    except Exception as exc:  # noqa: BLE001  (never lose the panel over this section)
+        log.warning("events: %s", exc)
     parts["news"] = build_news_part(store)       # Telegram news as infographic cards
     parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
     return {k: _clean(v) for k, v in parts.items()}
@@ -367,6 +372,7 @@ def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
     out["course"] = parts.get("course")
     out["analyses"] = (parts.get("analyses") or {}).get("analyses") or []
     out["news"] = (parts.get("news") or {}).get("news") or []
+    out["events"] = (parts.get("events") or {}).get("events") or {}
     out["wpx"] = parts.get("wpx") or {}
     out["heads"] = [{"h": n.get("h"), "ts": n.get("ts")} for n in out["news"][:2]]
     out["wide"] = {k[5:]: v for k, v in parts.items() if k.startswith("wide/")}
