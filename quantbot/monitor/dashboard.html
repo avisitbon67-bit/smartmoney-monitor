@@ -547,6 +547,7 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 .edgrid{display:grid;gap:16px}@media (min-width:900px){.edgrid{grid-template-columns:1fr 1fr}}
 .edform{display:flex;flex-direction:column;gap:10px}.edform label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:var(--sub)}
 .edform input,.edform select,.edform textarea{font:inherit;font-weight:400;color:var(--ink);padding:10px 12px;border-radius:12px;border:1px solid #c9d8f2;background:#fff}
+.edfit{display:flex;flex-direction:column;gap:10px}.edform input[type=range]{padding:10px 0;border:0;background:none;width:100%;accent-color:#0a4bdc}
 .edform fieldset{border:1px solid #dbe5f5;border-radius:14px;padding:10px}.edform legend{font-size:13px;font-weight:800}
 .edpts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .edprev canvas{display:block;width:100%;max-width:520px;margin:0 auto;border-radius:16px;box-shadow:var(--shadow)}
@@ -1925,7 +1926,144 @@ function analysisSheet(i){
 
 /* the editor: the owner's template, drawn on a canvas; publishing writes the image and the list to the repo */
 const DISC = "הניתוח הנ\"ל הוא תרחיש טכני לצורכי לימוד בלבד.\nאין לראות בו ייעוץ, המלצה או חיווי לפעולה.\nהתרחיש אינו מותאם אישית, מתייחס לטווח של עד 30 יום, ואינו כולל חדשות או דוחות.\nיוצר התוכן אינו יועץ השקעות ואינו משווק השקעות.\nיוצר התוכן אינו מחזיק בנכסים המנותחים (למעט S&P500 בהחזקה פסיבית), ואינו פועל ברישיון ייעוץ.\nכל פעולה שתתבצע על סמך התוכן היא באחריות המשתמש בלבד.\nהצפייה בתכנים מהווה אישור לתנאי השימוש וההבהרה המשפטית.";
-const ED = {sym:"", title:"", type:"stock", text:"", pts:["","","","","",""], disc:DISC, chart:null, logo:null};
+const ED = {sym:"", title:"", type:"stock", text:"", pts:["","","","","",""], disc:DISC, chart:null, logo:null, fit:"fill", pos:50};
+/* the chart fills its rectangle: fill = crop to the rectangle's shape (ED.pos picks the part), stretch, or whole */
+const CBOX = {w:960, h:520}, FITS = {fill:"מילוי המלבן (חיתוך שוליים)", stretch:"מתיחה (בלי חיתוך)", whole:"תמונה שלמה (עם שוליים)"};
+const cropAxis = c => c.width/c.height > CBOX.w/CBOX.h ? "x" : "y";
+function autoPos(c){                                    // where to crop: keep the colored rows (candles, levels), then the time axis below them
+  if (cropAxis(c) === "x") return 100;                  // a wide image keeps its right side: the last candles and the prices
+  try {
+    const w = 200, h = Math.max(2, Math.round(c.height*w/c.width)), win = Math.min(h, Math.round(w*CBOX.h/CBOX.w)), free = h - win;
+    if (free < 1) return 50;
+    const t = document.createElement("canvas"); t.width = w; t.height = h;
+    const x = t.getContext("2d", {willReadFrequently:true}); x.drawImage(c, 0, 0, w, h);
+    const px = x.getImageData(0, 0, w, h).data, sum = [0];
+    for (let r = 0; r < h; r++) { let n = 0;
+      for (let k = r*w*4, e = k + w*4; k < e; k += 4) if (Math.max(px[k], px[k+1], px[k+2]) - Math.min(px[k], px[k+1], px[k+2]) > 40) n++;
+      sum.push(sum[r] + n); }
+    const score = o => sum[o+win] - sum[o]; let best = 0;
+    for (let o = 0; o <= free; o++) best = Math.max(best, score(o));
+    if (!best) return 50;
+    let o = free; while (o > 0 && score(o) < best*0.97) o--;
+    if (o < free) o = Math.max(0, o - Math.round(win*0.04));
+    return Math.round(o/free*100);
+  } catch(e) { return 50; }
+}
+/* the owner's horizontal lines on a TradingView screenshot: finds them, reads their price labels on the axis (OCR on the
+   device), and sorts them against the last price. Trend lines have a label too, but no line that runs into the axis. */
+const cdist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
+const vivid = c => Math.max(...c) > 105 && Math.max(...c) - Math.min(...c) > 70;
+function hueOf(c){ const [r,g,b] = c, m = Math.max(r,g,b), d = m - Math.min(r,g,b) || 1; return ((m===r ? (g-b)/d : m===g ? 2+(b-r)/d : 4+(r-g)/d)*60 + 360) % 360; }
+function chartMarks(c){
+  const W = c.width, H = c.height, t = document.createElement("canvas"); t.width = W; t.height = H;
+  const x2 = t.getContext("2d", {willReadFrequently:true}); x2.drawImage(c, 0, 0);
+  const px = x2.getImageData(0, 0, W, H).data, at = (x, y) => { const k = (y*W + x)*4; return [px[k], px[k+1], px[k+2]]; };
+  // the axis: where solid runs of label width start, on the right half
+  const votes = {}, gap = Math.max(3, W*0.016);
+  for (let y = 0; y < H; y++) for (let x = W>>1; x < W; x++) { const a = at(x, y); if (!vivid(a) || cdist(at(x-1, y), a) < 45) continue;
+    let e = x; for (let k = x; k < W && k - e <= gap; k++) if (cdist(at(k, y), a) < 45) e = k;
+    const L = e - x; if (L > W*0.03 && L < W*0.12) { const v = votes[x] = votes[x] || {n:0, e:[]}; v.n++; v.e.push(e); } x = e; }
+  const near = x => [x-1, x, x+1].reduce((n, k) => n + (votes[k] ? votes[k].n : 0), 0);
+  const x0 = Object.keys(votes).map(Number).sort((a, b) => near(b) - near(a) || votes[b].n - votes[a].n)[0];
+  if (x0 == null || near(x0) < H*0.012) return null;
+  const x1 = votes[x0].e.sort((a, b) => a - b)[votes[x0].e.length>>1];
+  // the labels: colored segments in the padding left of the digits
+  const pad = Math.max(1, Math.round(W*0.0025)), segs = []; let cur = null;
+  for (let y = 0; y <= H; y++) { const a = y < H ? at(x0 + 1 + pad, y) : [0,0,0];
+    if (cur && vivid(a) && cdist(a, cur.c) < 45) { cur.y1 = y; continue; }
+    if (cur && cur.y1 - cur.y0 > W*0.009) segs.push(cur);
+    cur = vivid(a) ? {c:a, y0:y, y1:y} : null; }
+  if (!segs.length) return null;
+  for (const g of segs) g.c = at(x0 + 1 + pad, (g.y0 + g.y1)>>1);
+  const h = Math.min(...segs.map(g => g.y1 - g.y0 + 1)), boxes = [];
+  for (const g of segs) { const n = Math.max(1, Math.round((g.y1 - g.y0 + 1)/h)), hh = (g.y1 - g.y0 + 1)/n;
+    for (let i = 0; i < n; i++) boxes.push({c:g.c, y0:g.y0 + i*hh, h:hh, y:g.y0 + (i+.5)*hh}); }
+  // the lines: one solid color that runs into the axis; the soft rows at a line's edge share its hue
+  const hue = (a, b) => { const d = Math.abs(hueOf(a) - hueOf(b)); return Math.min(d, 360-d); };
+  const like = (p, a, u) => { if (cdist(p, a) < 60) return true; if (!vivid(p)) return false; const d = Math.abs(hueOf(p) - u); return Math.min(d, 360-d) < 14; };
+  const lines = []; let ln = null;
+  for (let y = 0; y < H; y++) { const xe = x0 - 3, a = at(xe - 2, y), u = hueOf(a); let ok = vivid(a), n = 0, first = xe;
+    if (ok) { for (let x = xe; x >= 0; x--) if (like(at(x, y), a, u)) { n++; first = x; } else if (first - x > W*0.08) break;   // candles and trend lines cross it
+      ok = n > W*0.3 && n/(xe - first + 1) > 0.7; }
+    if (ok && ln && hue(a, ln.c) < 20) { ln.y1 = y; if (Math.max(...a) - Math.min(...a) > Math.max(...ln.c) - Math.min(...ln.c)) ln.c = a; }
+    else { if (ln) lines.push(ln); ln = ok ? {c:a, y0:y, y1:y} : null; } }
+  if (ln) lines.push(ln);
+  const L = lines.filter(l => l.y1 - l.y0 < h*0.7).map(l => ({c:l.c, y:(l.y0 + l.y1)/2}));
+  // each line takes a label of its color, in order from the top; labels that would overlap are pushed apart by TradingView
+  const same = (a, b) => hue(a, b) < 14 && cdist(a, b) < 100;
+  const best = {}; const go = (i, j) => { if (i === L.length) return [0, []]; if (j === boxes.length) return [(L.length-i)*h*4, []];
+    const k = i + "," + j; if (best[k]) return best[k];
+    let r = go(i, j+1); const s = go(i+1, j); if (s[0] + h*4 < r[0]) r = [s[0] + h*4, s[1]];
+    const d = Math.abs(L[i].y - boxes[j].y); if (d < h*4 && same(L[i].c, boxes[j].c)) { const q = go(i+1, j+1); if (q[0] + d < r[0]) r = [q[0] + d, [[i, j], ...q[1]]]; }
+    return best[k] = r; };
+  for (const [i, j] of go(0, 0)[1]) { L[i].box = boxes[j]; boxes[j].line = true; }
+  // the last price: a label in a candle color (teal/green or red) with no line of its own; its row carries the dotted price line
+  const cand = boxes.filter(b => !b.line).map(b => { const u = hueOf(b.c); if (!((u > 145 && u < 190) || u > 338 || u < 8)) return null;
+    let dots = 0; for (let y = Math.round(b.y - b.h); y <= b.y + b.h; y++) { if (y < 0 || y >= H) continue; let n = 0;
+      for (let x = Math.round(x0 - W*0.12); x < x0 - 2; x++) { const a = at(x, y), d = Math.abs(hueOf(a) - u); if (Math.max(...a) - Math.min(...a) > 14 && Math.min(d, 360-d) < 25) n++; }
+      dots = Math.max(dots, n); }
+    return {b, dots}; }).filter(Boolean).sort((a, b) => b.dots - a.dots);
+  return {lines:L, price:cand.length ? cand[0].b : null, x0, x1, h, src:t};
+}
+function labelCanvas(m, b, g, S){                             // one label as black digits on white, S pixels high; g sets how dark thin strokes get
+  const pad = Math.max(1, Math.round(b.h*0.08)), w = m.x1 - m.x0 - 1, h = Math.round(b.h) - 2*pad, k = S/h, o = document.createElement("canvas");
+  o.width = Math.round(w*k) + 40; o.height = S + 40;
+  const x = o.getContext("2d", {willReadFrequently:true}); x.imageSmoothingQuality = "high"; x.fillStyle = `rgb(${b.c})`; x.fillRect(0, 0, o.width, o.height);
+  x.drawImage(m.src, m.x0 + 1, Math.round(b.y0) + pad, w, h, 20, 20, w*k, S);
+  const im = x.getImageData(0, 0, o.width, o.height), d = im.data, light = [], dark = [];
+  const W3 = [255,255,255], K3 = [0,0,0], cw = cdist(b.c, W3), ck = cdist(b.c, K3);
+  let nw = 0, nk = 0; for (let i = 0; i < d.length; i += 4) { const p = [d[i], d[i+1], d[i+2]]; if (cdist(p, W3) < cw*0.35) nw++; if (cdist(p, K3) < ck*0.35) nk++; }
+  const T = nw >= nk ? W3 : K3, tot = nw >= nk ? cw : ck;
+  for (let i = 0; i < d.length; i += 4) { const v = 255*Math.min(1, cdist([d[i], d[i+1], d[i+2]], T)/tot)**g; d[i] = d[i+1] = d[i+2] = v; }
+  x.putImageData(im, 0, 0); return o;
+}
+let OCR = null;
+function ocrWorker(){                                   // loaded only when the owner adds a chart
+  return OCR = OCR || (async () => { if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js");
+    const w = await Tesseract.createWorker("eng"); await w.setParameters({tessedit_char_whitelist:"0123456789.,", tessedit_pageseg_mode:"7"}); return w; })().catch(e => { OCR = null; throw e; });
+}
+async function readLevels(c){                           // {up:[nearest..], down:[nearest..]} or {err}
+  const m = chartMarks(c); if (!m || !m.lines.length) return {err:"לא זיהיתי קווים אופקיים בגרף."};
+  if (!m.price) return {err:"לא זיהיתי את המחיר של הנר האחרון."};
+  const w = await ocrWorker(), read = async b => {      // several renderings of the label; a price counts when two of them agree
+    const seen = {}; for (const [S, g] of [[24,1],[36,1],[48,1.5],[24,.7],[36,1.5],[64,1.5]]) { const r = await w.recognize(labelCanvas(m, b, g, S)); let s = r.data.text.replace(/\s/g, "");
+      if (/\.\d+$/.test(s)) s = s.replace(/,/g, ""); if (!/^\d+\.\d+$/.test(s)) continue;      // no decimal point = it was missed
+      if ((seen[s] = (seen[s]||0) + 1) > 1) return s; }
+    return ""; };
+  const now = await read(m.price), L = m.lines, bad = {err:"לא הצלחתי לקרוא את המחירים בוודאות."};
+  for (const l of L) l.s = l.box ? await read(l.box) : "";
+  const dec = s => (s.split(".")[1]||"").length;
+  if (!now || L.some(l => !l.s || dec(l.s) !== dec(now))) return bad;
+  // the prices must fit the height of the lines on the chart (regular or log scale), or a digit was misread
+  for (let i = 1; i < L.length; i++) if (+L[i].s >= +L[i-1].s) return bad;
+  if (L.length > 2) { const a = L[0], z = L[L.length-1], fits = f => L.every(l => Math.abs((f(+l.s) - f(+a.s))/(f(+z.s) - f(+a.s))*(z.y - a.y) - (l.y - a.y)) < Math.max(3, m.h*0.3));
+    if (!fits(v => v) && !fits(Math.log)) return bad; }
+  if (L.some(l => Math.abs(l.y - m.price.y) > m.h*3 && (l.y < m.price.y) !== (+l.s > +now))) return bad;
+  return {now, up:L.filter(l => +l.s > +now).map(l => l.s).reverse(), down:L.filter(l => +l.s < +now).map(l => l.s)};
+}
+let lvRun = 0;
+async function fillLevels(redraw){                      // lines above the last price go to points 1-3, below it to 4-6, nearest first
+  const run = ++lvRun, msg = t => { const m = $("#edmsg"); if (m) m.textContent = t; };
+  msg("קורא את הקווים מהגרף…");
+  let r; try { r = await readLevels(ED.chart); } catch(e) { r = {err:"קריאת המספרים לא נטענה."}; }
+  if (run !== lvRun) return;
+  (ED.auto||[]).forEach((v, i) => { if (v && ED.pts[i] === v) ED.pts[i] = ""; });   // what the previous chart filled in
+  ED.auto = [];
+  if (!r.err) [[r.up, 0], [r.down, 3]].forEach(([a, o]) => { if (a.length) for (let k = 0; k < 3; k++) ED.pts[o+k] = ED.auto[o+k] = a[k] || ""; });
+  ED.pts.forEach((v, i) => { const el = $(`[data-edf="p${i}"]`); if (el) el.value = v; });
+  redraw();
+  const more = !r.err && (r.up.length > 3 || r.down.length > 3) ? " יש יותר מ-3 קווים בצד אחד, נלקחו הקרובים למחיר." : "";
+  msg(r.err ? r.err + " אפשר למלא את הנקודות ביד." : `מצאתי ${r.up.length + r.down.length === 1 ? "קו אחד" : r.up.length + r.down.length + " קווים"} ומילאתי את הנקודות (מחיר אחרון: ${r.now}).${more} כדאי לבדוק אותן לפני הפרסום.`);
+}
+function drawChart(ctx, c, x, y){
+  const {w, h} = CBOX;
+  ctx.save(); rr(ctx, x, y, w, h, 24); ctx.clip(); ctx.imageSmoothingQuality = "high";
+  if (ED.fit === "stretch") ctx.drawImage(c, x, y, w, h);
+  else if (ED.fit === "whole") { const k = Math.min((w-40)/c.width, (h-40)/c.height), cw = c.width*k, ch = c.height*k; ctx.drawImage(c, x + (w-cw)/2, y + (h-ch)/2, cw, ch); }
+  else { const k = Math.max(w/c.width, h/c.height), sw = w/k, sh = h/k, f = ED.pos/100;
+    ctx.drawImage(c, (c.width-sw)*(cropAxis(c) === "x" ? f : .5), (c.height-sh)*(cropAxis(c) === "y" ? f : .5), sw, sh, x, y, w, h); }
+  ctx.restore();
+}
 function loadImg(src){ return new Promise((ok, no)=>{ const im = new Image(); im.onload = ()=>ok(im); im.onerror = no; im.src = src; }); }
 function wrapLines(ctx, text, w){
   const out = [];
@@ -1948,8 +2086,8 @@ async function drawAnalysis(cv){
   const rows = [pts.slice(0,3).some(Boolean), pts.slice(3).some(Boolean)];
   const ptsH = (rows[0]?150:0) + (rows[1]?150:0);
   const H = top + 550 + ptsH + 70 + dl.length*34 + 70;
-  cv.width = W; cv.height = H;
-  const ctx = cv.getContext("2d"); ctx.direction = "rtl";
+  const R = 2; cv.width = W*R; cv.height = H*R;         // twice the layout size, so the numbers on the chart stay sharp
+  const ctx = cv.getContext("2d"); ctx.scale(R, R); ctx.direction = "rtl";
   ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, W, H);
   // date (right) and logo (left)
   ctx.fillStyle = "#9ca3af"; ctx.textAlign = "right"; ctx.font = `26px ${F}`;
@@ -1970,8 +2108,7 @@ async function drawAnalysis(cv){
   if (tl.length || ED.title) ctx.fillRect(60, ty - 34, W - 120, 4);
   // chart
   ctx.fillStyle = "#1f2937"; rr(ctx, 60, top, W-120, 520, 24); ctx.fill();
-  if (ED.chart) { const c = ED.chart, bw = W-160, bh = 480, k = Math.min(bw/c.width, bh/c.height), cw = c.width*k, ch = c.height*k;
-    ctx.save(); rr(ctx, 60, top, W-120, 520, 24); ctx.clip(); ctx.drawImage(c, (W-cw)/2, top + (520-ch)/2, cw, ch); ctx.restore(); }
+  if (ED.chart) drawChart(ctx, ED.chart, 60, top);
   else { ctx.fillStyle = "#6b7280"; ctx.font = `36px ${F}`; ctx.fillText("כאן יופיע הגרף", W/2, top + 270); }
   // points: 1-3 green, 4-6 red, right to left
   let y = top + 550; const bw2 = (W - 120 - 2*24) / 3;
@@ -2001,6 +2138,9 @@ function editorView(){
       <label>סוג נכס<select data-edf="type">${Object.entries(ATYPE).map(([k,l])=>`<option value="${k}" ${ED.type===k?"selected":""}>${l}</option>`).join("")}</select></label>
       <fieldset><legend>נקודות יעד (1-3) ועצירה (4-6)</legend><div class="edpts">${[0,1,2,3,4,5].map(pin).join("")}</div></fieldset>
       <label>תמונת גרף<input type="file" accept="image/*" data-edfile="chart"></label>
+      <div class="edfit" id="edfit" hidden>
+        <label>התאמת הגרף למלבן<select data-edf="fit">${Object.entries(FITS).map(([k,l])=>`<option value="${k}" ${ED.fit===k?"selected":""}>${l}</option>`).join("")}</select></label>
+        <label id="edposl"><span></span><input type="range" min="0" max="100" data-edf="pos" value="${ED.pos}" dir="ltr"></label></div>
       <label>החלפת לוגו (לא חובה)<input type="file" accept="image/*" data-edfile="logo"></label>
       <label>טקסט הסבר (מופיע בתמונה מתחת לכותרת, וגם במדור)<textarea data-edf="text" rows="4">${esc(ED.text)}</textarea></label>
       <label>דיסקליימר<textarea data-edf="disc" rows="5">${esc(ED.disc)}</textarea></label>
@@ -2011,11 +2151,16 @@ function editorView(){
 }
 function edWire(){
   const cv = $("#edcv"); if (!cv) return;
-  const redraw = () => drawAnalysis(cv);
+  const redraw = () => {
+    const c = ED.chart, l = $("#edposl"); $("#edfit").hidden = !c;
+    if (c) { l.hidden = ED.fit !== "fill"; l.firstElementChild.textContent = cropAxis(c) === "x" ? "איזה חלק מהגרף רואים (שמאל ← → ימין)" : "איזה חלק מהגרף רואים (שמאלה: למעלה, ימינה: למטה)"; }
+    return drawAnalysis(cv); };
   document.querySelectorAll("[data-edf]").forEach(el => el.addEventListener("input", ()=>{
     const k = el.dataset.edf; if (k[0] === "p" && k.length === 2) ED.pts[+k[1]] = el.value; else ED[k] = el.value; redraw(); }));
   document.querySelectorAll("[data-edfile]").forEach(el => el.addEventListener("change", async ()=>{
-    const f = el.files && el.files[0]; if (!f) return; ED[el.dataset.edfile] = await loadImg(URL.createObjectURL(f)); redraw(); }));
+    const f = el.files && el.files[0]; if (!f) return; ED[el.dataset.edfile] = await loadImg(URL.createObjectURL(f));
+    if (el.dataset.edfile === "chart") { ED.pos = autoPos(ED.chart); $("#edposl input").value = ED.pos; }
+    redraw(); if (el.dataset.edfile === "chart") fillLevels(redraw); }));
   redraw();
 }
 const b64 = buf => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
@@ -2038,7 +2183,7 @@ async function edPublish(){
   m.textContent = "מפרסם…";
   try {
     await drawAnalysis(cv);
-    const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.9));
+    const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.93));
     const id = new Date().toISOString().replace(/[-:T]/g,"").slice(0,14) + "-" + ED.sym.trim().replace(/[^A-Za-z0-9^.]/g,"").toUpperCase().slice(0,12);
     await gh("PUT", `content/analyses/${id}.jpg`, {message:`Analysis ${id}`, branch:"main", content: b64(await blob.arrayBuffer())});
     const [js, sha] = await ghIndex();
@@ -2064,7 +2209,7 @@ document.addEventListener("click", async e=>{
   const t = e.target.closest("[data-edtok],[data-edpub],[data-eddl],[data-atype],[data-anl],[data-adel]"); if (!t) return;
   if (t.dataset.edtok) { const v = ($("#edtok").value||"").trim(); if (!v) return; try { localStorage.setItem(OWNER_KEY, v); } catch(_) {} location.reload(); }
   else if (t.dataset.edpub) edPublish();
-  else if (t.dataset.eddl) { const cv = $("#edcv"); await drawAnalysis(cv); const a = document.createElement("a"); a.download = `${ED.sym||"analysis"}.jpg`; a.href = cv.toDataURL("image/jpeg", 0.92); a.click(); }
+  else if (t.dataset.eddl) { const cv = $("#edcv"); await drawAnalysis(cv); const a = document.createElement("a"); a.download = `${ED.sym||"analysis"}.jpg`; a.href = cv.toDataURL("image/jpeg", 0.95); a.click(); }
   else if (t.dataset.atype) { anlType = t.dataset.atype; view(); }
   else if (t.dataset.anl != null && t.dataset.anl !== "") analysisSheet(+t.dataset.anl);
   else if (t.dataset.adel) edDelete(t.dataset.adel);
