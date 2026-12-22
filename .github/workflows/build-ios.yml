@@ -29,6 +29,8 @@ jobs:
           "$RUNNER_TEMP/pictures" LordWidget/Assets.xcassets/Logo.imageset/logo.png "$RUNNER_TEMP/pics"
       - uses: actions/upload-artifact@v4
         with: {name: widget-pictures-iphone, path: "${{ runner.temp }}/pics/*.png"}
+      - name: TEMP sheet
+        run: pip3 install -q --break-system-packages pillow; python3 mobile/native/sheet.py "$RUNNER_TEMP/pics/*.png"
       - name: Build for the simulator (unsigned)
         working-directory: mobile/ios/App
         run: |
