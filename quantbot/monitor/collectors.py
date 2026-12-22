@@ -17,6 +17,7 @@ from ..edgar import EdgarClient, EdgarError, collect_13f, collect_form4
 from ..smartmoney import CsvOptionsProvider, YFinanceOptionsProvider, detect_unusual
 from .config import MonitorConfig
 from .db import MonitorStore
+from .events import queue_from
 from .fundamentals import METRICS
 from .options_extra import atm_iv, confirm_flagged, implied_move
 from .parsing import (HOLDER_FORMS, REPORT_FORMS, classify_report, concept_units, instant_series, match_cusips,
@@ -134,6 +135,10 @@ def job_reports(client, store: MonitorStore, cfg: MonitorConfig) -> int:
         except EdgarError as exc:
             log.warning("reports %s: %s", c["symbol"], exc)
             continue
+        try:
+            queue_from(store, c["symbol"], c["cik"], sub)       # its 8-K filings, for "אירועים אחרונים"
+        except Exception as exc:  # noqa: BLE001 - never stop the reports over this
+            log.warning("events %s: %s", c["symbol"], exc)
         new_periodic = False
         rows = []
         for f in _recent(sub):

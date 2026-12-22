@@ -1112,7 +1112,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
+const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
 /* data files are kept on this device (per account) and shown at once; the fresh copy follows in the background */
 const DC = "lord-data-v1";
 let CUID = "anon";
@@ -1145,7 +1145,7 @@ async function part(name){
   try { const r = await fetch(url, {cache:"no-cache"}); if (!r.ok) return null; P[name] = await r.json();   /* revalidate: GitHub Pages caches files for 10 minutes */ return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -3349,10 +3349,9 @@ async function spMore(sym){
     const [pa] = await need("analyses"); const A = ((pa && pa.analyses) || []); if (A.length && !ANL.length) ANL = A;
     const mine = A.filter(a => a.sym === sym).slice(0, 4);
     if (mine.length) out.push(spSec("ניתוחים של Lord", `<div class="list">${mine.map(a => `<button class="row" data-anl="${ANL.indexOf(a)}"><div class="nm"><div class="t" style="font-size:15px">${esc(a.title || a.sym)}</div><div class="s">${dm((a.ts||"").slice(0,10))}</div></div><div class="v"><div class="b" style="color:var(--info)">לניתוח ›</div></div></button>`).join("")}</div>`)); }
-  else locks[1].push("חדשות על המניה וניתוחים של Lord");
+  else locks[1].push("חדשות על המניה, אירועים אחרונים בחברה וניתוחים של Lord");
   // company events (news plan): the company's own 8-K filings, in Hebrew, routine ones left out
-  const EV = ((D.events||{})[sym]) || [];
-  if (EV.length) { if (lv >= 1) out.push(evSec(sym, EV)); else locks[1].push("אירועים אחרונים בחברה, מהדיווחים הרשמיים"); }
+  if (lv >= 1) { const [pe] = await need("events"); const EV = ((pe && pe.events) || {})[sym] || []; if (EV.length) out.push(evSec(sym, EV)); }
   if (!c) {   // a stock in the light scan: insiders, 13D/G and reports (pro)
     if (lv < 3) locks[3].push("עסקאות בעלי עניין, חציית 5% (13D/G) ודוחות");
     else { if (!SRCH) await loadSearch(); const w = await wideData(sym);

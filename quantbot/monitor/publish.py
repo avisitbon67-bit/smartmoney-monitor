@@ -75,6 +75,8 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
         "pro/inst.json": parts["inst"],
         "pro/reports.json": parts["reports"],
     }
+    if "events" in parts:                                # company events from SEC filings: the news plan and up
+        files["news/events.json"] = parts["events"]
     if "videos" in parts:                                # videos go with the news plan and up
         files["news/videos.json"] = parts["videos"]
     if "analyses" in parts:                              # the owner's analyses: 99 and up
