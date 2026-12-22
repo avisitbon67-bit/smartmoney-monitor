@@ -39,7 +39,7 @@ async function boot() {
   }, () => { clearTimeout(t); fin('השמירה בענן לא זמינה כרגע. היומן שומר בדפדפן הזה.'); });
 }
 function loadLocal() { try { const x = JSON.parse(localStorage.getItem(LS()) || 'null'); if (x) { mine = x.mine || {}; dirty = x.dirty || {}; cache = null; } } catch { } }
-const busy = () => $('#dlg').open || $('#wiz').open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+const busy = () => $('#dlg').open || $('#wiz').open || $('#hype').open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
 
 function data() {
   if (cache) return cache; const d = docs(), se = setups(), ts = Object.keys(d).filter(k => k.startsWith('t_')).map(id => C.calc({ ...d[id], id }, se)), real = ts.filter(t => t.k !== 'miss'), st = C.stats(real, S().bal);
@@ -101,6 +101,7 @@ V.home = () => {
   ${st.n ? `<div class="kp"><div><span>שווי חשבון</span><b>${amt(bal)}</b></div><div><span>אחוז הצלחה</span><b>${pc(st.wr)}</b></div><div><span>ממוצע לעסקה</span><b>${st.rs.length ? r_(st.avgR) : money(st.exp)}</b></div><div><span>משמעת</span><b>${pc(st.disc)}</b></div></div>` : ''}</section>
   <div style="display:grid;gap:14px;align-content:start"><section class="card" data-t="gate"><div class="light">${lamp(g.lv)}<div><h2>${LV[g.lv]}</h2><p class="sub">${LVS[g.lv]}</p></div></div>${gbars(g)}<button class="btn go w" data-v="gate">בדיקה לפני עסקה</button></section>${first(st)}
   <section class="card"><h2>המיקוד של השבוע</h2>${wk?.focus ? focusBox(wk) : `<p class="sub">טעות אחת שלא חוזרים עליה השבוע. קל יותר לתקן דבר אחד מחמישה.</p><button class="btn" data-v="review">לבחור מיקוד</button>`}</section></div></div>
+  ${demo || S().hideBr || bs?.links?.length ? '' : `<section class="card strip"><div class="g"><h2>${brk ? 'תן לברוקר לרשום במקומך' : 'בקרוב: הברוקר ירשום במקומך'}</h2><p class="sub">העסקאות נכנסות ליומן לבד, ואתה מוסיף רק מה שלמדת.</p></div><div class="row"><button class="btn go" data-v="brokers">${brk ? 'לחבר ברוקר' : 'איך זה יעבוד'}</button><button class="link" data-a="hideBr">להסתיר</button></div></section>`}
   <div class="two"><section class="card" data-t="cal">${cal()}</section><section class="card"><div class="row"><h2 class="g">${open.length ? 'פתוחות ואחרונות' : 'עסקאות אחרונות'}</h2><button class="link" data-v="trades">הכול</button></div><div>${[...open, ...st.list.slice(-5).reverse()].slice(0, 7).map(trow).join('') || '<p class="sub">עוד אין עסקאות.</p>'}</div></section></div>`;
 };
 const dl_ = s => { const d = C.toDate(s); return d ? d.getDate() + '.' + (d.getMonth() + 1) : ''; };
@@ -207,9 +208,9 @@ V.brokers = () => {
   const row = l => `<p class="${l.error ? 'neg' : 'pos'} b">${l.error ? esc(BE[l.error] || 'הסנכרון האחרון נכשל.') : l.synced_at ? `מחובר. עודכן ב-${esc(when(l.synced_at))}` : 'החיבור התחיל. אחרי שסיימת אצל הברוקר, לחץ על סנכרון.'}</p><button class="btn go w" data-a="bsync" data-x="${l.broker}" ${bBusy ? 'disabled' : ''}>${bBusy === l.broker ? 'מסנכרן, עד 2 דקות…' : 'לסנכרן עכשיו'}</button><button class="btn bad w" data-a="bdel" data-x="${l.broker}">לנתק ולמחוק את הטוקן</button>`;
   return head('חיבור לברוקר', 'העסקאות נכנסות ליומן לבד. החיבור הוא לקריאה בלבד: אי אפשר לשלוח דרכו פקודות או להעביר כסף.') + `${bErr ? `<p class="note" role="alert">${esc(bErr)}</p>` : ''}${off ? `<p class="note">${demo ? 'זה יומן לדוגמה. החיבור עובד ביומן שלך.' : window.claude?.inApp ? 'כדי להתחבר לברוקר צריך קודם להתחבר לחשבון באפליקציה.' : 'זו תצוגה מקדימה. החיבור עצמו יפעל רק בתוך אפליקציית Lord\'s Alerts, כי הוא צריך שרת. אל תזין כאן טוקן. בינתיים אפשר לייבא קובץ.'}</p>` : ''}
   <div class="two"><section class="card"><h2>Interactive Brokers</h2>${ib && !ib.error?.startsWith('ib_') && ib.error !== 'reconnect' ? row(ib) : `${ib ? `<p class="neg b">${esc(BE[ib.error] || '')}</p>` : ''}<p class="sub">מתאים גם ללקוחות של ברוקר ישראלי שהחשבון שלהם יושב ב-IBKR ויש להם גישה ל-Client Portal.</p><ol style="margin:0;padding-inline-start:22px;display:grid;gap:8px"><li>באתר של IBKR: <bdi class="n b">Performance &amp; Reports</bdi> ואז <bdi class="n b">Flex Queries</bdi>.</li><li>ליצור <bdi class="n b">Activity Flex Query</bdi> עם החלק <bdi class="n b">Trades</bdi>, ברמת <bdi class="n b">Executions</bdi>, ולסמן את כל השדות. תקופה: <bdi class="n b">Last 365 Calendar Days</bdi>.</li><li>להעתיק את <bdi class="n b">Query ID</bdi> מסימן ה-i ליד הדוח.</li><li>ב-<bdi class="n b">Flex Web Service</bdi>: להפעיל, ליצור טוקן לשנה ולהעתיק אותו.</li></ol><label class="f">הטוקן<input id="b_tk" type="password" data-b="tk" autocomplete="off" value="${esc(rd.tk)}" style="direction:ltr" ${off ? 'disabled' : ''}></label><label class="f">מזהה הדוח (Query ID)<input id="b_qr" data-b="qr" inputmode="numeric" autocomplete="off" value="${esc(rd.qr)}" ${off ? 'disabled' : ''}></label><button class="btn go w" data-a="bib" ${off || bBusy ? 'disabled' : ''}>${bBusy === 'ibkr' ? 'מתחבר, עד 2 דקות…' : 'להתחבר'}</button>${ib ? '<button class="btn bad w" data-a="bdel" data-x="ibkr">למחוק את החיבור הישן</button>' : ''}`}</section>
-  <section class="card"><h2>ברוקרים נוספים</h2><p>eToro, Robinhood, moomoo, Trading212, tastytrade, Coinbase, Kraken ועוד, דרך שירות החיבורים SnapTrade.</p>${sn ? row(sn) + `<button class="btn w" data-a="bsnap" ${bBusy ? 'disabled' : ''}>לחבר עוד ברוקר</button>` : bs?.snap && !demo ? `<button class="btn go w" data-a="bsnap" ${bBusy ? 'disabled' : ''}>לבחור ברוקר ולהתחבר</button><p class="sub">ההתחברות נעשית בעמוד של SnapTrade. היומן לא רואה את הסיסמה.</p>` : '<p class="sub b">עוד לא פעיל. ייפתח אחרי שיופעל חשבון בשירות.</p>'}${rd.url ? `<a class="btn go w" href="${esc(rd.url)}" target="_blank" rel="noopener">להמשיך לעמוד ההתחברות</a><p class="sub">הקישור תקף ל-5 דקות. בסיום חזור לכאן ולחץ על סנכרון.</p>` : ''}</section></div>
+  <section class="card"><h2>ברוקרים נוספים</h2><div class="bks lt">${BROKERS.slice(1).map(([n]) => `<span class="bk"><bdi class="n">${n}</bdi></span>`).join('')}</div><p class="sub">החיבור נעשה דרך שירות החיבורים SnapTrade.</p>${sn ? row(sn) + `<button class="btn w" data-a="bsnap" ${bBusy ? 'disabled' : ''}>לחבר עוד ברוקר</button>` : bs?.snap && !demo ? `<button class="btn go w" data-a="bsnap" ${bBusy ? 'disabled' : ''}>לבחור ברוקר ולהתחבר</button><p class="sub">ההתחברות נעשית בעמוד של SnapTrade. היומן לא רואה את הסיסמה.</p>` : '<p class="sub b">עוד לא פעיל. ייפתח אחרי שיופעל חשבון בשירות.</p>'}${rd.url ? `<a class="btn go w" href="${esc(rd.url)}" target="_blank" rel="noopener">להמשיך לעמוד ההתחברות</a><p class="sub">הקישור תקף ל-5 דקות. בסיום חזור לכאן ולחץ על סנכרון.</p>` : ''}</section></div>
   ${L ? `<section class="card"><h2>הסנכרון האחרון</h2><table><tbody>${[['עסקאות חדשות', L.added], ['עודכנו', L.updated], ['אוחדו עם עסקאות שרשמת ביד', L.joined], ['סגירות של פוזיציה שנפתחה לפני הדוח', L.orphans], ['ביצועים במטבע אחר, לא נכנסו', L.other], ['שורות שדולגו (המרות מטבע וביטולים)', L.skipped]].filter((r, i) => i < 2 || r[1]).map(r => `<tr><td style="white-space:normal">${r[0]}</td><td class="b">${r[1] || 0}</td></tr>`).join('')}</tbody></table><p class="sub">הברוקר לא יודע מה היה הסטופ, הסט אפ והטעות. כדאי להשלים אותם בעסקאות החדשות.</p></section>` : ''}
-  <section class="card"><h2>טוב לדעת</h2><ul style="margin:0;padding-inline-start:20px;display:grid;gap:6px"><li>הטוקן נשמר מוצפן בשרת, ולא חוזר לדפדפן אחרי ההתחברות.</li><li>דוח הפעילות של IBKR מתעדכן פעם ביום, אז עסקה מהיום תופיע בדרך כלל מחר.</li><li>ניתוק מוחק את הטוקן ואת העותק מהשרת. העסקאות שכבר ביומן נשארות.</li></ul><button class="btn" data-v="import">לייבא קובץ במקום</button></section>`;
+  <section class="card"><h2>טוב לדעת</h2><ul style="margin:0;padding-inline-start:20px;display:grid;gap:6px"><li>הטוקן נשמר מוצפן בשרת, ולא חוזר לדפדפן אחרי ההתחברות.</li><li>דוח הפעילות של IBKR מתעדכן פעם ביום, אז עסקה מהיום תופיע בדרך כלל מחר.</li><li>ניתוק מוחק את הטוקן ואת העותק מהשרת. העסקאות שכבר ביומן נשארות.</li></ul><button class="btn" data-v="import">לייבא קובץ במקום</button>${MARKS}</section>`;
 };
 const trowP = t => trow(t).replace(/^<button[^>]*>/, '<div class="tr">').replace(/<\/button>$/, '</div>');
 
@@ -267,6 +268,22 @@ async function addImg(f) {
 }
 let ES; function setupForm(id) { const s = setups().find(x => x.id === id); ES = id; $('#dlg').innerHTML = `<div class="dh"><h2>${s ? 'עריכת סט אפ' : 'סט אפ חדש'}</h2><button class="ib" data-a="close" aria-label="סגירה">${ic('x')}</button></div><div class="in"><label class="f">שם<input id="e_name" value="${esc(s?.name)}"></label><label class="f">כללים, אחד בכל שורה<textarea id="e_rules" style="min-height:170px" placeholder="הנפח גבוה מהרגיל">${esc(s?.rules.join('\n'))}</textarea></label><p class="sub">שינוי בכללים משפיע גם על עסקאות ישנות שסימנת בהן את הסט אפ. עדיף להוסיף כללים בסוף.</p>${s ? '<button class="btn bad" data-a="delSet">למחוק את הסט אפ</button>' : ''}</div><div class="df"><button class="btn go" data-a="saveSet">לשמור</button></div>`; $('#dlg').showModal(); }
 
+// ---------- מסך הפתיחה: חיבור לברוקר ----------
+// שמות בלבד, בלי לוגואים: הלוגו של כל ברוקר הוא סימן מסחר, ושימוש בו דורש אישור בכתב
+const BROKERS = [['Interactive Brokers', 1], ['eToro'], ['Robinhood'], ['moomoo'], ['Trading212'], ['tastytrade'], ['Coinbase'], ['Kraken']];
+const btile = ([n, on]) => `<span class="bk ${on ? 'on' : ''}"><bdi class="n">${n}</bdi><small>${on ? 'ראשון' : 'בקרוב'}</small></span>`;
+const MARKS = '<p class="sub mk">שמות הברוקרים הם סימני מסחר של בעליהם. אין שיתוף פעולה איתם או חסות מצידם.</p>';
+let after = '';
+function hype() {
+  $('#hype').innerHTML = `<div class="in"><h1>הברוקר שלך נכנס ליומן</h1><p class="lead">קנית, מכרת, והעסקה נכנסת לבד. בלי להקליד.</p>
+  <div class="flow" aria-hidden="true"><div class="bks">${BROKERS.map(btile).join('')}</div><svg viewBox="0 0 320 70" preserveAspectRatio="none">${[20, 90, 160, 230, 300].map((x, i) => `<path class="w" d="M${x} 0C${x} 42 160 24 160 70"/><path class="p" style="animation-delay:${-i * .45}s" pathLength="100" d="M${x} 0C${x} 42 160 24 160 70"/>`).join('')}</svg>
+  <div class="jr"><b>יומן המסחר</b>${['כניסה ויציאה', 'כמות ועמלות', 'רווח, הפסד ו-R'].map((t, i) => `<span style="animation-delay:${.5 + i * .35}s">${ic('check')}${t}</span>`).join('')}</div></div>
+  <p class="sub">${brk ? 'מתחילים עם Interactive Brokers, עם עדכון פעם ביום. חיבור לקריאה בלבד: אי אפשר לשלוח דרכו פקודות.' : 'Interactive Brokers יהיה הראשון, כשהיומן ייכנס לאפליקציה: עדכון פעם ביום, לקריאה בלבד.'}</p>
+  <button class="btn go w" data-a="hgo">${brk ? 'לחבר את הברוקר שלי' : 'לראות איך זה יעבוד'}</button><button class="link" data-a="hin">להיכנס ליומן</button>${MARKS}</div>`;
+  $('#hype').showModal(); $('#hype').scrollTop = 0;
+}
+function hypeEnd(v) { $('#hype').close(); put('settings', { ...S(), hype: 1 }); after = v; if (!mine.settings.onb) return wizard(); after = ''; if (v) go(v); }
+
 // ---------- ברוכים הבאים ----------
 const WZ = 5;
 function wizard() { const s = demo ? { ...C.DEF, ...(mine.settings || {}) } : S(); wz = { i: 0, bal: s.bal, cur: s.cur, risk: s.risk, dayLoss: s.dayLoss, maxDay: s.maxDay, maxRow: s.maxRow, sets: (mine.setups?.list || C.SETUPS).map(x => x.id), focus: mine['w_' + C.weekOf(C.dstr(new Date()))]?.focus || '' }; drawWiz(); if (!$('#wiz').open) $('#wiz').showModal(); }
@@ -284,7 +301,7 @@ function drawWiz() {
 const wzCalc = (b, r, c) => `כל עסקה שנסגרת בסטופ תעלה עד <b class="n">${c}${nf(b * r / 100)}</b>. אחרי 10 הפסדים ברצף יישארו בערך <b class="n">${c}${nf(b * (1 - r / 100) ** 10)}</b>.`;
 function wizSave(skip) {
   const keep = demo; demo = null; const w = wz, p = (k, d, max) => { const v = fl(w[k]); return v != null && v >= 0 && v <= max ? v : d; }, D = C.DEF;
-  if (!mine.settings || !skip) { put('settings', { ...S(), onb: 1, ...(skip ? {} : { bal: p('bal', D.bal, 1e12) || D.bal, cur: w.cur, risk: p('risk', 1, 100) || 1, dayLoss: p('dayLoss', 3, 100), maxDay: p('maxDay', 4, 999), maxRow: p('maxRow', 2, 99) }) });
+  if (!mine.settings?.onb || !skip) { put('settings', { ...S(), onb: 1, ...(skip ? {} : { bal: p('bal', D.bal, 1e12) || D.bal, cur: w.cur, risk: p('risk', 1, 100) || 1, dayLoss: p('dayLoss', 3, 100), maxDay: p('maxDay', 4, 999), maxRow: p('maxRow', 2, 99) }) });
     if (!skip) { const l = (mine.setups?.list || C.SETUPS).filter(s => w.sets.includes(s.id) || Object.values(mine).some(t => t?.setup === s.id)); put('setups', { list: l.length ? l : C.SETUPS }); if (w.focus) { const k = 'w_' + C.weekOf(C.dstr(new Date())); put(k, { ...(mine[k] || {}), focus: w.focus }); } } }
   demo = keep; $('#wiz').close();
 }
@@ -335,7 +352,8 @@ const A = {
   wipe: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'ללחוץ שוב כדי למחוק הכול'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'למחוק את כל העסקאות והסקירות'; } }, 5000); return; } const old = {}; for (const k of Object.keys(mine)) if (/^([tdw]_|skip$)/.test(k)) { old[k] = mine[k]; delete mine[k]; dirty[k] = null; } cache = null; local(); flush(); render(); toast('היומן נוקה', 'לבטל', () => { for (const k in old) { mine[k] = old[k]; dirty[k] = old[k]; } cache = null; local(); flush(); render(); }); },
   demo: () => { demo = C.demo(); cache = null; month = C.dstr(new Date()).slice(0, 7); go('home'); }, exitDemo: () => { demo = null; cache = null; go('home'); if (!mine.settings?.onb) wizard(); },
   wiz: wizard, tour: () => { go('home'); tour(0); }, tnext: () => tour(ti + 1), tend: () => tour(-1), znext: () => { wz.i++; drawWiz(); }, zback: () => { wz.i--; drawWiz(); }, zset: b => { const i = b.dataset.x; wz.sets = wz.sets.includes(i) ? wz.sets.filter(x => x !== i) : [...wz.sets, i]; b.setAttribute('aria-pressed', wz.sets.includes(i)); }, zfoc: b => { wz.focus = wz.focus === b.dataset.x ? '' : b.dataset.x; $$('[data-a=zfoc]').forEach(x => x.setAttribute('aria-pressed', x.dataset.x === wz.focus)); },
-  zskip: () => { wizSave(true); demo = null; cache = null; go('home'); }, zdone: b => { wizSave(false); demo = b.dataset.x === 'demo' ? C.demo() : null; cache = null; go('home'); tour(0); }
+  hgo: () => hypeEnd('brokers'), hin: () => hypeEnd(''), hideBr: () => { put('settings', { ...S(), hideBr: 1 }); render(); },
+  zskip: () => { wizSave(true); demo = null; cache = null; go(after || 'home'); after = ''; }, zdone: b => { wizSave(false); demo = b.dataset.x === 'demo' ? C.demo() : null; cache = null; if (after && !demo) { go(after); after = ''; } else { after = ''; go('home'); tour(0); } }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a],[data-v]'); if (!b || b.disabled) return; if (b.dataset.v) return go(b.dataset.v); if (b.tagName !== 'INPUT') A[b.dataset.a]?.(b); });
 document.addEventListener('input', e => {
@@ -357,12 +375,12 @@ document.addEventListener('change', async e => {
   if (t.id === 's_file' && t.files[0]) { try { const j = JSON.parse(await t.files[0].text()); if (j.app !== 'lord-journal' || typeof j.docs !== 'object') throw 0; let n = 0; for (const [k, v] of Object.entries(j.docs)) if (/^(settings|setups|skip|[tdw]_[\w.-]+)$/.test(k) && v && typeof v === 'object') { mine[k] = v; dirty[k] = v; n++; } if (mine.settings) delete mine.settings.demo; cache = null; local(); flush(); render(); toast(`שוחזרו ${n} רשומות`); } catch { toast('זה לא קובץ גיבוי של היומן.'); } }
 });
 document.addEventListener('keydown', e => { if ($('#tour').innerHTML && e.key === 'Escape') tour(-1); if (e.key === 'Enter' && e.target.id === 'f_line') e.target.blur(); });
-$('#dlg').addEventListener('cancel', () => { F = null; }); $('#wiz').addEventListener('cancel', e => { e.preventDefault(); A.zskip(); });
+$('#hype').addEventListener('cancel', e => { e.preventDefault(); hypeEnd(''); }); $('#dlg').addEventListener('cancel', () => { F = null; }); $('#wiz').addEventListener('cancel', e => { e.preventDefault(); A.zskip(); });
 addEventListener('resize', () => { $('#newTop').hidden = innerWidth < 960; if ($('#tour').innerHTML) tour(ti); }); addEventListener('hashchange', () => { const h = location.hash.slice(1); if (V[h] && h !== view) go(h, false); });
 let saved = null;
 function start() {
   const h = saved?.view || location.hash.slice(1); if (V[h]) view = h; if (saved?.demo) demo = C.demo(); cache = null; if (saved) { rd = saved.rd || {}; G = saved.G || {}; }
-  render(); if (saved?.F) { const x = saved.F; openForm(x); F = { ...F, ...x }; drawForm(); } else if (!mine.settings?.onb && !demo) wizard();
+  render(); if (saved?.F) { const x = saved.F; openForm(x); F = { ...F, ...x }; drawForm(); } else if (demo) return; else if (!mine.settings?.hype && (!V[h] || h === 'home' || !mine.settings?.onb)) hype(); else if (!mine.settings?.onb) wizard();
 }
 try { window.claude?.hot?.snapshot(() => ({ view, demo: !!demo, F, rd: { ...rd, tk: '', url: '' }, G })); } catch { }
 const init = d => { saved = d && d.view ? d : null; boot(); };
