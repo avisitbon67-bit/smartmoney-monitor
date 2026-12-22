@@ -2505,7 +2505,7 @@ function econView(){
       <span class="ett"><b>${impBars(e.imp)}${esc(e.he || e.en)}</b>${e.he?`<small>${esc(e.en)}</small>`:""}</span><svg class="echev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       ${vals.length || e.wait || sub ? `<span class="evals">${e.wait && !e.a ? `<span class="wait">ממתין לנתון</span>` : ""}${vals.map(([l,v,c])=>`<span class="${c}">${l} <b class="num">${esc(v)}</b></span>`).join("")}${sub?`<i class="esrc">${esc(sub)}</i>`:""}</span>`:""}</button>${more}</div>`; };
   const days = one !== undefined ? span : span.filter(d => inR.some(e => dayOf(e.t) === d));
-  const nxAll = all.filter(e => Date.parse(e.t) > now && e.imp !== "holiday")[0];
+  const nxAll = all.filter(e => Date.parse(e.t) > now && dayOf(e.t) > span[span.length-1] && e.imp !== "holiday")[0];
   const none = `<div class="empty">${{yest:"אתמול לא היו אירועים.", today:"היום אין אירועים.", tom:"מחר אין אירועים."}[ecoR] || "אין אירועים בשבוע הזה."}${
     ecoR !== "yest" && ecoR !== "last" && nxAll ? ` האירוע הבא: יום ${dow(dayOf(nxAll.t))}, ${dm(dayOf(nxAll.t))}, ${hm(nxAll.t)}.` : ""}</div>`;
   const body = !inR.length ? none : days.map(d => { const R = L.filter(e=>dayOf(e.t)===d);
@@ -3684,7 +3684,7 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-art],[data-vfs],[data-eday],[data-eimp],[data-ecw],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard],[data-fgmore]"); if(!t) return;
+  const t = e.target.closest("[data-art],[data-vfs],[data-ecr],[data-eimp],[data-eco],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard],[data-fgmore]"); if(!t) return;
   if (t.dataset.art){ articleSheet(t.dataset.art); }
   else if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
