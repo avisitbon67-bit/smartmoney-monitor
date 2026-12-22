@@ -259,7 +259,7 @@ const Core = (() => {
 
   function demo(today = dstr(new Date())) {
     const r = rng(41), pick = a => a[Math.floor(r() * a.length)], docs = { settings: { ...DEF, bal: 25000, onb: 1, demo: 1 }, setups: { list: SETUPS } };
-    const px = { NVDA: 182, TSLA: 412, AAPL: 268, AMD: 214, META: 655, PLTR: 178, AMZN: 226, MSFT: 482, COIN: 251, SPY: 681 }, ed = { s_break: [.52, 1.9], s_pull: [.56, 1.7], s_rev: [.33, 1.5], s_news: [.42, 1.6] };
+    const px = { NVDA: 182, TSLA: 412, AAPL: 268, AMD: 214, META: 655, PLTR: 178, AMZN: 226, MSFT: 482, COIN: 251, SPY: 681 }, ed = { s_break: [.6, 2.1], s_pull: [.66, 1.9], s_rev: [.4, 1.6], s_news: [.5, 1.8] };
     let id = 0;
     for (let back = 74; back >= 1; back--) {
       const day = addDays(today, -back), wd = toDate(day).getDay(); if (wd === 0 || wd === 6 || r() < .22) continue;
