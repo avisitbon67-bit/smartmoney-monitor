@@ -11,7 +11,7 @@ from quantbot.monitor.config import MonitorConfig               # noqa: E402
 from quantbot.monitor.db import MonitorStore                    # noqa: E402
 
 cfg = MonitorConfig(sec_user_agent=os.environ["SEC_USER_AGENT"].strip())
-cl, st, tot = make_client(cfg), MonitorStore(":memory:"), [0, 0]
+cl, st, tot = make_client(cfg), MonitorStore(":memory:"), [0, 0, 0, 0]
 import json                                                     # noqa: E402
 ct = {v["ticker"]: v for v in json.loads(cl._get("https://www.sec.gov/files/company_tickers.json")).values()}
 for s in sys.argv[1:]:
@@ -19,7 +19,8 @@ for s in sys.argv[1:]:
     for e in st.rows("SELECT * FROM co_events WHERE symbol=? AND status='wait' ORDER BY filed DESC LIMIT 4", (s,)):
         text = CE.filing_text(cl, e)
         o = CE.write_event(s, ct[s]["title"], e["filed"], text, os.environ["ANTHROPIC_API_KEY"].strip())
-        tot = [a + b for a, b in zip(tot, (o or {}).get("usage") or (0, 0))]
-        print(f"\n#### {s} {e['filed']} items {e['items']} -> {'NONE' if o is None else 'HIDE' if o.get('show') is False else o['k']}\nT: {(o or {}).get('t')}\nX: {(o or {}).get('x')}\nW: {(o or {}).get('w')}\nSRC: {' '.join(text.split())[:900]}")
+        tot = [a + b for a, b in zip(tot, (o or {}).get("usage") or (0, 0, 0, 0))]
+        print(f"\n#### {s} {e['filed']} items {e['items']} -> {'NONE' if o is None else 'HIDE' if o.get('show') is False else o['k']}\nT: {(o or {}).get('t')}\nX: {(o or {}).get('x')}\nW: {(o or {}).get('w')}\nSRC: {' '.join(text.split())[:350]}")
 print("tokens", tot)
-print("feed", CE.find_today(cl, st))
+got = CE.feed_ciks(cl._get(CE.FEED.format(0)))
+print("feed", len(got), list(got.items())[:3])
