@@ -1,0 +1,31 @@
+# Deploys the trading journal's broker connections to Supabase. Runs by itself when the function changes on main,
+# or from Actions > "Deploy brokers function (Supabase)" > Run workflow.
+# First run supabase/migrations/20261224000000_journal.sql once in the SQL Editor.
+# Needs one repository secret: SUPABASE_ACCESS_TOKEN.
+name: Deploy brokers function (Supabase)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["supabase/functions/brokers/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ secrets.SUPABASE_PROJECT_REF || 'xzdgzpgijnvzygcmsjly' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy
+        run: |
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::missing secret SUPABASE_ACCESS_TOKEN"; exit 1; }
+          npx -y supabase@latest functions deploy brokers --project-ref "$REF" --yes
+      - name: Check that a request without a session is refused
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "https://$REF.supabase.co/functions/v1/brokers" -H 'Content-Type: application/json' -d '{"action":"status"}')
+          echo "HTTP $code"; [ "$code" = 401 ]

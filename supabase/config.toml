@@ -9,3 +9,6 @@ verify_jwt = false   # Grow cannot send a Supabase token; the function checks it
 
 [functions.chart]
 verify_jwt = false   # public price data for the stock page chart; nothing about members
+
+[functions.brokers]
+verify_jwt = true    # broker connections of the trading journal; the function also checks who the member is
