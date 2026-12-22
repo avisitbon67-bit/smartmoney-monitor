@@ -45,7 +45,7 @@ struct MarketEntry: View {
 struct EventEntry: View {
     @Environment(\.colorScheme) var scheme
     let e: Entry
-    var body: some View { EventView(e: e.d.events(after: e.date).first, now: e.date, dark: scheme == .dark).ground(Palette(dark: scheme == .dark).bg).widgetURL(lordURL("econ")) }
+    var body: some View { EventView(e: e.d.events(after: e.date).first, now: e.date, dark: scheme == .dark, empty: e.d.updated == nil).ground(Palette(dark: scheme == .dark).bg).widgetURL(lordURL("econ")) }
 }
 
 struct MarketWidget: Widget {

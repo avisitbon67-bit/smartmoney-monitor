@@ -53,7 +53,7 @@ final class MarketClock {
         }
     }
 
-    String line(long now) { return OPEN.equals(kind) ? "נסגר ב-" + hhmm(at) : "וול סטריט נפתחת " + when(at, now, true); }
+    String line(long now) { return OPEN.equals(kind) ? "נסגר ב-" + hhmm(at) : "נפתח " + when(at, now, true); }
 
     static String hhmm(long t) { Calendar c = new GregorianCalendar(IL); c.setTimeInMillis(t); return String.format(Locale.US, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)); }
 

@@ -35,7 +35,7 @@ struct MarketClock {
     func line(_ now: Date) -> String {
         if kind == .open { return "נסגר ב-" + Self.hhmm(at) }
         let d = Self.day(at, now), t = "ב-" + Self.hhmm(at)
-        return "וול סטריט נפתחת " + (d == "היום" ? t : (d.hasPrefix("יום") ? "ב" + d : d == "מחר" ? d : "ב-" + d) + " " + t)
+        return "נפתח " + (d == "היום" ? t : (d.hasPrefix("יום") ? "ב" + d : d == "מחר" ? d : "ב-" + d) + " " + t)
     }
     static func hhmm(_ d: Date) -> String { let p = il.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", p.hour!, p.minute!) }
     /// "היום", "מחר", "יום שני" or "4.1", by the calendar day in Israel.
