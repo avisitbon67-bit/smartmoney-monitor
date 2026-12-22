@@ -1937,15 +1937,17 @@ function autoPos(c){                                    // where to crop: keep t
     if (free < 1) return 50;
     const t = document.createElement("canvas"); t.width = w; t.height = h;
     const x = t.getContext("2d", {willReadFrequently:true}); x.drawImage(c, 0, 0, w, h);
-    const px = x.getImageData(0, 0, w, h).data, sum = [0];
-    for (let r = 0; r < h; r++) { let n = 0;
-      for (let k = r*w*4, e = k + w*4; k < e; k += 4) if (Math.max(px[k], px[k+1], px[k+2]) - Math.min(px[k], px[k+1], px[k+2]) > 40) n++;
-      sum.push(sum[r] + n); }
+    const px = x.getImageData(0, 0, w, h).data, sum = [0], rows = new Array(h).fill(0);
+    const on = (c, r) => { const k = (r*w + c)*4; return Math.max(px[k], px[k+1], px[k+2]) - Math.min(px[k], px[k+1], px[k+2]) > 70; };
+    for (let c = 16; c < 164; c++) for (let r = 0, e; r < h; r = e + 1) { e = r; while (e < h && on(c, e)) e++;
+      if (e - r > 4) for (let q = r; q < e; q++) rows[q]++; }               // candles are tall; colored text and icons are not
+    for (let r = 0; r < h; r++) { let n = 0; for (let c = 16; c < 164; c++) if (on(c, r)) n++; if (n > 70) rows[r] += 3; }   // a full line
+    for (let r = 0; r < h; r++) sum.push(sum[r] + Math.min(rows[r], 3));    // capped: one candle matters as much as a full line
     const score = o => sum[o+win] - sum[o]; let best = 0;
     for (let o = 0; o <= free; o++) best = Math.max(best, score(o));
     if (!best) return 50;
-    let o = free; while (o > 0 && score(o) < best*0.97) o--;
-    if (o < free) o = Math.max(0, o - Math.round(win*0.04));
+    let o = free; while (o > 0 && score(o) < best*0.99) o--;
+    for (let k = Math.round(win*0.04); o < free && k > 0 && o > 0 && score(o-1) >= best*0.99; k--) o--;
     return Math.round(o/free*100);
   } catch(e) { return 50; }
 }
