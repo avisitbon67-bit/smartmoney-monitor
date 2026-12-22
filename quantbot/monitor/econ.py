@@ -165,7 +165,7 @@ def refresh_dates(state: dict, now: datetime, fetch) -> int:
     box = state.setdefault("dates", {})
     for src in S.DATE_SOURCES:
         old = box.get(src) or {}
-        if old.get("at") and now - _z(old["at"]) < timedelta(minutes=360 if old.get("ok") else 30):
+        if old.get("at") and now - _z(old["at"]) < timedelta(minutes=360 if old.get("ok") else 30 if old.get("ev") else 8):
             continue
         rec = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "ok": True}
         lo, hi = now - timedelta(days=16), now + timedelta(days=60)
