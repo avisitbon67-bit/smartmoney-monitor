@@ -42,3 +42,14 @@ def test_putcall_from_collected_ratios():
     assert _putcall_score(s).iloc[-1] == 100            # few puts = greed
     s = pd.Series([2.0] * 5, index=pd.bdate_range("2026-12-01", periods=5))
     assert _putcall_score(s).iloc[-1] == 0              # many puts = fear
+
+
+def test_trial_scoring_runs_and_stays_in_range():
+    import math
+    from quantbot.monitor.feargreed import fear_greed_trial
+    n = 400
+    fr = {"SPY": _frame([100 * math.exp(0.00001 * i * i) for i in range(n)]),
+          "^VIX": _frame([30 - i * 0.03 for i in range(n)]), "TLT": _frame([100.0 + (i % 7) for i in range(n)]),
+          "HYG": _frame([80 + (i % 5) for i in range(n)]), "LQD": _frame([95.0 + (i % 3) for i in range(n)])}
+    t = fear_greed_trial(FakeStore(fr))
+    assert 0 <= t["score"] <= 100 and all(0 <= v <= 100 for v in t["parts"].values())
