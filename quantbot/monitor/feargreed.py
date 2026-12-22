@@ -182,3 +182,51 @@ def fear_greed_trial(store, company_syms: list[str] | None = None) -> dict:
         return {}
     score = round(sum(out.values()) / len(out))
     return {"score": score, "label": label(score), "parts": out}
+
+
+# the junk-bond spread CNN uses: high-yield minus investment-grade effective yield (ICE BofA, via FRED)
+FRED_SERIES = {"hy": "BAMLH0A0HYM2EY", "ig": "BAMLC0A0CMEY"}
+
+
+def refresh_fred(store, key: str, get=None) -> int:
+    """Yields of both series into kv "fred_spread" {date: hy - ig}, at most every 6 hours."""
+    import requests
+    from datetime import datetime, timezone
+    get = get or requests.get
+    last = store.kv_get("fred_at", "")
+    now = datetime.now(timezone.utc)
+    if last and (now - datetime.fromisoformat(last)).total_seconds() < 6 * 3600:
+        return 0
+    obs = {}
+    for k, sid in FRED_SERIES.items():
+        r = get("https://api.stlouisfed.org/fred/series/observations",
+                params={"series_id": sid, "api_key": key, "file_type": "json", "observation_start": "2023-01-01"},
+                timeout=30)
+        r.raise_for_status()
+        obs[k] = {o["date"]: float(o["value"]) for o in r.json().get("observations", []) if o.get("value") not in (".", "", None)}
+    spread = {d: round(obs["hy"][d] - obs["ig"][d], 3) for d in obs["hy"] if d in obs["ig"]}
+    if spread:
+        store.kv_set("fred_spread", spread)
+        store.kv_set("fred_at", now.isoformat())
+    return len(spread)
+
+
+def trial_extras(store) -> dict:
+    """More trial scorings, logged only: junk from the real spread, and volatility against two years."""
+    import pandas as pd
+    out = {}
+    sp = store.kv_get("fred_spread", {}) or {}
+    if len(sp) > 100:
+        s = pd.Series({pd.Timestamp(k): v for k, v in sp.items()}).sort_index()
+        z = 100 - _z_score(s)                                  # a wide spread = fear
+        if z.notna().any():
+            out["junk_fred"] = round(float(z.dropna().iloc[-1]), 1)
+            out["spread"] = round(float(s.iloc[-1]), 2)
+    px = store.closes(["^VIX"])
+    if "^VIX" in px and len(px["^VIX"]) > 520:
+        vix = px["^VIX"]["close"]
+        v2 = 100 - _z_score(vix / vix.rolling(50).mean() - 1, window=504)
+        out["vol_2y"] = round(float(v2.dropna().iloc[-1]), 1)
+        lvl = 100 - _z_score(vix, window=504)                   # the VIX level itself against two years
+        out["vol_level"] = round(float(lvl.dropna().iloc[-1]), 1)
+    return out
