@@ -308,7 +308,7 @@ def cmd_cloud_run(args) -> int:
                 print(f"community: failed ({type(exc).__name__})")
             try:                                 # the morning brief: written once a day, then one line beside each figure that comes out
                 from . import morning
-                for ed in () if paused(store) else ("morning", "closing"):
+                for ed in () if paused(store) else morning.EDS:
                     print(f"{ed}: {morning.run_morning(store, parts['core'], (parts.get('events') or {}).get('events') or {}, ed=ed)}")
                 upload(sb, morning.files(store))
             except Exception as exc:  # noqa: BLE001

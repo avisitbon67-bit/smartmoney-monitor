@@ -192,7 +192,7 @@ class TestFacts(unittest.TestCase):
         msg, asked = run("morning", datetime(2026, 12, 23, 5, 50, tzinfo=U), CORE)
         self.assertTrue(msg.startswith("written"), msg)
         self.assertIn("עובדה מהעורך, המקור: S&P", asked[0])
-        self.assertEqual(sorted(M.files(st)), ["owner/closing.json", "owner/morning.json"])
+        self.assertEqual(sorted(M.files(st)), ["owner/briefs.json", "owner/closing.json", "owner/morning.json"])
 
     def test_prices_are_read_again_after_the_close(self):
         at = lambda h, m: datetime(2026, 12, 22, h, m, tzinfo=U)  # noqa: E731
