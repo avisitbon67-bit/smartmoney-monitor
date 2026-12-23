@@ -735,6 +735,17 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .mbw .res{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px;margin-top:4px}.mbw .res b{font-size:17px;font-weight:800;color:var(--ink)}.mbw .res .w{color:var(--sub);font-weight:700}
 .mbw .orx{font-size:14.5px;line-height:1.55;margin-top:3px;color:var(--text)}.mbw.out .tm{color:var(--sub)}
 .mbq{font-size:19px!important;font-weight:800;line-height:1.45!important;color:var(--ink)!important}
+.fxgo{all:unset;box-sizing:border-box;cursor:pointer;justify-self:start;align-self:flex-start;min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:12px;background:#fff;color:#0549de;font-weight:800;font-size:14px;border:1px solid #c9d8f2}
+.fxgo:focus-visible,.fxw button:focus-visible,.fxs:focus-visible,.fxx:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
+.fx form{display:grid;gap:12px;max-width:640px}.fxl{display:block;font-size:13.5px;font-weight:800;color:var(--ink)}
+.fxl textarea,.fxl input{display:block;width:100%;margin-top:6px;font:400 16px/1.5 inherit;font-family:inherit;color:var(--ink);background:#fff;border:1px solid #c9d8f2;border-radius:12px;padding:11px 12px}.fxl textarea{resize:vertical;min-height:104px}
+.fxh{display:flex;justify-content:space-between;gap:10px;margin:-6px 0 0;font-size:12.5px;color:var(--sub);font-weight:600}
+.fx2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.fxw{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.fxw button{all:unset;box-sizing:border-box;cursor:pointer;min-height:46px;display:grid;place-items:center;text-align:center;border-radius:12px;border:1px solid #c9d8f2;background:#fff;font-size:14px;font-weight:700;color:var(--ink)}.fxw button.on{background:#0549de;border-color:#0549de;color:#fff}
+.fxd{font-size:13px;font-weight:800;color:var(--sub);margin:14px 0 2px}.fxr{padding:12px 0;border-top:1px solid #bacbe16e}.fxr p{margin:0;font-size:15px;line-height:1.55;color:var(--text);overflow-wrap:anywhere}.fxr>b{display:block;margin-top:5px;font-size:15px;line-height:1.4;color:var(--ink)}
+.fxm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;font-size:12.5px;color:var(--sub);font-weight:600}.fxm a{color:#0549de}
+.fxs{all:unset;box-sizing:border-box;font-size:12.5px;font-weight:800;border-radius:8px;padding:6px 10px;background:#eef1f6;color:#44526a}.fxs.ok{cursor:pointer;background:#e3f6ec;color:#0b6b43}.fxs.bad{background:#fde9ec;color:#a8203a}
+.fxx{all:unset;cursor:pointer;margin-inline-start:auto;min-height:36px;display:inline-flex;align-items:center;font-weight:700;color:var(--sub);text-decoration:underline}.fxx.sure{color:#a8203a}
 html.a11y-contrast .mbc{background:#fff!important;border:2px solid #1a2440}html.a11y-contrast .mbc *{color:#000!important}
 html.a11y-contrast .abox{background:#fff!important;border-color:#1a2440!important}html.a11y-contrast .abox.ang h2,html.a11y-contrast .abox.ang p,html.a11y-contrast .abox.ang small{color:#000!important}
 @media (max-width:619px){.hometop .bbp .stage{--bh:112px;min-height:190px}}
@@ -1053,7 +1064,7 @@ const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_met
 let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, facts:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["קהילת המנויים וכתבי ה-AI",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -1141,7 +1152,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "morning" ? (OWNER ? "owner/morning.json" : "news/morning.json") : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
+const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "morning" || n === "closing" ? (OWNER ? "owner/" : "news/") + n + ".json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
 /* data files are kept on this device (per account) and shown at once; the fresh copy follows in the background */
 const DC = "lord-data-v1";
 let CUID = "anon";
@@ -1168,13 +1179,13 @@ async function part(name){
     const j = await sgetFast(MPATH(name), fresh => { P[name] = fresh; const t = tab; setTimeout(() => { if (t === tab && D) view(); }, 0); });
     if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
-    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "morning") return EMBED.morning || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "morning" || name === "closing") return EMBED[name] || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url, {cache:"no-cache"}); if (!r.ok) return null; P[name] = await r.json();   /* revalidate: GitHub Pages caches files for 10 minutes */ return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" || n === "morning" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" || n === "morning" || n === "closing" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -1310,6 +1321,7 @@ function moreSheet(lock){
   const ghtml = groups.filter(([,ks]) => ks.length).map(([t,ks]) => `<div class="mxt">${t}</div><div class="mxg">${ks.map(row).join("")}</div>`).join("");
   const acct = [have.has("account") ? row("account") : "",
     MEMBERS ? `<button data-goto="plans" role="menuitem">${ic(MX_IC.plans)}<span class="lb">מסלולים ומחירים</span>${cv}</button>` : "",
+    OWNER && MEMBERS ? `<button data-goto="facts" role="menuitem">${ic(IC.news)}<span class="lb">עובדות לכתבים</span>${cv}</button>` : "",
     OWNER && MEMBERS ? `<button data-journal="1" role="menuitem">${ic(IC.calc)}<span class="lb">יומן המסחר (בבדיקה)</span>${cv}</button>` : "",   // owner only until it is approved for members
     `<button data-tour="1" role="menuitem">${ic(MX_IC.tour)}<span class="lb">סיור באפליקציה</span>${cv}</button>`,
     have.has("more") ? row("more") : ""].join("");
@@ -1320,7 +1332,7 @@ const SOC_IC = {
   tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'};
 function tabs(){
   const el = $("#tabs");
-  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai") { el.hidden = true; return; }   // legal pages: no chips
+  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai" || tab === "facts") { el.hidden = true; return; }   // legal pages: no chips
   if (tab === "videos") {        // the videos section: the owner's social profiles instead of the sector chips
     const so = (D && D.social) || {};
     const links = [["instagram","Instagram", so.instagram && `https://www.instagram.com/${so.instagram}/`],
@@ -1356,7 +1368,7 @@ function render(){
 async function view(){
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
-              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView}[tab];
+              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView, facts:factsView}[tab];
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
@@ -1649,15 +1661,95 @@ function lazyPart(name){                       // a part the home screen shows: 
   if (!lazyPart.busy[name]) lazyPart.busy[name] = part(name).then(j => { lazyPart.busy[name] = null; if (j && tab === "overview" && D) view(); });
   return null;
 }
+/* ---------- העובדות שלי: the owner's fact desk ----------
+   A fact in the owner's own words and who reported it. The bot writes an article from each one within minutes, and uses them in the
+   closing report and in the next morning's brief (quantbot/monitor/facts.py). The link is a credit; nobody opens it. */
+const FX = {body:"", src:"", url:"", syms:"", during:null, msg:"", list:null, busy:false};
+const FX_SRC = ["הודעת החברה","דיווח ל-SEC","S&P Global Ratings","Moody's","Fitch","הפדרל ריזרב","CNBC","Reuters","Bloomberg","The Wall Street Journal"];
+function fxDuring(){ return FX.during == null ? mktState(new Date(ecoNow())).k !== "pre" : FX.during; }
+async function fxLoad(){
+  if (EMBED) { FX.list = EMBED.facts || []; return; }
+  const {data, error} = await sb.from("owner_facts").select("*").order("id", {ascending:false}).limit(80);
+  if (error) { FX.msg = /find the table|does not exist|schema cache/.test(error.message || "") ? "הטבלה עוד לא נוצרה ב-Supabase." : "הרשימה לא נטענה."; FX.list = FX.list || []; return; }
+  FX.list = data || [];
+}
+function fxRows(){
+  const L = FX.list || [], day = t => new Date(t).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}), today = day(ecoNow());
+  if (!L.length) return '<div class="empty">עוד לא הוספת עובדות.</div>';
+  let last = "";
+  return L.map(f => { const d = day(f.created_at), h = d !== last ? `<div class="fxd">${d === today ? "היום" : dm(d)}</div>` : ""; last = d;
+    const st = f.state === "done" ? `<button class="fxs ok" data-art="fact/${f.id}">הכתבה באוויר ←</button>` : f.state === "fail" ? '<span class="fxs bad">לא נכתבה כתבה</span>' : '<span class="fxs">מחכה לכתבים</span>';
+    return `${h}<div class="fxr"><p>${esc(f.body)}</p>${f.head ? `<b>${esc(f.head)}</b>` : ""}<div class="fxm"><span>${f.url ? `<a href="${esc(webUrl(f.url))}" target="_blank" rel="noopener">${esc(f.src)} ↗</a>` : esc(f.src)}${f.syms ? " · " + mbLtr(f.syms) : ""} · <span class="num">${mbHm(f.created_at)}</span></span>${st}<button class="fxx" data-fxdel="${f.id}" aria-label="מחיקת העובדה והכתבה">מחיקה</button></div></div>`; }).join("");
+}
+async function factsView(){
+  if (!((OWNER && MEMBERS) || (EMBED && EMBED.facts))) return `<section class="sec"><div class="empty">המסך פתוח רק לבעלי האפליקציה.</div></section>`;
+  if (!FX.list) await fxLoad();
+  const today = new Date(ecoNow()).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"});
+  const n = (FX.list || []).filter(f => new Date(f.created_at).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}) === today).length, dur = fxDuring();
+  return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות לכתבים<span class="r">${n} היום</span></div>
+    <form id="fxform" onsubmit="return false">
+      <label class="fxl">מה קרה? במילים שלך<textarea data-fx="body" rows="4" maxlength="500" placeholder="למשל: S&P הורידה את דירוג האשראי של אנבידיה מ-AA ל-AA-, עם תחזית שלילית">${esc(FX.body)}</textarea></label>
+      <p class="fxh"><span>עובדה בלבד. לא להדביק טקסט מהכתבה.</span><span class="num" id="fxc">${FX.body.length}/500</span></p>
+      <label class="fxl">ממי זה יצא?<input data-fx="src" list="fxsrc" maxlength="60" value="${esc(FX.src)}" placeholder="S&amp;P Global Ratings"></label><datalist id="fxsrc">${FX_SRC.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+      <p class="fxh"><span>החברה או הגוף שהודיעו. אתר חדשות רק אם זה גילוי שלו.</span></p>
+      <div class="fx2"><label class="fxl">סימול<input data-fx="syms" dir="ltr" maxlength="40" autocapitalize="characters" value="${esc(FX.syms)}" placeholder="NVDA"></label>
+      <label class="fxl">קישור למקור<input data-fx="url" dir="ltr" type="url" inputmode="url" maxlength="500" value="${esc(FX.url)}" placeholder="https://"></label></div>
+      <div class="fxl">מתי זה קרה?<div class="fxw" role="group" aria-label="מתי זה קרה"><button type="button" class="${dur ? "on" : ""}" aria-pressed="${dur}" data-fxw="1">לפני הסגירה האחרונה</button><button type="button" class="${dur ? "" : "on"}" aria-pressed="${!dur}" data-fxw="0">אחרי הסגירה</button></div></div>
+      <button type="button" class="btn lbtn" id="fxsend" ${FX.busy ? "disabled" : ""}>שליחה לכתבים</button><div class="edmsg" id="fxmsg" role="status">${esc(FX.msg)}</div>
+    </form></section>
+    <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">כתבה עולה תוך כמה דקות. אותן עובדות נכנסות גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
+}
+function fxCheck(){
+  const b = FX.body.trim(), u = FX.url.trim(), y = FX.syms.trim().toUpperCase();
+  if (b.length < 15) return "צריך לכתוב מה קרה, לפחות 15 תווים.";
+  if (FX.src.trim().length < 2) return "חסר ממי זה יצא. בלי מקור אין כתבה.";
+  if (u && !/^https?:\/\/\S+$/.test(u)) return "הקישור צריך להתחיל ב-https://";
+  if (y && !/^[A-Z., -]{1,40}$/.test(y)) return "סימול באותיות באנגלית, למשל NVDA.";
+  return "";
+}
+async function fxSend(){
+  const say = t => { FX.msg = t; const m = $("#fxmsg"); if (m) m.textContent = t; }, bad = fxCheck();
+  if (bad) { say(bad); return; }
+  if (FX.busy) return;
+  FX.busy = true; say("שולח…");
+  const row = {body:FX.body.trim(), src:FX.src.trim(), url:FX.url.trim(), syms:FX.syms.trim().toUpperCase(), during:fxDuring()};
+  try {
+    if (EMBED) EMBED.facts.unshift({...row, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", head:""});
+    else { const {error} = await sb.from("owner_facts").insert(row); if (error) throw error; }
+    FX.body = FX.url = FX.syms = ""; FX.during = null; FX.msg = "נשלח. אפשר להוסיף עוד אחת."; await fxLoad();
+  } catch(e) { FX.msg = "השליחה נכשלה. הטקסט נשאר כאן, אפשר לנסות שוב."; }
+  FX.busy = false; if (tab === "facts") view();
+}
+async function fxDel(b){
+  if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק גם את הכתבה?"; return; }
+  const id = +b.dataset.fxdel;
+  if (EMBED) EMBED.facts = EMBED.facts.filter(f => f.id !== id);
+  else { const {error} = await sb.from("owner_facts").delete().eq("id", id); if (error) { FX.msg = "המחיקה נכשלה."; view(); return; } }
+  await fxLoad(); view();
+}
+document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.fx; if (!k) return; FX[k] = e.target.value; const c = $("#fxc"); if (c && k === "body") c.textContent = FX.body.length + "/500"; });
+document.addEventListener("click", e => {
+  const w = e.target.closest("[data-fxw]"), d = e.target.closest("[data-fxdel]");
+  if (w) { FX.during = w.dataset.fxw === "1"; document.querySelectorAll("[data-fxw]").forEach(b => { b.classList.toggle("on", b === w); b.setAttribute("aria-pressed", String(b === w)); }); }
+  else if (d) fxDel(d);
+  else if (e.target.closest("#fxsend")) fxSend();
+});
+setInterval(async () => {                      // the state of what was sent, while the screen is open and nothing is being typed
+  if (tab !== "facts" || document.hidden || EMBED || !sb || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) return;
+  const was = JSON.stringify(FX.list); await fxLoad(); if (JSON.stringify(FX.list) !== was && tab === "facts") { delete P.news; view(); }
+}, 60000);
 /* ---------- סיכום הבוקר ----------
    Until the owner approves it (MORNING_LIVE in the bot) only the owner's account has it. The list "על מה לעקוב היום" takes
    each figure from the economic calendar by the event's id, so it fills up during the day on its own. */
-const mbOn = () => EMBED ? !!EMBED.morning : MEMBERS && (OWNER || (D.morning_live && LEVEL >= 1));
+const mbOn = () => EMBED ? !!(EMBED.morning || EMBED.closing) : MEMBERS && (OWNER || (D.morning_live && LEVEL >= 1));
 function mbGet(){
   if (!mbOn()) return null;
-  const b = EMBED ? EMBED.morning : lazyPart("morning");
-  return b && b.d === new Date(ecoNow()).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}) ? b : null;       // yesterday's brief is not shown
+  const get = n => EMBED ? EMBED[n] : lazyPart(n), m = get("morning"), c = get("closing");
+  const day = new Date(ecoNow()).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"});
+  const ok = [m && m.d === day ? m : null, c && c.session && ecoNow() < nextOpen(c.session, true) ? c : null].filter(Boolean);      // yesterday's brief is not shown
+  return ok.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] || null;                      // the later of the two: closing report at night, brief in the morning
 }
+const mbName = b => b.ed === "closing" ? "סיום המסחר" : "סיכום הבוקר";
 const mbHm = t => hhmm(new Date(t), "Asia/Jerusalem");
 function mbRows(b){
   const by = {}; for (const e of ((D && D.econ) || {}).events || []) by[e.id] = e;
@@ -1670,11 +1762,12 @@ function mbNext(b){                              // the card's last line: the la
   if (done) return `<span class="mbd">יצא</span><span>${esc(done.he)}: <b>${mbLtr(done.a)}</b>${next ? ` · הבא ב-${mbHm(next.t)}` : ""}</span>`;
   return next ? `<b class="num">${mbHm(next.t)}</b><span>${esc(next.q)}</span>` : "";
 }
+const factBtn = () => (OWNER && MEMBERS) || (EMBED && EMBED.facts) ? `<button class="fxgo" data-goto="facts">+ עובדה לכתבים</button>` : "";
 function morningCard(){
-  const b = mbGet(); if (!b) return "";
+  const b = mbGet(); if (!b) return factBtn();
   const n = mbNext(b);
-  return `<button class="mbc" data-morning="1"><span class="mbk"><span>סיכום הבוקר</span><span>אורי, כתב AI · <span class="num">${mbHm(b.at)}</span></span></span>
-    <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">לסיכום המלא ←</span></button>`;
+  return `<button class="mbc" data-morning="1"><span class="mbk"><span>${mbName(b)}</span><span>אורי, כתב AI · <span class="num">${mbHm(b.at)}</span></span></span>
+    <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">${b.ed === "closing" ? "לכתבה המלאה" : "לסיכום המלא"} ←</span></button>${factBtn()}`;
 }
 const mbList = b => mbRows(b).map(r => `<div class="mbw${r.out ? " out" : ""}"><span class="tm num">${mbHm(r.t)}</span><span class="ev">${impBars(r.imp)}${esc(r.he)}</span><span class="qq">${esc(r.q)}</span>
     <span class="res">${r.a ? `<span>יצא <b>${mbLtr(r.a)}</b></span>` : `<span class="w">${r.out ? "ממתין לנתון" : "עוד לא פורסם"}</span>`}${r.p ? `<span class="w">קודם ${mbLtr(r.p)}</span>` : ""}</span>${r.x ? `<span class="orx"><b>אורי:</b> ${esc(r.x)}</span>` : ""}</div>`).join("");
@@ -1686,22 +1779,22 @@ function morningSheet(){
   const tk = s => `<button class="ntk" data-full="${esc(s)}">${esc(s)}</button>`, nm = s => esc(((D.companies || {})[s] || {}).title || "");
   const T = A => (A || []).map(x => `<span class="i">${tk(x.s)}${mbPc(x.pc)}</span>`).join("");          // each symbol opens the company's page
   const ln = x => x && x.url && webUrl(x.url) !== "#" ? `<a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)} ↗</a>` : esc((x && x.src) || "");
-  const dl = [["סגירה", L(f.idx, "n")], ["עלו", T(f.up)], ["ירדו", T(f.dn)], ["סקטורים", L(f.sec, "n")]].filter(r => r[1]);
+  const dl = [["סגירה", b.ed === "closing" ? "" : L(f.idx, "n")], ["עלו", T(f.up)], ["ירדו", T(f.dn)], ["סקטורים", L(f.sec, "n")]].filter(r => r[1]);
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-      <div><h2 style="direction:rtl">סיכום הבוקר</h2><div class="sub" style="font-size:13px"><span class="num">${dm(b.d)} ${mbHm(b.at)}</span></div></div></div>
+      <div><h2 style="direction:rtl">${mbName(b)}</h2><div class="sub" style="font-size:13px"><span class="num">${dm(b.d)} ${mbHm(b.at)}</span></div></div></div>
     <article class="artp mbrief"><h1>${esc(b.h)}</h1><span class="aby"><b>אורי</b><i>כתב AI</i><span>מאקרו וריבית</span></span>
-      <div class="mbf" role="group" aria-label="החוזים בזמן כתיבת הסיכום">${(f.fut || []).map(x => `<div><small>${esc(x.n)}</small><b>${mbPc(x.pc)}</b></div>`).join("")}</div>
-      <p class="mbs">החוזים העתידיים נכון ל-${mbHm(b.at)}. המחיר העדכני במסך הבית.</p>
+      <div class="mbf" role="group" aria-label="${b.ed === "closing" ? "הסגירה בוול סטריט" : "החוזים בזמן כתיבת הסיכום"}">${((b.ed === "closing" ? f.idx : f.fut) || []).map(x => `<div><small>${esc(x.n)}</small><b>${mbPc(x.pc)}</b></div>`).join("")}</div>
+      <p class="mbs">${b.ed === "closing" ? "השינוי ביום המסחר, לפי מחירי הסגירה." : `החוזים העתידיים נכון ל-${mbHm(b.at)}. המחיר העדכני במסך הבית.`}</p>
       <section class="abox"><h2>מה קרה ${esc(f.word || "אתמול")}</h2><dl class="mbm">${dl.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("")}</dl><p>${esc(b.y)}</p>
-        <p class="mbs">${b.cause ? "המקור: " + ln(b.cause) : "במקורות הרשמיים לא מצאנו סיבה ברורה לתנועה."}</p></section>
+        <p class="mbs">${b.cause ? "המקור: " + ln(b.cause) : "במקורות שלנו לא מצאנו סיבה ברורה לתנועה."}</p></section>
       <section class="abox ang"><small>הזווית של אורי</small><h2>${esc(b.ori.t)}</h2><p>${esc(b.ori.x)}</p></section>
       <section class="abox"><p class="mbs" style="margin:0 0 3px">הזווית של ${esc(b.desk.w)}, כתב AI · ${esc(b.desk.b)}</p><h2>${esc(b.desk.t)}</h2><p>${esc(b.desk.x)}</p></section>
       <section class="abox"><h2>צוואר הבקבוק ${tk(b.bw.s)}</h2><p>${esc(b.bw.x)}</p>${b.bw.num ? `<p class="mbs">${esc(b.bw.num)}. מתוך הדיווח ל-SEC.</p>` : ""}</section>
-      ${(b.focus || []).length ? `<section class="abox"><h2>חברות במוקד היום</h2>${b.focus.map(x => `<div class="mbx"><div class="an">${tk(x.s)}<span>${nm(x.s)}</span>${x.pc != null ? `<span style="font-size:13px">${esc(f.word || "")} ${mbPc(x.pc)}</span>` : ""}</div><p>${esc(x.why)}</p>
+      ${(b.focus || []).length ? `<section class="abox"><h2>חברות במוקד</h2>${b.focus.map(x => `<div class="mbx"><div class="an">${tk(x.s)}<span>${nm(x.s)}</span>${x.pc != null ? `<span style="font-size:13px">${esc(f.word || "")} ${mbPc(x.pc)}</span>` : ""}</div><p>${esc(x.why)}</p>
         <p class="mbs">${[x.num ? esc(x.num) : "", x.src ? "מקור: " + ln(x) : ""].filter(Boolean).join(" · ")}</p></div>`).join("")}</section>` : ""}
-      ${(b.watch || []).length ? `<section class="abox"><h2>⏰ על מה לעקוב היום</h2><p class="mbs" style="margin-bottom:6px">שעון ישראל. כשהנתון יוצא, הוא מופיע כאן ליד השאלה.</p><div id="mblist">${mbList(b)}</div></section>` : ""}
-      <section class="abox"><h2>השאלה של היום</h2><p class="mbq">${esc(b.q)}</p></section>
+      ${(b.watch || []).length ? `<section class="abox"><h2>⏰ על מה לעקוב ${esc(b.next || "היום")}</h2><p class="mbs" style="margin-bottom:6px">שעון ישראל. כשהנתון יוצא, הוא מופיע כאן ליד השאלה.</p><div id="mblist">${mbList(b)}</div></section>` : ""}
+      <section class="abox"><h2>${b.ed === "closing" ? "השאלה הפתוחה" : "השאלה של היום"}</h2><p class="mbq">${esc(b.q)}</p></section>
       <section class="abox"><h2>מה יוכיח שטעינו</h2><p>${esc(b.wrong)}</p></section>
       <p class="cred">נכתב ב-AI. דעה ופרשנות בלבד, לא ייעוץ השקעות ולא המלצה לקנות או למכור. ייתכנו טעויות.</p>
     </article><div style="height:40px"></div>`;
@@ -1710,9 +1803,9 @@ function morningSheet(){
 }
 /* a figure came out: fill it in where the reader is, without moving the page */
 function mbLive(){
-  const b = D && (EMBED ? EMBED.morning : P.morning); if (!b || !mbGet()) return;
+  if (!D || (!EMBED && !P.morning && !P.closing)) return; const b = mbGet(); if (!b) return;
   const l = $("#mblist"); if (l) { const h = mbList(b); if (l.dataset.h !== h) { l.innerHTML = h; l.dataset.h = h; } }
-  const c = document.querySelector(".mbc"); if (c) c.outerHTML = morningCard();
+  const c = document.querySelector(".mbc"); if (c) { const g = document.querySelector(".fxgo"); if (g) g.remove(); c.outerHTML = morningCard(); }
 }
 function newsFeed(){
   const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות<span class="r">${agoSpan("news")}<span class="live"><i aria-hidden="true"></i>חי</span></span></div>`;
@@ -1746,17 +1839,17 @@ async function freshParts(names){
     P[n] = j; changed = true;
   }
   if (!changed) return;
-  if (names.length === 1 && names[0] === "morning") { if (document.querySelector(".mbc")) mbLive(); else if (tab === "overview" && !$("#drawer").classList.contains("open")) view(); return; }
+  if (names.length === 1 && (names[0] === "morning" || names[0] === "closing")) { if (document.querySelector(".mbc")) mbLive(); else if (tab === "overview" && !$("#drawer").classList.contains("open")) view(); return; }
   if ($("#drawer").classList.contains("open") || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) return;
   if (tab === "overview" && names.length === 1 && names[0] === "news") { const s = document.querySelector(".nfeed"); if (s) { s.outerHTML = newsFeed(); return; } }
   view();
 }
 function freshTick(){
   if (document.hidden) return;
-  const old = Object.keys(P).filter(n => { if (n === "news" || n === "morning" || n.startsWith("px/") || n === "search" || n === "course") return false;
+  const old = Object.keys(P).filter(n => { if (n === "news" || n === "morning" || n === "closing" || n.startsWith("px/") || n === "search" || n === "course") return false;
     if (!partAt[n]) { partAt[n] = Date.now(); return false; }                  // just loaded: its 10 minutes start now
     return Date.now() - partAt[n] > 10 * 60000; });
-  freshParts(["news"]).then(() => freshParts(["morning"])).then(() => { mbLive(); return old.length && freshParts(old); });
+  freshParts(["news"]).then(() => freshParts(["morning"])).then(() => freshParts(["closing"])).then(() => { mbLive(); return old.length && freshParts(old); });
 }
 setInterval(freshTick, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) freshTick(); });
