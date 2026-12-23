@@ -1,7 +1,7 @@
 -- The owner's control panel: switches the bot reads, a message to all phones, hidden articles, and the members' list.
 -- Everything here answers only to the owner's account; members who pay for real are never changed from the panel.
 create table if not exists public.admin_settings (
-  key text primary key check (key in ('briefs_live', 'telegram', 'articles_day', 'events_day', 'paused', 'banner', 'writers', 'prices')),
+  key text primary key check (key in ('briefs_live', 'telegram', 'articles_day', 'events_day', 'brief_hours', 'paused', 'banner', 'writers', 'prices')),
   value jsonb not null check (length(value::text) <= 150000),
   updated_at timestamptz not null default now()
 );

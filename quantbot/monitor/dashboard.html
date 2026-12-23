@@ -730,6 +730,7 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .mbm dd{display:flex;flex-wrap:wrap;gap:0 14px}.mbm dd .ntk{padding:7px 12px;font-size:13px}.mbm dd span.i{display:inline-flex;align-items:center;min-height:32px;gap:6px;white-space:nowrap}
 .artp .mbs{font-size:13px;line-height:1.5;color:var(--sub);margin:2px 0 0}.artp .mbs a{color:#0549de;font-weight:700}
 .mbx{padding:12px 0;border-top:1px solid #bacbe16e}.mbx:first-of-type{border-top:0;padding-top:4px}.mbx .an{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;flex-wrap:wrap}.artp .mbx p{font-size:15px;line-height:1.65;margin:4px 0 0}
+#navt{position:fixed;z-index:9999;inset-inline:16px;bottom:96px;margin:auto;width:fit-content;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:#0a2d6b;color:#fff;font-size:14.5px;font-weight:700;text-align:center}#navt[hidden]{display:none}#jrnl{display:block;width:100%;border:0;border-radius:18px;background:transparent}body.jr .legal,body.jr .cmfab,body.jr .a11yfab,body.jr #mkt{display:none!important}body.jr .wrap{padding-bottom:0}
 .mbu{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid #bacbe16e}.mbu:first-of-type{border-top:0}.mbu .tm{font-size:15px;font-weight:800;color:#0549de}.mbu p{margin:0 0 4px;font-size:15.5px;line-height:1.55}.mbu .res{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13.5px;font-weight:700;color:var(--sub)}.nhot{display:inline-block;margin-inline-end:6px;font-size:11.5px;font-weight:800;color:#fff;background:#b3261e;border-radius:6px;padding:1px 7px}.nrow.pin{width:100%;box-sizing:border-box}.nrow.pin .nt{background:#0a2d6b;color:#fff}.nrow.pin .nb small{direction:rtl}.mbtag{display:inline-block;margin-bottom:6px;font-size:12.5px;font-weight:800;color:#fff;background:#0a2d6b;border-radius:8px;padding:3px 9px}
 .mbw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:12px 0;border-top:1px solid #bacbe16e}.mbw:first-child{border-top:0}
 .mbw .tm{grid-row:span 4;font-size:15px;font-weight:800;color:#0549de}.mbw .ev{font-size:13px;font-weight:700;color:var(--sub);line-height:1.45}.mbw .qq{font-size:15.5px;font-weight:700;line-height:1.5;color:var(--ink)}
@@ -1097,8 +1098,8 @@ const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_met
 let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, facts:0, admin:0, help:0, opinions:1, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
-const hashOk = h => h === "admin" || h === "help" || SECTIONS.some(([k]) => k === h);      // notifications open these
+const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, facts:0, admin:0, help:0, journal:0, opinions:1, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
+const hashOk = h => h === "admin" || h === "journal" || h === "help" || SECTIONS.some(([k]) => k === h);      // notifications open these
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["קהילת המנויים וכתבי ה-AI",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -1371,7 +1372,7 @@ const SOC_IC = {
   tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'};
 function tabs(){
   const el = $("#tabs");
-  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai" || tab === "facts" || tab === "admin" || tab === "help" || tab === "opinions") { el.hidden = true; return; }   // legal pages: no chips
+  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai" || tab === "facts" || tab === "admin" || tab === "help" || tab === "journal" || tab === "opinions") { el.hidden = true; return; }   // legal pages: no chips
   if (tab === "videos") {        // the videos section: the owner's social profiles instead of the sector chips
     const so = (D && D.social) || {};
     const links = [["instagram","Instagram", so.instagram && `https://www.instagram.com/${so.instagram}/`],
@@ -1405,9 +1406,11 @@ function render(){
   rail(); tabs(); mkt(); view(); cmBadge(); cmSync().catch(() => {});
 }
 async function view(){
+  navSync(); document.body.classList.toggle("jr", tab === "journal");
+  if (tab === "journal" && $("#jrnl")) return;                  // the journal keeps its own state; a refresh of the data does not touch it
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
-              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView, facts:factsView, opinions:opinionsView, admin:adminView, help:helpView}[tab];
+              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView, facts:factsView, opinions:opinionsView, admin:adminView, help:helpView, journal:journalView}[tab];
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
@@ -1799,7 +1802,7 @@ async function adLoad(){
     AD[k] = k === "set" ? Object.fromEntries(data.map(x => [x.key, x.value])) : k === "hid" ? new Set(data.map(x => x.key)) : k === "eds" ? Object.fromEntries(data.map(x => [x.key, x])) : data; });
 }
 const adP = () => P.admin || (EMBED && EMBED.admin) || {};
-const adNow = () => ({briefs_live:false, telegram:true, articles_day:20, events_day:20, paused:false, ...(adP().settings || {}), ...(AD.set || {})});
+const adNow = () => ({briefs_live:false, telegram:true, articles_day:20, events_day:20, brief_hours:2, paused:false, ...(adP().settings || {}), ...(AD.set || {})});
 const adTile = (n, l, x) => `<div class="adt"><b class="num">${n}</b><span>${l}</span>${x ? `<small>${x}</small>` : ""}</div>`;
 const adOff = () => AD.busy ? "disabled" : "";
 const adFld = (scope, k, l, v, o = {}) => `<label class="fxl">${l}${o.rows ? `<textarea data-${scope}="${k}" rows="${o.rows}" maxlength="${o.max || 900}" placeholder="${esc(o.ph || "")}">${esc(v || "")}</textarea>` : `<input data-${scope}="${k}" type="${o.type || "text"}" ${o.type === "number" ? 'inputmode="numeric"' : ""} maxlength="${o.max || 110}" value="${esc(v == null ? "" : v)}" placeholder="${esc(o.ph || "")}" ${o.x || ""}>`}</label>`;
@@ -1908,13 +1911,13 @@ function adMoney(){
 }
 function adSet(){
   const v = adNow(), sw = (k, l, x) => `<div class="adr"><div><b id="l-${k}">${l}</b><small>${x}</small></div><button class="adsw" role="switch" aria-checked="${!!v[k]}" aria-labelledby="l-${k}" data-adset="${k}" ${adOff()}><i></i></button></div>`;
-  const nm = (k, l, x) => `<div class="adr"><div><b>${l}</b><small>${x}</small></div><div class="adn"><button data-adnum="${k}" data-d="-5" aria-label="פחות" ${v[k] <= 0 || AD.busy ? "disabled" : ""}>−</button><b class="num">${v[k]}</b><button data-adnum="${k}" data-d="5" aria-label="יותר" ${v[k] >= 60 || AD.busy ? "disabled" : ""}>+</button></div></div>`;
+  const nm = (k, l, x, d = 5, lo = 0, hi = 60) => `<div class="adr"><div><b>${l}</b><small>${x}</small></div><div class="adn"><button data-adnum="${k}" data-d="${-d}" aria-label="פחות" ${v[k] <= lo || AD.busy ? "disabled" : ""}>−</button><b class="num">${v[k]}</b><button data-adnum="${k}" data-d="${d}" aria-label="יותר" ${v[k] >= hi || AD.busy ? "disabled" : ""}>+</button></div></div>`;
   const b = AD.bn = AD.bn || {text:"", kind:"info", until:"", ...(v.banner || {})};
   return `<div class="adstop${v.paused ? "" : " go"}"><b>${v.paused ? "הפרסום עצור" : "עצירת פרסום"}</b><span>${v.paused ? "שום כתבה, סיכום או התראה חדשים לא יוצאים." : "עוצר כתבות, סיכומים, הודעות של הכתבים והתראות חדשות. המחירים ממשיכים להתעדכן, ומה שכבר פורסם נשאר."}</span><button data-adset="paused" ${adOff()}>${v.paused ? "להמשיך לפרסם" : AD.sure === "stop" ? "כן, לעצור עכשיו" : "לעצור הכול"}</button></div>
     <h3 class="adh">פס הודעה בראש האפליקציה</h3><form class="fx" onsubmit="return false">${adFld("adb", "text", "מה לכתוב?", b.text, {rows:2, max:140, ph:"למשל: יש תקלה במחירים, אנחנו מטפלים"})}<div class="adf">${adSel("adb", "kind", "סוג", b.kind, [["info","הודעה"],["warn","תקלה"],["sale","מבצע"]])}${adFld("adb", "until", "עד מתי (לא חובה)", b.until, {type:"datetime-local"})}</div>
     <div class="adb"><button type="button" id="adban" ${adOff()}>להציג לכולם</button>${v.banner && v.banner.text ? `<button type="button" class="g" id="adunban" ${adOff()}>להוריד את הפס</button>` : ""}</div></form>
     <h3 class="adh">תוכן</h3>${sw("briefs_live", "סיכומים למנויים", "סיכום הבוקר וסיום המסחר. כבוי: רק אתה רואה אותם")}${sw("telegram", "חדשות מהטלגרם", "כבוי: נשארות רק הכתבות מהעובדות שלך והדעות")}
-    ${nm("articles_day", "כתבות מהטלגרם ביום", "הכתבות מהעובדות שלך לא נספרות כאן")}${nm("events_day", "דיווחי חברות ביום", "אירועים אחרונים בעמוד המניה")}
+    ${nm("articles_day", "כתבות מהטלגרם ביום", "הכתבות מהעובדות שלך לא נספרות כאן")}${nm("events_day", "דיווחי חברות ביום", "אירועים אחרונים בעמוד המניה")}${nm("brief_hours", "כמה שעות סיכום נשאר למעלה", "אחר כך הידיעה הכי חזקה עולה במקומו, עד הסיכום הבא", 1, 1, 9)}
     <p class="mbs">הפס מופיע מיד. שאר השינויים נכנסים לתוקף בריצה הבאה של הבוט, תוך כמה דקות.</p>`;
 }
 async function adminView(){
@@ -2075,7 +2078,15 @@ function mbAll(){                                // the editions of now, the new
   return [same(m) ? m : null, same(o) ? o : null, on ? c : null].filter(Boolean).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 const mbGet = () => mbAll()[0] || null;
-const mbPins = () => mbAll().slice(1).filter(b => !b.stub);      // left the top: pinned over the alerts and the news
+/* between the briefs: a brief holds the top for a few hours (the owner's number), then the strongest story of the moment does, until the
+   next brief. The closing report holds the night, until 10:00 in Israel. No strong story: the brief stays */
+function topStory(){
+  const b = mbGet(); if (!b || b.stub || (GATE && LEVEL < 1)) return null;
+  const at = Date.parse(b.at), now = ecoNow(), h = +(D.brief_hours || 2);
+  if (b.ed === "closing" ? now - at < 9*36e5 || +new Date(now).toLocaleString("en-GB",{timeZone:"Asia/Jerusalem", hour:"2-digit", hour12:false}) < 10 : now - at < h*36e5) return null;
+  const p = lazyPart("news"), k = ((p && p.hot) || [])[0]; return (k && p.news.find(x => x.id === k && x.art)) || null;
+}
+const mbPins = () => mbAll().slice(topStory() ? 0 : 1).filter(b => !b.stub);      // left the top: pinned over the alerts and the news
 const pinRows = () => mbPins().map(b => `<button class="nrow pin" data-brief="${esc(mbKey(b))}"><span class="nt">נעוץ</span><span class="nb"><b>${esc(b.h)}</b><small>${mbName(b)} · ${newsTime(b.at)}</small></span></button>`).join("");
 const mbName = b => ({closing:"סיום המסחר", opening:"פתיחת המסחר"})[b.ed] || "סיכום הבוקר";
 let mbSel = null;                                // which edition is open: its key, or null for the one at the top
@@ -2107,6 +2118,9 @@ function mbMoves(b){
 }
 function morningCard(){
   const b = mbGet(); if (!b) return factBtn();
+  const s = topStory();
+  if (s) return `<button class="mbc" data-art="${esc(s.id)}"><span class="mbk"><span>הידיעה החמה</span><span>${esc(s.art.w)}, כתב AI · <span class="num">${newsTime(s.ts)}</span></span></span>
+    <h2>${esc(s.h)}</h2>${s.art.lead ? `<span class="mbn"><span>${esc(s.art.lead)}</span></span>` : ""}<span class="mbgo">לכתבה המלאה ←</span></button>${factBtn()}`;
   const n = mbNext(b);
   return `<button class="mbc" data-morning="1"><span class="mbk"><span>${mbName(b)}</span><span>${b.stub ? "" : "אורי, כתב AI · "}<span class="num">${mbHm(mbStamp(b))}</span></span></span>
     <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">${b.stub ? "למה שמחכה היום" : b.ed ? b.ed === "morning" ? "לסיכום המלא" : "לכתבה המלאה" : "לסיכום המלא"} ←</span></button>${factBtn()}`;
@@ -2156,7 +2170,7 @@ function newsFeed(){
     return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${H.map(x => `<button class="nrow tease" data-teaser="${esc(x.id || "")}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.h)}</b></span></button>`).join("")}</div>
       ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בזמן אמת, בעברית")}</section>`;
   }
-  const p = lazyPart("news"), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(Boolean), N = hot.concat(((p && p.news) || []).filter(x => !hot.includes(x)));      // the most talked-about first
+  const p = lazyPart("news"), up = topStory(), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(x => x && x !== up), N = hot.concat(((p && p.news) || []).filter(x => !hot.includes(x) && x !== up));      // the most talked-about first
   const body = !p ? '<div class="empty">טוען…</div>' : !N.length ? '<div class="empty">אין ידיעות עדיין</div>' :
     N.slice(0, 8 + hot.length).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
       const tk = (x.tk||[]).slice(0,3), mine = tk.some(t => D.companies && D.companies[t]);
@@ -4268,8 +4282,61 @@ async function drawer(sym, ctx){
 }
 function closeDrawer(fromPop){ const dr=$("#drawer"); if (!dr.classList.contains("open")) return;
   if (mbBack != null) { const y = mbBack; mbBack = null; if (mbCur()) { if (fromPop) history.pushState({drawer:"morning"}, ""); morningSheet(); dr.scrollTop = y; return; } }
-  dr.classList.remove("open"); dr.querySelectorAll("iframe").forEach(f=>f.remove()); /* stop a playing video */ if (!fromPop && history.state && history.state.drawer) history.back(); }
-window.addEventListener("popstate", ()=>closeDrawer(true));        // Android back button closes the company page
+  dr.classList.remove("open"); dr.querySelectorAll("iframe").forEach(f=>f.remove()); /* stop a playing video */ if (!fromPop && navKey() === NAV.key && history.state && history.state.drawer) history.back(); }
+/* ---------- the phone's back button ----------
+   Every screen is an entry in the browser's history, so back returns to the one before it, where the reader stood. An open window (article,
+   company, menu, community) is closed first. From the first screen back asks once more before it leaves the app.
+   The browser skips entries that were added without a touch, so the first one is added with the first tap (navArm). */
+const NAV = {key:null, y:0, armed:false, pop:false};
+try { history.scrollRestoration = "manual"; } catch(e) {}
+let JV = "home";                                 // the screen inside the trading journal
+function navKey(){ return tab === "admin" ? "admin|" + AD.t : tab === "journal" ? "journal|" + JV : tab; }
+function navArm(){ if (NAV.armed || NAV.key == null) return; NAV.armed = true; history.replaceState({k:"overview", root:1}, ""); history.pushState({k:NAV.key}, ""); }
+function navSync(){
+  const k = navKey(); if (NAV.key == null || NAV.pop) { NAV.key = k; return; }
+  if (k === NAV.key) return;
+  const s = history.state || {}, touch = !navigator.userActivation || navigator.userActivation.isActive;
+  if (s.drawer || !NAV.armed || !touch) { if (NAV.armed) history.replaceState({k}, ""); }
+  else { history.replaceState({...s, y:NAV.y}, ""); history.pushState({k}, ""); }
+  NAV.key = k;
+}
+document.addEventListener("click", () => { NAV.y = scrollY; navArm(); }, true);
+function closeOver(){                            // a window that has no entry of its own
+  if (!$("#sheet").hidden) { $("#sheet").hidden = true; return true; }
+  if (CM.open) { cmToggle(false); return true; }
+  if (document.getElementById("pfm")) { pmClose(); return true; }
+  if (!$("#a11yp").hidden) { a11yPanel(false); return true; }
+  if (TR) { tourEnd(); return true; }
+  if ($("#q").classList.contains("open")) { $("#q").classList.remove("open"); $("#q").value = ""; q = ""; $("#qres").hidden = true; return true; }
+  const j = $("#jrnl"); try { return !!(tab === "journal" && j && j.contentWindow.__jback()); } catch(e) { return false; }
+}
+function navToast(t){ let el = $("#navt"); if (!el) { el = document.createElement("div"); el.id = "navt"; el.setAttribute("role", "status"); document.body.append(el); } el.textContent = t; el.hidden = false; clearTimeout(navToast.t); navToast.t = setTimeout(() => { el.hidden = true; }, 2500); }
+window.addEventListener("popstate", async e => {
+  const s = e.state || {}, open = $("#drawer").classList.contains("open");
+  if (closeOver()) { history.pushState(open ? {drawer:"back"} : {k:NAV.key}, ""); return; }
+  if (open) { closeDrawer(true); return; }
+  if (s.root) { NAV.armed = false; navToast("לחיצה נוספת על חזרה תסגור את האפליקציה"); }      // the next tap adds the first entry again
+  if (!s.k) return;
+  if (s.k === NAV.key) return;
+  const [t, sub] = s.k.split("|"), same = tab === "journal" && t === "journal";
+  tab = t; if (t === "admin") Object.assign(AD, {t:sub, msg:"", sure:"", ed:null, dk:null, pr:null, bn:null}); if (t === "journal") JV = sub;
+  authMsg = null; NAV.pop = true; if (same) { try { $("#jrnl").contentWindow.__jgo(sub); } catch(_) {} }
+  if (D) { rail(); tabs(); mkt(); const v = view(); NAV.pop = false; await v; scrollTo({top:s.y || 0, behavior:"instant"}); } else NAV.pop = false;
+});
+/* ---------- יומן המסחר, inside the app ----------
+   The journal's page runs in the space between the app's header and its menu; it hides its own header (journal/index.html, html.in) and
+   tells the app which of its screens is open, so that back works there too. */
+window.__jnav = v => { navArm(); JV = v; NAV.y = 0; navSync(); };
+function journalView(){
+  if (!((OWNER && MEMBERS) || (EMBED && EMBED.journal))) return `<section class="sec"><div class="empty">היומן עוד לא פתוח.</div></section>`;
+  requestAnimationFrame(jrFit);
+  return `<iframe id="jrnl" title="יומן המסחר" allow="clipboard-write" ${EMBED ? `srcdoc="${esc(EMBED.journal)}"` : `src="journal/?in=1#${esc(JV)}"`}></iframe>`;
+}
+function jrFit(){
+  const f = $("#jrnl"); if (!f) return; const r = $("#rail"), low = r && getComputedStyle(r).position === "fixed" && r.getBoundingClientRect().width > innerWidth * .6 ? r.offsetHeight : 12;
+  f.style.height = Math.max(320, innerHeight - (f.getBoundingClientRect().top + scrollY) - low) + "px";
+}
+addEventListener("resize", jrFit);
 
 /* ---------- events ---------- */
 document.addEventListener("click", e=>{
@@ -4821,7 +4888,7 @@ function tourPlace(){
   b.style.left = x + "px"; b.style.top = Math.max(m, y) + "px";
 }
 document.addEventListener("click", e => {
-  if (e.target.closest("[data-journal]")) { location.href = "journal/"; return; }
+  if (e.target.closest("[data-journal]")) { $("#sheet").hidden = true; tab = "journal"; JV = "home"; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); scrollTo(0, 0); view(); return; }
   if (e.target.closest("[data-tour]")) { tourStart(true); return; }
   const t = e.target.closest("[data-tourx]"); if (!t || !TR) return;
   const a = t.dataset.tourx;

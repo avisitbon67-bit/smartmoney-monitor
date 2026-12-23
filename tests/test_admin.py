@@ -31,7 +31,7 @@ class TestAdmin(unittest.TestCase):
         st = MonitorStore(":memory:")
         self.assertEqual((A.setting(st, "briefs_live"), A.setting(st, "telegram"), A.setting(st, "articles_day")), (False, True, 20))
         rows = [{"key": "briefs_live", "value": True}, {"key": "articles_day", "value": 900}, {"key": "telegram", "value": "no"}, {"key": "x", "value": 1}]
-        self.assertEqual(A.load(CFG, st, Rest(admin_settings=rows, hidden_articles=[{"key": "a/1"}])), {"briefs_live": True, "telegram": True, "articles_day": 60, "events_day": 20, "paused": False})
+        self.assertEqual(A.load(CFG, st, Rest(admin_settings=rows, hidden_articles=[{"key": "a/1"}])), {"briefs_live": True, "telegram": True, "articles_day": 60, "events_day": 20, "brief_hours": 2, "paused": False})
         self.assertEqual(A.hidden(st), {"a/1"})
 
     def test_telegram_off_and_hidden_articles(self):
