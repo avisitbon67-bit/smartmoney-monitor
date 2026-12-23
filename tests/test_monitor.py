@@ -1397,6 +1397,9 @@ Insured Unemployment (SA) 1,683,000 1,653,000 +30,000 1,712,000 1,887,000 """
         self.assertEqual((d["2026-12-11"], d["2026-12-18"]), ("2026-12-17T15:30:00Z", "2026-12-23T17:00:00Z"))
         self.assertEqual(S.crude_values("<td>2026-Nov</td><td>11/27</td><td>422,194</td><td>2026-Dec</td><td>12/04</td><td>424,555</td><td>12/11</td><td>422,481</td><td>-</td>"),
                          {"crude": {"2026-12-04": 2.361, "2026-12-11": -2.074}})
+        pdf = "Table 1. U.S. Petroleum Balance Sheet, Week Ending 12/18/2026 Crude Oil 682.8 685.6 -2.8 -0.4 Commercial (Excluding SPR)1 423.3 422.5 0.8 0.2 424.8 -1.5"
+        self.assertEqual(S.crude_overview(pdf), {"crude": {"2026-12-18": 0.8}})
+        self.assertRaises(ValueError, S.crude_overview, pdf.replace("0.8 0.2", "5.8 0.2"))
         self.assertEqual((S.fmt(-2.074, "mb"), S.fmt(-55.0, "bcf"), S.fmt(23.6234, "t"), S.fmt(5.44, "pct3")), ("-2.1M", "-55 Bcf", "23.62T", "5.440%"))
         self.assertEqual(S.h6_values("Money Stock Measures<td>Oct. 2026</td><td>20,167.2</td><td>23,532.1</td><td>2</td><td>Nov. 2026</td><td>20,243.7</td><td>23,623.4</td><td>2</td>")["m2"], {"2026-10": 23.5321, "2026-11": 23.6234})
         self.assertEqual(S.hpi_dates("<h3>2026 HPI Release Dates</h3><td>Tuesday, December 29</td><td>Monthly Index</td><td>October 2026</td><h3>2027 HPI Release Dates</h3><p>x</p>"),

@@ -666,6 +666,22 @@ def crude_values(page: bytes | str) -> dict:
     return {"crude": dict(sorted(out.items())[-8:])}
 
 
+def crude_overview(raw: bytes | str) -> dict:
+    """Table 1 of the weekly report, a PDF: 'Commercial (Excluding SPR)1 423.3 422.5 0.8', million barrels."""
+    if isinstance(raw, bytes):
+        import pypdf
+        raw = pypdf.PdfReader(io.BytesIO(raw)).pages[0].extract_text() or ""
+    t = re.sub(r"\s+", " ", raw)
+    w = re.search(r"Week Ending (\d{1,2})/(\d{1,2})/(\d{4})", t)
+    m = re.search(r"Commercial \(Excluding SPR\)\d?[ .]*(\d[\d,]*\.\d) (\d[\d,]*\.\d) (-?\d+\.\d) ", t)
+    if not w or not m:
+        raise ValueError("EIA: the overview table changed")
+    now, before, diff = (float(x.replace(",", "")) for x in m.groups())
+    if abs(now - before - diff) > 0.11:                    # the columns are not the ones we think
+        raise ValueError("EIA: the overview columns do not add up")
+    return {"crude": {f"{w[3]}-{int(w[1]):02d}-{int(w[2]):02d}": diff}}
+
+
 def natgas_values(raw: bytes | str) -> dict:
     js = json.loads(raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw)
     s = next(x for x in js["series"] if x["name"] == "total lower 48 states")
@@ -772,7 +788,16 @@ def fetch_group(g: str, now: datetime, get=get) -> dict:
     if g == "mts":
         return mts_values(get(MTS_URL))
     if g == "crude":
-        return crude_values(get("https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCESTUS1&f=W"))
+        out, lost = {}, []                                 # the series has the past, but is updated hours late; the overview has this week on time
+        for u, read in (("https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCESTUS1&f=W", crude_values),
+                        ("https://ir.eia.gov/wpsr/overview.pdf", crude_overview)):
+            try:
+                out.update(read(get(u))["crude"])
+            except Exception as exc:  # noqa: BLE001
+                lost.append(exc)
+        if len(lost) == 2:
+            raise lost[-1]
+        return {"crude": out}
     if g == "natgas":
         return natgas_values(get("https://ir.eia.gov/ngs/wngsr.json"))
     if g == "hpi":
