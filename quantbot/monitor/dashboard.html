@@ -726,8 +726,8 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .mbf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 .mbf>div{border-radius:14px;padding:10px 8px;text-align:center;background:var(--glass);border:1px solid #fff}
 .mbf small{display:block;font-size:12px;font-weight:700;color:var(--sub);margin-bottom:2px}.mbf b{font-size:18px;font-weight:800}
-.mbm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;font-size:14px;line-height:1.6;margin:0 0 12px}.mbm dt{font-weight:800}.mbm dd{margin:0}
-.mbm dd{display:flex;flex-wrap:wrap;gap:0 14px}.mbm dd span.i{display:inline-flex;gap:5px;white-space:nowrap}
+.mbm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;font-size:14px;line-height:1.6;margin:0 0 12px}.mbm dt{font-weight:800;line-height:32px}.mbm dd{margin:0}
+.mbm dd{display:flex;flex-wrap:wrap;gap:0 14px}.mbm dd .ntk{padding:7px 12px;font-size:13px}.mbm dd span.i{display:inline-flex;align-items:center;min-height:32px;gap:6px;white-space:nowrap}
 .artp .mbs{font-size:13px;line-height:1.5;color:var(--sub);margin:2px 0 0}.artp .mbs a{color:#0549de;font-weight:700}
 .mbx{padding:12px 0;border-top:1px solid #bacbe16e}.mbx:first-of-type{border-top:0;padding-top:4px}.mbx .an{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;flex-wrap:wrap}.artp .mbx p{font-size:15px;line-height:1.65;margin:4px 0 0}
 .mbw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:12px 0;border-top:1px solid #bacbe16e}.mbw:first-child{border-top:0}
@@ -1678,13 +1678,15 @@ function morningCard(){
 }
 const mbList = b => mbRows(b).map(r => `<div class="mbw${r.out ? " out" : ""}"><span class="tm num">${mbHm(r.t)}</span><span class="ev">${impBars(r.imp)}${esc(r.he)}</span><span class="qq">${esc(r.q)}</span>
     <span class="res">${r.a ? `<span>יצא <b>${mbLtr(r.a)}</b></span>` : `<span class="w">${r.out ? "ממתין לנתון" : "עוד לא פורסם"}</span>`}${r.p ? `<span class="w">קודם ${mbLtr(r.p)}</span>` : ""}</span>${r.x ? `<span class="orx"><b>אורי:</b> ${esc(r.x)}</span>` : ""}</div>`).join("");
+let mbBack = null;                               // the place in the brief to return to when a company opened from it is closed
 function morningSheet(){
   const b = mbGet(); if (!b) return;
   DRSYM = null;
   const f = b.fig || {}, L = (A, k) => (A || []).map(x => `<span class="i"><bdi>${esc(x[k])}</bdi>${mbPc(x.pc)}</span>`).join("");
   const tk = s => `<button class="ntk" data-full="${esc(s)}">${esc(s)}</button>`, nm = s => esc(((D.companies || {})[s] || {}).title || "");
+  const T = A => (A || []).map(x => `<span class="i">${tk(x.s)}${mbPc(x.pc)}</span>`).join("");          // each symbol opens the company's page
   const ln = x => x && x.url && webUrl(x.url) !== "#" ? `<a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)} ↗</a>` : esc((x && x.src) || "");
-  const dl = [["סגירה", L(f.idx, "n")], ["עלו", L(f.up, "s")], ["ירדו", L(f.dn, "s")], ["סקטורים", L(f.sec, "n")]].filter(r => r[1]);
+  const dl = [["סגירה", L(f.idx, "n")], ["עלו", T(f.up)], ["ירדו", T(f.dn)], ["סקטורים", L(f.sec, "n")]].filter(r => r[1]);
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2 style="direction:rtl">סיכום הבוקר</h2><div class="sub" style="font-size:13px"><span class="num">${dm(b.d)} ${mbHm(b.at)}</span></div></div></div>
@@ -3805,7 +3807,9 @@ async function drawer(sym, ctx){
   if (FOCUS[ctx]) return focusSheet(sym, ctx, null);
   return stockPage(sym);
 }
-function closeDrawer(fromPop){ const dr=$("#drawer"); if (!dr.classList.contains("open")) return; dr.classList.remove("open"); dr.querySelectorAll("iframe").forEach(f=>f.remove()); /* stop a playing video */ if (!fromPop && history.state && history.state.drawer) history.back(); }
+function closeDrawer(fromPop){ const dr=$("#drawer"); if (!dr.classList.contains("open")) return;
+  if (mbBack != null) { const y = mbBack; mbBack = null; if (mbGet()) { if (fromPop) history.pushState({drawer:"morning"}, ""); morningSheet(); dr.scrollTop = y; return; } }
+  dr.classList.remove("open"); dr.querySelectorAll("iframe").forEach(f=>f.remove()); /* stop a playing video */ if (!fromPop && history.state && history.state.drawer) history.back(); }
 window.addEventListener("popstate", ()=>closeDrawer(true));        // Android back button closes the company page
 
 /* ---------- events ---------- */
@@ -3818,6 +3822,8 @@ document.addEventListener("click", e=>{
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
   const t = e.target.closest("[data-art],[data-morning],[data-vfs],[data-ecr],[data-eimp],[data-eco],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard],[data-fgmore]"); if(!t) return;
+  if (t.dataset.tab || t.dataset.goto) mbBack = null;
+  else if (t.dataset.full && t.closest(".mbrief")) mbBack = $("#drawer").scrollTop;
   if (t.dataset.art){ articleSheet(t.dataset.art); }
   else if (t.dataset.morning){ morningSheet(); }
   else if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
