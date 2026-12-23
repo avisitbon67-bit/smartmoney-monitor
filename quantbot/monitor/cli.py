@@ -205,6 +205,16 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
     return out
 
 
+def after_close(now, last) -> bool:
+    """The day's final prices are ready (16:31 New York) and were not read yet: the closing report waits for them."""
+    from datetime import datetime, time
+    from .community import NY, trading_day
+
+    d = now.astimezone(NY).date()
+    ready = datetime.combine(d, time(16, 31), NY)
+    return trading_day(d) and last < ready <= now
+
+
 def cloud_run(cfg, store, sched, now=None, force: set[str] | None = None) -> list[str]:
     """One pass of the cloud bot: run every job whose interval has elapsed (options keep to US market
     hours plus an end-of-day snapshot), remember when each is next due. Returns the jobs that ran."""
@@ -215,7 +225,7 @@ def cloud_run(cfg, store, sched, now=None, force: set[str] | None = None) -> lis
     ran = []
     for job in JOBS:
         prev = last.get(job)
-        due = (prev is None or job in (force or set())
+        due = (prev is None or job in (force or set()) or (job == "prices" and after_close(now, datetime.fromisoformat(prev)))
                or now >= datetime.fromisoformat(prev) + timedelta(minutes=sched.interval(job) - 2))
         if not due:
             continue
@@ -238,11 +248,18 @@ def cmd_cloud_run(args) -> int:
         force = {j.strip() for j in (args.force or "").split(",") if j.strip()}
         if "all" in force:
             force = set(JOBS)
+        from . import facts
+        from .publish import supabase_from_env
+        try:                                     # what the owner typed in the app since the last run
+            if (own := supabase_from_env()).enabled:
+                print(f"facts: {facts.sync(own, store)} new")
+        except Exception as exc:  # noqa: BLE001
+            print(f"facts: failed ({type(exc).__name__})")
         ran = cloud_run(cfg, store, Scheduler(cfg), force=force)
         print("ran:", ", ".join(ran) or "nothing due")
         for j in store.jobs():
             print(f"   {j['job']:<10} {'ok ' if j['ok'] else 'ERR'} {j['message']}")
-        from .publish import supabase_from_env, tier_files, upload
+        from .publish import tier_files, upload
 
         sb = supabase_from_env()
         if sb.enabled:
@@ -284,10 +301,15 @@ def cmd_cloud_run(args) -> int:
                 print(f"community: failed ({type(exc).__name__})")
             try:                                 # the morning brief: written once a day, then one line beside each figure that comes out
                 from . import morning
-                print(f"morning: {morning.run_morning(store, parts['core'], (parts.get('events') or {}).get('events') or {})}")
+                for ed in ("morning", "closing"):
+                    print(f"{ed}: {morning.run_morning(store, parts['core'], (parts.get('events') or {}).get('events') or {}, ed=ed)}")
                 upload(sb, morning.files(store))
             except Exception as exc:  # noqa: BLE001
                 print(f"morning: failed ({type(exc).__name__})")
+            try:
+                facts.report(sb, store)
+            except Exception as exc:  # noqa: BLE001
+                print(f"facts report: failed ({type(exc).__name__})")
         else:
             export_site(store, cfg, args.out)
             print(f"public mode: site written to {args.out}")
@@ -320,7 +342,7 @@ def cmd_demo(args) -> int:
     payload = build_payload(store, cfg, demo=True)
     payload["community"] = demo_posts(payload)
     from .morning import demo_brief
-    payload["morning"] = demo_brief(payload)
+    payload["morning"], payload["facts"] = demo_brief(payload), []
     Path(args.out).write_text(render_html(payload), encoding="utf-8")
     print(f"wrote {args.out} (MADE-UP demo data)")
     return 0

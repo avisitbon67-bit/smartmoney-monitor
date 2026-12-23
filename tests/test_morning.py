@@ -74,6 +74,18 @@ class TestMorning(unittest.TestCase):
         self.assertIsNone(b["cause"])
         self.assertIn("already written", run(GOOD, store=store)[0])
 
+    def test_a_big_move_of_a_smaller_company_is_not_missed(self):
+        core = copy.deepcopy(CORE)
+        many = ["C%02d" % i for i in range(20)]
+        core["sectors"][0]["symbols"] = many + ["CDNS", "SNPS"]
+        for s, v in [*((s, -0.03 - i / 1000) for i, s in enumerate(many)), ("CDNS", -0.1386), ("SNPS", -0.1068), ("RBLX", -0.079)]:
+            core["companies"][s], core["tech"][s] = {"title": s}, {"ret_1d": v, "date": "2026-12-22"}
+        core["sectors"][1]["symbols"] = []                                  # RBLX: not among the leaders now, and under 8%
+        self.assertEqual([x["s"] for x in M.figures(core, date(2026, 12, 23))["dn"]], ["CDNS", "SNPS", "C14"])
+        for i, s in enumerate(many[15:]):
+            core["tech"][s]["ret_1d"] = -0.09 - i / 1000
+        self.assertEqual([x["s"] for x in M.figures(core, date(2026, 12, 23))["dn"]], ["CDNS", "SNPS", "C19", "C18", "C17"])
+
     def test_official_sources_only(self):
         for _, url, _c in M.OFFICIAL:
             self.assertRegex(url, r"^https://www\.(federalreserve|whitehouse|ftc|fda|sec|justice)\.gov/")
@@ -153,7 +165,7 @@ class TestMorning(unittest.TestCase):
         self.assertEqual(M.files(MonitorStore(":memory:")), {})
         self.assertIn("morning_live", BASE_KEYS)
         html = (Path(M.__file__).with_name("dashboard.html")).read_text(encoding="utf-8")
-        for x in ('OWNER ? "owner/morning.json" : "news/morning.json"', "function morningCard", "data-morning", "לא ייעוץ השקעות ולא המלצה לקנות או למכור"):
+        for x in ('(OWNER ? "owner/" : "news/") + n + ".json"', "function morningCard", "data-morning", "לא ייעוץ השקעות ולא המלצה לקנות או למכור"):
             self.assertIn(x, html)
 
 
