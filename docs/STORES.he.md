@@ -87,3 +87,19 @@ Lord's Alerts עוקבת אחרי מה שהשחקנים הגדולים בשוק 
 
 **הערות לבודק** (App Review notes):
 The app shows public SEC filings (Form 4, 13F, 13D/13G), unusual options activity and a US economic calendar, in Hebrew. Demo account: <email> / <password>. It has the Pro plan, so every section is open. The course section shows the lesson list only; lesson playback is not part of this app. Account deletion: Account tab, then "מחיקת החשבון".
+
+## ווידג'טים למסך הבית
+
+- **מה יש:** "שווקים" (מדדים, מצב המסחר, חדשות, האירוע הבא והתיק), "התיק שלי" ו"האירוע הבא". באנדרואיד מגדילים ומקטינים את "שווקים" באצבע. באייפון בוחרים בין בינוני לגדול.
+- **הקוד:** `mobile/native/android` ו-`mobile/native/ios`. הסקריפט `mobile/prepare.sh` מכניס אותו לפרויקטים שנוצרים בכל בנייה.
+- **הנתונים:** הקובץ `free/widget.json`, שהבוט מפרסם בכל ריצה. מניה שלא במעקב מקבלת מחיר מ-`free/wpx.json`.
+- **התיק:** ההחזקות עוברות מהאפליקציה לווידג'ט בתוך הטלפון בלבד. ברירת המחדל היא אחוזים. את הסכום מפעילים במסך "חשבון", תחת "ווידג'ט למסך הבית".
+- **רענון:** אנדרואיד מרענן בערך כל 15 דקות. באייפון המערכת מחליטה מתי, בערך כל 15 דקות בזמן המסחר וכל שעה בשאר הזמן.
+- **גרסאות:** אנדרואיד 7 ומעלה, אייפון עם iOS 16 ומעלה. כפתור הרענון באייפון דורש iOS 17.
+- **חגי הבורסה:** רשומים בשלושה מקומות (`dashboard.html` ושני קובצי `MarketClock`). בדיקה אוטומטית נכשלת אם הם לא זהים.
+- **תמונות לבדיקה:** כל בנייה מצרפת תמונות של כל הגדלים (`widget-pictures`).
+
+**כשיהיה חשבון מפתח של אפל**, צריך ליצור בו:
+1. App Group בשם `group.com.lordinvesting.alerts`.
+2. App ID נוסף לווידג'ט: `com.lordinvesting.alerts.widget`.
+3. לחבר את ה-App Group לשני המזהים, ולהכין לשניהם פרופיל חתימה.

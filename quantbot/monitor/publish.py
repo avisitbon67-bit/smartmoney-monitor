@@ -3,6 +3,7 @@ plan, and the public site carries only the app shell. Who may read which folder 
 database (supabase/migrations/*_subscriptions.sql), not by the page.
 
   free/base.json            market strip, company list           everyone
+  free/widget.json          the phone widgets                    everyone
   news/news.json            news (section to be filled later)    99 ILS and up
   insiders/insiders.json    Form 4 trades, summary, insider alerts 199 ILS and up
   free/px/*.json            the stock page chart              everyone
@@ -18,6 +19,7 @@ from time import sleep
 import logging
 import os
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
 BUCKET = "data"
@@ -46,6 +48,43 @@ def supabase_from_env() -> SupabaseCfg:
                        os.environ.get("SUPABASE_SERVICE_ROLE_KEY", ""))
 
 
+WIDGET_SYMS = ("^GSPC", "^NDX", "ES=F", "NQ=F", "ILS=X")
+
+
+def _ms(iso: str | None) -> int | None:
+    """ISO time (UTC when it has no zone) -> milliseconds since 1970, which Java and Swift read the same way."""
+    try:
+        t = datetime.fromisoformat((iso or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return int((t if t.tzinfo else t.replace(tzinfo=timezone.utc)).timestamp() * 1000)
+
+
+def widget_file(core: dict, heads: list[dict]) -> dict:
+    """What the phone's home-screen widgets show, in one small file (they download it every 15-30 minutes).
+
+    px: last price and day change of every tracked company, the 15-minute delayed quote when there is one (the same price
+    the free stock page shows). The member's holdings never leave the phone: the widget multiplies them there."""
+    idx = {}
+    for rows in (core.get("indices") or {}).values():
+        for r in rows or []:
+            if r.get("s") in WIDGET_SYMS and r["s"] not in idx:
+                idx[r["s"]] = {"v": r.get("v"), "pc": r.get("pc"), "sp": (r.get("sp") or [])[-40:]}
+    quotes, px = core.get("quotes") or {}, {}
+    for s, t in (core.get("tech") or {}).items():
+        q = quotes.get(s) or {}
+        p, c = (q["p"], q.get("c")) if q.get("p") else (t.get("close"), t.get("ret_1d"))
+        if p:
+            px[s] = [round(p, 4), None if c is None else round(c, 5)]
+    now = datetime.now(timezone.utc).timestamp() * 1000
+    econ = [{"t": _ms(e.get("t")), "he": e.get("he") or e.get("en") or "", "imp": e["imp"]}
+            for e in (core.get("econ") or {}).get("events") or [] if e.get("imp") in ("high", "medium")]
+    econ = [e for e in econ if e["t"] and e["t"] > now][:12]
+    at = next((j["finished"] for j in core.get("jobs") or [] if j.get("job") == "indices" and j.get("finished")), None)
+    return {"v": 1, "at": _ms(at or core.get("generated_at")), "idx": idx, "px": px, "econ": econ,
+            "heads": [{"h": n["h"], "t": _ms(n.get("ts"))} for n in heads if n.get("h")]}
+
+
 def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str, dict]:
     core = dict(parts["core"])
     if next_run is not None:
@@ -64,6 +103,7 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
     scores = core.get("scores") or {}
     files = {
         "free/base.json": base,
+        "free/widget.json": widget_file(core, base["heads"]),   # the home-screen widgets of the phone apps
         "news/news.json": {**(parts.get("news") or {"news": []}), "generated_at": core.get("generated_at")},
         "insiders/insiders.json": {
             **parts["insiders"],
