@@ -2927,9 +2927,14 @@ function chart(px, events){
 (function(){ const place = () => { const r = document.querySelector(".rail"), m = document.getElementById("view");
     if (!r || !m) return; r.style.top = window.innerWidth >= 620 ? Math.max(12, Math.round(m.getBoundingClientRect().top)) + "px" : ""; };
   addEventListener("scroll", place, {passive:true}); addEventListener("resize", place); new MutationObserver(place).observe(document.body, {childList:true, subtree:true}); place(); })();
-(function(){ const sp = document.getElementById("splash"); if (!sp) return; const t0 = Date.now();
+(function(){ const sp = document.getElementById("splash"); if (!sp) return; let t0 = Date.now(), min = 0;
+  /* the store apps: the phone's own opening screen (just the logo) steps aside as soon as ours is painted, and ours stays long enough
+     to be seen. With saved data the page is ready at once, so without this it was over before the phone's screen went away */
+  if (NATIVE) { min = 1500; requestAnimationFrame(() => requestAnimationFrame(() => { t0 = Date.now();
+    const S = (window.Capacitor.Plugins || {}).SplashScreen; if (S) S.hide({fadeOutDuration: 200}).catch(() => {}); })); }
   const done = () => { sp.classList.add("hide"); setTimeout(()=>sp.remove(), 400); };
-  const tick = () => { const v = document.getElementById("view"); if ((v && v.children.length && !v.querySelector(".empty:only-child")) || Date.now()-t0 > 3000) done(); else requestAnimationFrame(tick); };
+  const tick = () => { const v = document.getElementById("view"); const on = Date.now() - t0;
+    if ((on >= min && v && v.children.length && !v.querySelector(".empty:only-child")) || on > 3000) done(); else requestAnimationFrame(tick); };
   requestAnimationFrame(tick); })();
 /* ---------- personal portfolio ("התיק שלי"): symbols kept on this device, and in the member's account when signed in ---------- */
 let WL = wlLoad(), DRSYM = null;

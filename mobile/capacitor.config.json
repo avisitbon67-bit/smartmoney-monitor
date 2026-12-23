@@ -10,7 +10,7 @@
   "android": { "allowMixedContent": false },
   "ios": { "contentInset": "never", "limitsNavigationsToAppBoundDomains": false },
   "plugins": {
-    "SplashScreen": { "launchShowDuration": 900, "backgroundColor": "#dae5f4", "showSpinner": false },
+    "SplashScreen": { "launchShowDuration": 3000, "backgroundColor": "#dae5f4", "showSpinner": false },
     "FirebaseMessaging": { "presentationOptions": ["badge", "sound", "alert"] }
   }
 }
