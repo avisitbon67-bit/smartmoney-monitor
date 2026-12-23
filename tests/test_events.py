@@ -72,6 +72,29 @@ class TestEvents(unittest.TestCase):
         self.assertEqual(self.st.rows("SELECT COUNT(*) AS n FROM co_events WHERE status='hide'")[0]["n"], 12)
         self.assertEqual(CE.events_part(self.st)["events"], {})
 
+    def test_an_outage_costs_no_filing(self):
+        CE.queue_from(self.st, "NVDA", 1045810, sub([(A[0], "8-K", "2026-12-21", "8.01")]), TODAY)
+
+        def down(*a):
+            raise CE.NoAnswer("HTTP 400")
+        for _ in range(4):
+            CE.job_events(self.st, Client(), MonitorConfig(), write=down, now=NOW)
+        self.assertEqual({(r["status"], r["tries"]) for r in self.st.rows("SELECT * FROM co_events")}, {("wait", 0)})
+
+    def test_what_the_outage_dropped_is_written_beyond_the_daily_limit(self):
+        rows = [("0000000001-26-%06d" % i, "8-K", "2026-12-21", "8.01") for i in range(60)]
+        CE.queue_from(self.st, "NVDA", 1045810, sub(rows), TODAY)
+        with self.st.db as db:
+            db.execute("UPDATE co_events SET status='drop', tries=3, done_at='2026-12-23T03:00:00Z' WHERE accession < '0000000001-26-000030'")
+            db.execute("UPDATE co_events SET status='drop', tries=3, done_at='2026-12-22T21:00:00Z' WHERE accession = '0000000001-26-000059'")      # before it: stays
+        at, done = datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc), []
+        for _ in range(12):
+            CE.job_events(self.st, Client(), MonitorConfig(), write=lambda *a: {"show": False}, now=at)
+            done.append(self.st.db.execute("SELECT COUNT(*) FROM co_events WHERE status='hide'").fetchone()[0])
+        self.assertEqual(done[:3], [12, 24, 30])                                    # all of them first
+        self.assertEqual(done[-1], 30 + CE.PER_DAY)                                 # then the usual daily number
+        self.assertEqual(self.st.rows("SELECT status FROM co_events WHERE accession='0000000001-26-000059'")[0]["status"], "drop")
+
     def test_file_belongs_to_the_news_plan(self):
         f = tier_files({"core": {}, "insiders": {}, "inst": {}, "reports": {}, "events": {"events": {"NVDA": []}}})
         self.assertIn("news/events.json", f)

@@ -35,6 +35,15 @@ FEED = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&comp
 ADVICE = re.compile(r"כדאי|מומלץ|הזדמנות|מחיר יעד|תקנו|תמכרו")
 
 
+# The API credit ran out in the night of 22.12.2026 and filings were given up after three calls that nobody answered. They are
+# written once more, all of them, outside the daily limit; bump the name to repeat for another outage.
+RESCUE, RESCUE_FROM, RESCUE_TO, RESCUE_RUN, RESCUE_S = "events_rescue_1", "2026-12-22T22:00:00Z", "2026-12-23T09:06:00Z", 12, 240.0
+
+
+class NoAnswer(Exception):
+    """The AI service is out of reach (no credit, a limit, an outage): nothing is wrong with the filing, so no try is counted."""
+
+
 def ensure_schema(store: MonitorStore) -> None:
     store.db.executescript(SCHEMA)
 
@@ -149,11 +158,14 @@ def _call(symbol: str, model: str, prompt: str, tool: dict, key: str, usage: lis
         with urllib.request.urlopen(req, timeout=90) as r:  # noqa: S310
             js = json.loads(r.read())
     except urllib.error.HTTPError as exc:
+        why = exc.read()[:300].decode("utf-8", "replace")
         print(f"events {symbol}: {model} HTTP {exc.code}", flush=True)
+        if exc.code != 400 or "credit balance" in why:
+            raise NoAnswer(f"HTTP {exc.code}") from None
         return None
     except Exception as exc:  # noqa: BLE001  (never echo the request: it carries the key)
         print(f"events {symbol}: {model} {type(exc).__name__}", flush=True)
-        return None
+        raise NoAnswer(type(exc).__name__) from None
     u, k = js.get("usage") or {}, 0 if forced else 2
     usage[k] += int(u.get("input_tokens") or 0)
     usage[k + 1] += int(u.get("output_tokens") or 0)
@@ -213,6 +225,18 @@ def write_event(symbol: str, name: str, filed: str, text: str, key: str) -> dict
     return None
 
 
+def rescue(store: MonitorStore) -> set[str]:
+    """The filings given up during the outage: back to the queue the first time, then those still waiting."""
+    keys = store.kv_get(RESCUE)
+    if keys is None:
+        keys = [r["accession"] for r in store.rows("SELECT accession FROM co_events WHERE (status='drop' OR (status='wait' AND tries>0)) AND done_at BETWEEN ? AND ?", (RESCUE_FROM, RESCUE_TO))]
+        store.db.executemany("UPDATE co_events SET status='wait', tries=0 WHERE accession=?", [(k,) for k in keys])
+        store.db.commit()
+        store.kv_set(RESCUE, keys)
+        print(f"events: {len(keys)} filings of the outage are back in the queue", flush=True)
+    return set(keys)
+
+
 def job_events(store: MonitorStore, client, cfg=None, write=write_event, now: datetime | None = None, budget_s: float = BUDGET_S) -> int:
     ensure_schema(store)
     now = now or datetime.now(timezone.utc)
@@ -222,7 +246,8 @@ def job_events(store: MonitorStore, client, cfg=None, write=write_event, now: da
         log.info("events feed: %s", exc)
         found = 0
     key, day = os.environ.get("ANTHROPIC_API_KEY", "").strip(), now.date().isoformat()
-    left = PER_DAY - store.db.execute("SELECT COUNT(*) FROM co_events WHERE done_at>=? AND tries>0", (day,)).fetchone()[0]
+    again = rescue(store)
+    left = PER_DAY - sum(r["accession"] not in again for r in store.rows("SELECT accession FROM co_events WHERE done_at>=? AND tries>0", (day,)))
     comp = {c["symbol"]: c for c in store.companies()}
     rank = {}
     if cfg is not None:                                 # each sector starts with its largest companies
@@ -232,13 +257,20 @@ def job_events(store: MonitorStore, client, cfg=None, write=write_event, now: da
     wait.sort(key=lambda e: e["filed"], reverse=True)                                            # newest first, and
     wait.sort(key=lambda e: (e["filed"] < recent, rank.get(e["symbol"], 999) if e["filed"] < recent else 0))   # the backlog by size
     t0, shown, hidden, tok = time.monotonic(), 0, 0, [0, 0, 0, 0]
-    for e in wait[:max(0, min(PER_RUN, left))] if key or write is not write_event else []:
+    first = [e for e in wait if e["accession"] in again][:RESCUE_RUN]
+    if first:
+        budget_s = max(budget_s, RESCUE_S)
+    todo = first or [e for e in wait if e["accession"] not in again][:max(0, min(PER_RUN, left))]
+    for e in todo if key or write is not write_event else []:
         if time.monotonic() - t0 > budget_s:
             break
         out = None
         try:
             text = filing_text(client, e)
             out = write(e["symbol"], (comp.get(e["symbol"]) or {}).get("title") or e["symbol"], e["filed"], text, key) if len(text) > 150 else {"show": False}
+        except NoAnswer as exc:
+            print(f"events: stopped for this run, the AI service does not answer ({exc})", flush=True)
+            break
         except Exception as exc:  # noqa: BLE001
             log.info("event %s %s: %s", e["symbol"], e["accession"], exc)
         tries = (e["tries"] or 0) + 1
@@ -250,7 +282,7 @@ def job_events(store: MonitorStore, client, cfg=None, write=write_event, now: da
         store.db.commit()
         shown, hidden = shown + (status == "show"), hidden + (status == "hide")
         tok = [a + b for a, b in zip(tok, (out or {}).get("usage") or (0, 0, 0, 0))]
-    print(f"events: {found} new filings, {shown} written, {hidden} routine, {len(wait) - shown - hidden} waiting, tokens sort {tok[0]}/{tok[1]} write {tok[2]}/{tok[3]}", flush=True)
+    print(f"events: {found} new filings, {shown} written, {hidden} routine, {len(wait) - shown - hidden} waiting" + (f" ({len(first)} of the outage in this run)" if first else "") + f", tokens sort {tok[0]}/{tok[1]} write {tok[2]}/{tok[3]}", flush=True)
     return shown
 
 
