@@ -19,7 +19,7 @@ public final class LordWidgets {
             if (WidgetRender.REDRAW.equals(i.getAction())) { WidgetRender.updateAll(c); RefreshJob.now(c); }
             if (WidgetRender.REFRESH.equals(i.getAction())) {
                 BroadcastReceiver.PendingResult r = goAsync(); Context a = c.getApplicationContext();
-                Thread t = new Thread(() -> { try { WidgetData.fetch(a); WidgetRender.updateAll(a); } finally { r.finish(); } }); t.start();
+                Thread t = new Thread(() -> { try { boolean ok = WidgetData.fetch(a); WidgetRender.updateAll(a); if (!ok) RefreshJob.now(a); } finally { r.finish(); } }); t.start();
             }
         }
     }
