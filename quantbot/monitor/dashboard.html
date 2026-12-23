@@ -739,12 +739,12 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .fxgo:focus-visible,.fxw button:focus-visible,.fxs:focus-visible,.fxx:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
 .fx form{display:grid;gap:12px;max-width:640px}.fxl{display:block;font-size:13.5px;font-weight:800;color:var(--ink)}
 .fxl textarea,.fxl input{display:block;width:100%;margin-top:6px;font:400 16px/1.5 inherit;font-family:inherit;color:var(--ink);background:#fff;border:1px solid #c9d8f2;border-radius:12px;padding:11px 12px}.fxl textarea{resize:vertical;min-height:104px}
-.fxh{display:flex;justify-content:space-between;gap:10px;margin:-6px 0 0;font-size:12.5px;color:var(--sub);font-weight:600}
-.fx2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
-.fxw{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.fxw button{all:unset;box-sizing:border-box;cursor:pointer;min-height:46px;display:grid;place-items:center;text-align:center;border-radius:12px;border:1px solid #c9d8f2;background:#fff;font-size:14px;font-weight:700;color:var(--ink)}.fxw button.on{background:#0549de;border-color:#0549de;color:#fff}
-.fxd{font-size:13px;font-weight:800;color:var(--sub);margin:14px 0 2px}.fxr{padding:12px 0;border-top:1px solid #bacbe16e}.fxr p{margin:0;font-size:15px;line-height:1.55;color:var(--text);overflow-wrap:anywhere}.fxr>b{display:block;margin-top:5px;font-size:15px;line-height:1.4;color:var(--ink)}
+.fxa{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;margin-top:7px;padding:9px 0;font-size:15px;font-weight:800;line-height:1.4;color:#0549de}.fxa:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
+.fxd{font-size:13px;font-weight:800;color:var(--sub);margin:14px 0 2px}.fxr{padding:12px 0;border-top:1px solid #bacbe16e}.fxr p{margin:0;font-size:15px;line-height:1.55;color:var(--text);overflow-wrap:anywhere}
 .fxm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;font-size:12.5px;color:var(--sub);font-weight:600}.fxm a{color:#0549de}
-.fxs{all:unset;box-sizing:border-box;font-size:12.5px;font-weight:800;border-radius:8px;padding:6px 10px;background:#eef1f6;color:#44526a}.fxs.ok{cursor:pointer;background:#e3f6ec;color:#0b6b43}.fxs.bad{background:#fde9ec;color:#a8203a}
+.fxs{all:unset;box-sizing:border-box;font-size:12.5px;font-weight:800;border-radius:8px;padding:6px 10px;background:#eef1f6;color:#44526a}.fxs.ask{background:#fff0c9;color:#6b4a00}
+.fxq{margin-top:8px;padding:12px;border-radius:12px;background:#fff8e3;border:1px solid #ecd38a}.fxq b{font-size:15px;line-height:1.45;color:#3d2c00}.fxq input{display:block;width:100%;box-sizing:border-box;margin:8px 0;font-size:16px;font-family:inherit;padding:11px 12px;border:1px solid #d9c17a;border-radius:10px;background:#fff;color:var(--ink)}.fxq div{display:flex;gap:8px}.fxq .btn{width:auto;min-height:44px;padding:0 18px}
+.fxs.ok{background:#e3f6ec;color:#0b6b43}.fxs.bad{background:#fde9ec;color:#a8203a}
 .fxx{all:unset;cursor:pointer;margin-inline-start:auto;min-height:36px;display:inline-flex;align-items:center;font-weight:700;color:var(--sub);text-decoration:underline}.fxx.sure{color:#a8203a}
 html.a11y-contrast .mbc{background:#fff!important;border:2px solid #1a2440}html.a11y-contrast .mbc *{color:#000!important}
 html.a11y-contrast .abox{background:#fff!important;border-color:#1a2440!important}html.a11y-contrast .abox.ang h2,html.a11y-contrast .abox.ang p,html.a11y-contrast .abox.ang small{color:#000!important}
@@ -1661,78 +1661,69 @@ function lazyPart(name){                       // a part the home screen shows: 
   if (!lazyPart.busy[name]) lazyPart.busy[name] = part(name).then(j => { lazyPart.busy[name] = null; if (j && tab === "overview" && D) view(); });
   return null;
 }
-/* ---------- העובדות שלי: the owner's fact desk ----------
-   A fact in the owner's own words and who reported it. The bot writes an article from each one within minutes, and uses them in the
-   closing report and in the next morning's brief (quantbot/monitor/facts.py). The link is a credit; nobody opens it. */
-const FX = {body:"", src:"", url:"", syms:"", during:null, msg:"", list:null, busy:false};
-const FX_SRC = ["הודעת החברה","דיווח ל-SEC","S&P Global Ratings","Moody's","Fitch","הפדרל ריזרב","CNBC","Reuters","Bloomberg","The Wall Street Journal"];
-function fxDuring(){ return FX.during == null ? mktState(new Date(ecoNow())).k !== "pre" : FX.during; }
+/* ---------- עובדות לכתבים: the owner's fact desk ----------
+   One box: he writes what he read, one thing or ten. The bot takes the facts out, finds the stock and who did it, writes an article from
+   each, and uses them in the closing report and in the next morning's brief (quantbot/monitor/facts.py). */
+const FX = {body:"", msg:"", list:null, busy:false, ans:{}};
 async function fxLoad(){
   if (EMBED) { FX.list = EMBED.facts || []; return; }
   const {data, error} = await sb.from("owner_facts").select("*").order("id", {ascending:false}).limit(80);
   if (error) { FX.msg = /find the table|does not exist|schema cache/.test(error.message || "") ? "הטבלה עוד לא נוצרה ב-Supabase." : "הרשימה לא נטענה."; FX.list = FX.list || []; return; }
   FX.list = data || [];
 }
+const ask0 = f => f.state === "ask" && !f.answer;
+const fxDay = t => new Date(t).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"});
 function fxRows(){
-  const L = FX.list || [], day = t => new Date(t).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}), today = day(ecoNow());
-  if (!L.length) return '<div class="empty">עוד לא הוספת עובדות.</div>';
+  const L = FX.list || [], today = fxDay(ecoNow());
+  if (!L.length) return '<div class="empty">עוד לא שלחת כלום.</div>';
   let last = "";
-  return L.map(f => { const d = day(f.created_at), h = d !== last ? `<div class="fxd">${d === today ? "היום" : dm(d)}</div>` : ""; last = d;
-    const st = f.state === "done" ? `<button class="fxs ok" data-art="fact/${f.id}">הכתבה באוויר ←</button>` : f.state === "fail" ? '<span class="fxs bad">לא נכתבה כתבה</span>' : '<span class="fxs">מחכה לכתבים</span>';
-    return `${h}<div class="fxr"><p>${esc(f.body)}</p>${f.head ? `<b>${esc(f.head)}</b>` : ""}<div class="fxm"><span>${f.url ? `<a href="${esc(webUrl(f.url))}" target="_blank" rel="noopener">${esc(f.src)} ↗</a>` : esc(f.src)}${f.syms ? " · " + mbLtr(f.syms) : ""} · <span class="num">${mbHm(f.created_at)}</span></span>${st}<button class="fxx" data-fxdel="${f.id}" aria-label="מחיקת העובדה והכתבה">מחיקה</button></div></div>`; }).join("");
+  return L.map(f => { const d = fxDay(f.created_at), h = d !== last ? `<div class="fxd">${d === today ? "היום" : dm(d)}</div>` : "", A = f.arts || []; last = d;
+    const st = ask0(f) ? '<span class="fxs ask">יש לנו שאלה</span>' : f.state === "fail" ? '<span class="fxs bad">לא יצאה מזה כתבה</span>' : f.state === "done" ? `<span class="fxs ok">${A.length > 1 ? A.length + " כתבות" : "כתבה אחת"}</span>` : `<span class="fxs">${A.length ? "עוד כותבים…" : "מחכה לכתבים"}</span>`;
+    const ask = f.state === "ask" && !f.answer ? `<div class="fxq"><b>${esc(f.q)}</b><input data-fxa="${f.id}" maxlength="500" value="${esc(FX.ans[f.id] || "")}" aria-label="תשובה לשאלה" placeholder="התשובה שלך"><div><button class="btn" data-fxans="${f.id}">שליחה</button><button class="btn ghost" data-fxans="${f.id}" data-dk="1">לא יודע</button></div></div>` : "";
+    return `${h}<div class="fxr"><p>${esc(f.body)}</p>${ask}${A.map(a => `<button class="fxa" data-art="${esc(a.k)}">${esc(a.h)} ←</button>`).join("")}<div class="fxm"><span class="num">${mbHm(f.created_at)}</span>${st}<button class="fxx" data-fxdel="${f.id}">מחיקה</button></div></div>`; }).join("");
 }
 async function factsView(){
   if (!((OWNER && MEMBERS) || (EMBED && EMBED.facts))) return `<section class="sec"><div class="empty">המסך פתוח רק לבעלי האפליקציה.</div></section>`;
   if (!FX.list) await fxLoad();
-  const today = new Date(ecoNow()).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"});
-  const n = (FX.list || []).filter(f => new Date(f.created_at).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}) === today).length, dur = fxDuring();
-  return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות לכתבים<span class="r">${n} היום</span></div>
+  return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות לכתבים</div>
     <form id="fxform" onsubmit="return false">
-      <label class="fxl">מה קרה? במילים שלך<textarea data-fx="body" rows="4" maxlength="500" placeholder="למשל: S&P הורידה את דירוג האשראי של אנבידיה מ-AA ל-AA-, עם תחזית שלילית">${esc(FX.body)}</textarea></label>
-      <p class="fxh"><span>עובדה בלבד. לא להדביק טקסט מהכתבה.</span><span class="num" id="fxc">${FX.body.length}/500</span></p>
-      <label class="fxl">ממי זה יצא?<input data-fx="src" list="fxsrc" maxlength="60" value="${esc(FX.src)}" placeholder="S&amp;P Global Ratings"></label><datalist id="fxsrc">${FX_SRC.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
-      <p class="fxh"><span>החברה או הגוף שהודיעו. אתר חדשות רק אם זה גילוי שלו.</span></p>
-      <div class="fx2"><label class="fxl">סימול<input data-fx="syms" dir="ltr" maxlength="40" autocapitalize="characters" value="${esc(FX.syms)}" placeholder="NVDA"></label>
-      <label class="fxl">קישור למקור<input data-fx="url" dir="ltr" type="url" inputmode="url" maxlength="500" value="${esc(FX.url)}" placeholder="https://"></label></div>
-      <div class="fxl">מתי זה קרה?<div class="fxw" role="group" aria-label="מתי זה קרה"><button type="button" class="${dur ? "on" : ""}" aria-pressed="${dur}" data-fxw="1">לפני הסגירה האחרונה</button><button type="button" class="${dur ? "" : "on"}" aria-pressed="${!dur}" data-fxw="0">אחרי הסגירה</button></div></div>
+      <label class="fxl">מה קרה היום?<textarea data-fx="body" rows="7" maxlength="3000" placeholder="כתוב חופשי, דבר אחד או כמה ביחד. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;קיידנס נפלה כמעט 14 אחוז">${esc(FX.body)}</textarea></label>
       <button type="button" class="btn lbtn" id="fxsend" ${FX.busy ? "disabled" : ""}>שליחה לכתבים</button><div class="edmsg" id="fxmsg" role="status">${esc(FX.msg)}</div>
+      <p class="mbs">במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. אם משהו לא ברור, הם ישאלו אותך כאן.</p>
     </form></section>
-    <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">כתבה עולה תוך כמה דקות. אותן עובדות נכנסות גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
-}
-function fxCheck(){
-  const b = FX.body.trim(), u = FX.url.trim(), y = FX.syms.trim().toUpperCase();
-  if (b.length < 15) return "צריך לכתוב מה קרה, לפחות 15 תווים.";
-  if (FX.src.trim().length < 2) return "חסר ממי זה יצא. בלי מקור אין כתבה.";
-  if (u && !/^https?:\/\/\S+$/.test(u)) return "הקישור צריך להתחיל ב-https://";
-  if (y && !/^[A-Z., -]{1,40}$/.test(y)) return "סימול באותיות באנגלית, למשל NVDA.";
-  return "";
+    <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">הכול נכנס גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
 }
 async function fxSend(){
-  const say = t => { FX.msg = t; const m = $("#fxmsg"); if (m) m.textContent = t; }, bad = fxCheck();
-  if (bad) { say(bad); return; }
+  const say = t => { FX.msg = t; const m = $("#fxmsg"); if (m) m.textContent = t; }, body = FX.body.trim();
+  if (body.length < 10) { say("כתוב כמה מילים על מה שקרה."); return; }
   if (FX.busy) return;
   FX.busy = true; say("שולח…");
-  const row = {body:FX.body.trim(), src:FX.src.trim(), url:FX.url.trim(), syms:FX.syms.trim().toUpperCase(), during:fxDuring()};
   try {
-    if (EMBED) EMBED.facts.unshift({...row, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", head:""});
-    else { const {error} = await sb.from("owner_facts").insert(row); if (error) throw error; }
-    FX.body = FX.url = FX.syms = ""; FX.during = null; FX.msg = "נשלח. אפשר להוסיף עוד אחת."; await fxLoad();
+    if (EMBED) EMBED.facts.unshift({body, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", arts:[]});
+    else { const {error} = await sb.from("owner_facts").insert({body}); if (error) throw error; }
+    FX.body = ""; FX.msg = "נשלח. הכתבות יעלו תוך כמה דקות."; await fxLoad();
   } catch(e) { FX.msg = "השליחה נכשלה. הטקסט נשאר כאן, אפשר לנסות שוב."; }
   FX.busy = false; if (tab === "facts") view();
 }
+async function fxAns(b){
+  const id = +b.dataset.fxans, t = b.dataset.dk ? "לא יודע" : (FX.ans[id] || "").trim();
+  if (!t) return;
+  b.disabled = true;
+  if (EMBED) { const f = EMBED.facts.find(x => x.id === id); f.answer = t; f.state = "new"; }
+  else { const {error} = await sb.from("owner_facts").update({answer:t}).eq("id", id); if (error) { b.disabled = false; FX.msg = "התשובה לא נשלחה, אפשר לנסות שוב."; const m = $("#fxmsg"); if (m) m.textContent = FX.msg; return; } }
+  delete FX.ans[id]; await fxLoad(); view();
+}
 async function fxDel(b){
-  if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק גם את הכתבה?"; return; }
+  if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק גם את הכתבות?"; return; }
   const id = +b.dataset.fxdel;
   if (EMBED) EMBED.facts = EMBED.facts.filter(f => f.id !== id);
   else { const {error} = await sb.from("owner_facts").delete().eq("id", id); if (error) { FX.msg = "המחיקה נכשלה."; view(); return; } }
   await fxLoad(); view();
 }
-document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.fx; if (!k) return; FX[k] = e.target.value; const c = $("#fxc"); if (c && k === "body") c.textContent = FX.body.length + "/500"; });
+document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.fx; if (k) FX[k] = e.target.value; const q = e.target.dataset && e.target.dataset.fxa; if (q) FX.ans[q] = e.target.value; });
 document.addEventListener("click", e => {
-  const w = e.target.closest("[data-fxw]"), d = e.target.closest("[data-fxdel]");
-  if (w) { FX.during = w.dataset.fxw === "1"; document.querySelectorAll("[data-fxw]").forEach(b => { b.classList.toggle("on", b === w); b.setAttribute("aria-pressed", String(b === w)); }); }
-  else if (d) fxDel(d);
-  else if (e.target.closest("#fxsend")) fxSend();
+  const d = e.target.closest("[data-fxdel]"), a = e.target.closest("[data-fxans]");
+  if (a) fxAns(a); else if (d) fxDel(d); else if (e.target.closest("#fxsend")) fxSend();
 });
 setInterval(async () => {                      // the state of what was sent, while the screen is open and nothing is being typed
   if (tab !== "facts" || document.hidden || EMBED || !sb || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) return;
@@ -1787,7 +1778,7 @@ function morningSheet(){
       <div class="mbf" role="group" aria-label="${b.ed === "closing" ? "הסגירה בוול סטריט" : "החוזים בזמן כתיבת הסיכום"}">${((b.ed === "closing" ? f.idx : f.fut) || []).map(x => `<div><small>${esc(x.n)}</small><b>${mbPc(x.pc)}</b></div>`).join("")}</div>
       <p class="mbs">${b.ed === "closing" ? "השינוי ביום המסחר, לפי מחירי הסגירה." : `החוזים העתידיים נכון ל-${mbHm(b.at)}. המחיר העדכני במסך הבית.`}</p>
       <section class="abox"><h2>מה קרה ${esc(f.word || "אתמול")}</h2><dl class="mbm">${dl.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("")}</dl><p>${esc(b.y)}</p>
-        <p class="mbs">${b.cause ? "המקור: " + ln(b.cause) : "במקורות שלנו לא מצאנו סיבה ברורה לתנועה."}</p></section>
+        <p class="mbs">${b.cause ? (b.cause.src ? "המקור: " + ln(b.cause) : "") : "במקורות שלנו לא מצאנו סיבה ברורה לתנועה."}</p></section>
       <section class="abox ang"><small>הזווית של אורי</small><h2>${esc(b.ori.t)}</h2><p>${esc(b.ori.x)}</p></section>
       <section class="abox"><p class="mbs" style="margin:0 0 3px">הזווית של ${esc(b.desk.w)}, כתב AI · ${esc(b.desk.b)}</p><h2>${esc(b.desk.t)}</h2><p>${esc(b.desk.x)}</p></section>
       <section class="abox"><h2>צוואר הבקבוק ${tk(b.bw.s)}</h2><p>${esc(b.bw.x)}</p>${b.bw.num ? `<p class="mbs">${esc(b.bw.num)}. מתוך הדיווח ל-SEC.</p>` : ""}</section>
@@ -2583,7 +2574,7 @@ async function articleSheet(id){
       ${(a.st||[]).length?`<section class="abox"><h2>מניות שעשויות להיות מושפעות</h2>${a.st.map(st).join("")}</section>`:""}
       ${a.bw && (a.bs||[]).length?`<section class="abox"><h2>צוואר הבקבוק</h2><p>${esc(a.bw)}</p>${a.bs.map(st).join("")}</section>`:""}
       ${a.ag?`<section class="abox"><h2>מה יוכיח שהניתוח טועה</h2><p>${esc(a.ag)}</p></section>`:""}
-      <p class="cred">הכתבה נכתבה בידי AI על סמך <a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)}</a>. הזווית, ההשפעה וצוואר הבקבוק הם פרשנות. ייתכנו טעויות. אין לראות בכתבה ייעוץ השקעות או המלצה לקנות או למכור.</p>
+      <p class="cred">הכתבה נכתבה בידי AI על סמך ${x.url ? `<a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)}</a>` : "עובדות שאסף העורך"}. הזווית, ההשפעה וצוואר הבקבוק הם פרשנות. ייתכנו טעויות. אין לראות בכתבה ייעוץ השקעות או המלצה לקנות או למכור.</p>
     </article><div style="height:40px"></div>`;
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"article"}, ""); }
   dr.scrollTop = 0;

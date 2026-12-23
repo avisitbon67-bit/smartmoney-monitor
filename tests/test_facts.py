@@ -15,7 +15,16 @@ from tests.test_morning import CORE, EVENTS, FEED, GOOD, LONG, http
 U = timezone.utc
 CFG = SimpleNamespace(url="https://x.test", service_key="k")
 NOW = datetime(2026, 12, 22, 18, 0, tzinfo=U)                        # Tuesday, 13:00 in New York
-ROW = {"id": 7, "created_at": "2026-12-22T17:55:00+00:00", "body": "S&P הורידה את הדירוג של אנבידיה מ-AA ל-AA- עם תחזית שלילית", "src": "CNBC", "url": "https://www.cnbc.com/x", "syms": "nvda", "during": True, "state": "new"}
+ROW = {"id": 7, "created_at": "2026-12-22T17:55:00+00:00", "body": "S&P הורידה את הדירוג של אנבידיה מ-AA ל-AA- עם תחזית שלילית", "answer": None}
+FACT = {"text": "S&P הורידה את הדירוג של אנבידיה מ-AA ל-AA-, עם תחזית שלילית.", "who": "S&P", "tickers": ["nvda"], "when": "unknown", "ask": ""}
+
+
+def says(*facts):
+    return lambda prompt, tool, key, model, *a: {"facts": [{**FACT, **f} for f in facts]}
+
+
+def put(st, rest, call=None, now=None):
+    return F.sync(CFG, st, rest, now or NOW, call=call or says({}), key="k")
 
 
 class Rest:
@@ -60,23 +69,60 @@ class TestFacts(unittest.TestCase):
             W.job_writers(st, call=call, http=lambda u, *a: opened.append(u) or b"", now=NOW, sites=False)
         return asked, opened
 
-    def test_from_the_screen_to_the_news(self):
+    def test_when_he_did_not_say(self):
+        at = lambda h: datetime(2026, 12, 23, h, 0, tzinfo=U)  # noqa: E731
+        self.assertEqual([F.in_session(at(h), "unknown") for h in (6, 11, 15, 22)], [True, False, True, True])
+        self.assertFalse(F.in_session(at(22), "after"))
+
+    def test_from_the_box_to_the_news(self):
         st, rest = store(), Rest([ROW])
-        self.assertEqual((F.sync(CFG, st, rest, NOW), F.sync(CFG, st, rest, NOW)), (1, 0))
-        asked, opened = self.job(st, article())
-        self.assertIn("134.93", asked[-1]); self.assertIn("-4.6%", asked[-1]); self.assertIn("ייחס את העובדה ל-CNBC", asked[-1])
-        self.assertFalse([u for u in opened if "cnbc" in u])                                            # the link is never opened
+        self.assertEqual((put(st, rest), put(st, rest)), (1, 0))
+        asked, _ = self.job(st, article())
+        self.assertIn("134.93", asked[-1]); self.assertIn("-4.6%", asked[-1]); self.assertIn("ציין פעם אחת שזה הגיע מ-S&P", asked[-1])
         a = W.articles_for_news(st)[0]
-        self.assertEqual((a["key"], a["src"], a["url"], a["art"]["h"]), ("fact/7", "CNBC", "https://www.cnbc.com/x", "אנבידיה חטפה מכה מ-S&P"))
+        self.assertEqual((a["key"], a["src"], a["url"], a["art"]["h"]), ("fact/7.0", "S&P", "", "אנבידיה חטפה מכה מ-S&P"))
         self.assertEqual((F.report(CFG, st, rest), F.report(CFG, st, rest)), (1, 0))
-        self.assertEqual(rest.sent, [("owner_facts?id=eq.7", {"state": "done", "head": "אנבידיה חטפה מכה מ-S&P"})])
-        self.assertEqual(F.waiting(st, NOW, 5), [])
-        F.sync(CFG, st, Rest([]), NOW)                                                                   # deleted on the screen: the article goes too
+        self.assertEqual(rest.sent, [("owner_facts?id=eq.7", {"state": "done", "arts": [{"k": "fact/7.0", "h": "אנבידיה חטפה מכה מ-S&P"}], "q": ""})])
+        put(st, Rest([]))                                                                                # deleted on the screen: the article goes too
         self.assertEqual((W.articles_for_news(st), st.rows("SELECT * FROM my_facts")), ([], []))
+
+    def test_several_facts_and_nothing_invented(self):
+        st = store()
+        call = says({}, {"text": "אנבידיה תפטר 9000 עובדים.", "who": ""}, {"text": "אנבידיה ירדה חזק היום.", "who": "Reuters", "tickers": ["NVDA", "ZZZZ"]})
+        self.assertEqual(put(st, Rest([ROW]), call), 2)                                                  # a number he did not write: out
+        got = st.rows("SELECT * FROM my_facts ORDER BY id")
+        self.assertEqual([(g["src"], json.loads(g["syms"])) for g in got], [("S&P", ["NVDA"]), ("", ["NVDA"])])      # nor a source, nor an unknown stock
+        self.assertIn("אל תכתוב מי דיווח", self.job(st, article())[0][-1])
+
+    def test_unclear_asks_and_does_not_guess(self):
+        st, rest = store(), Rest([ROW])
+        put(st, rest, says({}, {"text": "הדירוג של חברה גדולה ירד.", "who": "", "tickers": [], "ask": "על איזו חברה מדובר?"}))
+        self.assertEqual(len(F.waiting(st, NOW, 9)), 1)                                                  # the clear one does not wait
+        self.assertEqual(len(F.as_items(st, datetime(2026, 12, 21, tzinfo=U))), 1)
+        F.report(CFG, st, rest)
+        self.assertEqual((rest.sent[-1][1]["state"], rest.sent[-1][1]["q"]), ("ask", "על איזו חברה מדובר?"))
+        self.assertEqual(put(st, rest), 0)                                                               # no answer yet
+        seen = []
+        rest.rows = [{**ROW, "answer": F.DONT_KNOW}]
+        put(st, rest, lambda p, *a: seen.append(p) or {"facts": [{**FACT, "text": "הדירוג של חברה גדולה ירד.", "who": "Moody's", "ask": "שוב?"}]})
+        self.assertIn("לא יודע", seen[0]); self.assertNotIn("אנבידיה מ-AA", seen[0])                      # only the open fact is read again
+        got = st.rows("SELECT * FROM my_facts WHERE id='7.50'")[0]
+        self.assertEqual((got["src"], got["ask"]), ("", ""))
+        self.assertEqual(put(st, rest), 0)
+        F.report(CFG, st, rest)
+        self.assertEqual(len(F.waiting(st, NOW, 9)), 2)
+
+    def test_no_answer_for_hours_and_no_service(self):
+        st, rest = store(), Rest([ROW])
+        self.assertEqual(put(st, rest, lambda *a: None), 0)
+        self.assertEqual(st.rows("SELECT * FROM my_notes"), [])                                          # the note is not lost
+        put(st, rest, says({"ask": "מי הודיע?"}))
+        self.assertEqual(put(st, rest, now=datetime(2026, 12, 22, 21, 30, tzinfo=U)), 1)
+        self.assertEqual(len(F.waiting(st, NOW, 9)), 1)
 
     def test_a_number_that_is_not_in_the_fact_is_not_published(self):
         st, rest = store(), Rest([ROW])
-        F.sync(CFG, st, rest, NOW)
+        put(st, rest)
         for _ in range(3):
             self.job(st, article(headline="אנבידיה צפויה לאבד 777 מיליארד", lead="777."))
         self.assertEqual(W.articles_for_news(st), [])
@@ -85,10 +131,10 @@ class TestFacts(unittest.TestCase):
 
     def test_the_facts_reach_the_closing_report_and_the_next_brief(self):
         st = store()
-        F.sync(CFG, st, Rest([ROW]), NOW)
+        put(st, Rest([ROW]))
         core = {**CORE, "jobs": [{"job": "indices", "ok": 1, "finished": "2026-12-22T21:38:00Z"}]}
         core["econ"] = {"events": [{"id": "conf", "t": "2026-12-22T15:00:00Z", "he": "אמון הצרכנים", "imp": "high", "p": "90", "a": "88.7"}, *CORE["econ"]["events"]]}
-        got = {**GOOD, "cause": 0, "yesterday": LONG + " אנבידיה ירדה אחרי ש-S&P הורידה את הדירוג, לפי CNBC."}
+        got = {**GOOD, "cause": 0, "yesterday": LONG + " אנבידיה ירדה אחרי ש-S&P הורידה את הדירוג."}
 
         def run(ed, now, core):
             asked = []
@@ -101,15 +147,15 @@ class TestFacts(unittest.TestCase):
         self.assertEqual(run("closing", datetime(2026, 12, 22, 21, 10, tzinfo=U), core)[0], "not the hour")
         msg, asked = run("closing", datetime(2026, 12, 22, 21, 40, tzinfo=U), core)
         self.assertTrue(msg.startswith("written"), msg)
-        self.assertIn("[0] עובדה מהעורך, לפי CNBC", asked[0]); self.assertIn("אמון הצרכנים: 88.7", asked[0]); self.assertNotIn("החוזים עכשיו", asked[0])
+        self.assertIn("[0] עובדה מהעורך, המקור: S&P", asked[0]); self.assertIn("אמון הצרכנים: 88.7", asked[0]); self.assertNotIn("החוזים עכשיו", asked[0])
         b = st.kv_get("closing")
-        self.assertEqual((b["h"], b["next"], b["session"], b["cause"]["src"]), ("סיום המסחר: נאסד״ק \u200e-1.2%, השבבים שוב במרכז", "מחר", "2026-12-22", "CNBC"))
+        self.assertEqual((b["h"], b["next"], b["session"], b["cause"]["src"]), ("סיום המסחר: נאסד״ק \u200e-1.2%, השבבים שוב במרכז", "מחר", "2026-12-22", "S&P"))
         self.assertEqual([w["id"] for w in b["watch"]], ["pce", "homes"])
         self.assertEqual([f["s"] for f in b["focus"]][0], "NVDA")
         self.assertIn("already written", run("closing", datetime(2026, 12, 22, 22, 40, tzinfo=U), core)[0])
         msg, asked = run("morning", datetime(2026, 12, 23, 5, 50, tzinfo=U), CORE)
         self.assertTrue(msg.startswith("written"), msg)
-        self.assertIn("עובדה מהעורך, לפי CNBC", asked[0])
+        self.assertIn("עובדה מהעורך, המקור: S&P", asked[0])
         self.assertEqual(sorted(M.files(st)), ["owner/closing.json", "owner/morning.json"])
 
     def test_prices_are_read_again_after_the_close(self):
@@ -120,7 +166,7 @@ class TestFacts(unittest.TestCase):
 
     def test_only_the_owner(self):
         sql = (Path(__file__).parents[1] / "supabase/migrations/20261225000000_owner_facts.sql").read_text()
-        self.assertEqual(len(re.findall(r"public\.is_owner\(\)", sql)), 3)
+        self.assertEqual(len(re.findall(r"public\.is_owner\(\)", sql)), 5)
         self.assertIn("revoke all on public.owner_facts from anon, authenticated", sql)
 
 
