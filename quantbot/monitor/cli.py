@@ -252,6 +252,8 @@ def cmd_cloud_run(args) -> int:
         from .publish import supabase_from_env
         try:                                     # what the owner typed in the app since the last run
             if (own := supabase_from_env()).enabled:
+                from . import admin
+                admin.load(own, store)
                 print(f"facts: {facts.sync(own, store)} new")
         except Exception as exc:  # noqa: BLE001
             print(f"facts: failed ({type(exc).__name__})")
@@ -269,7 +271,7 @@ def cmd_cloud_run(args) -> int:
             anl, private = members_list(sb, store, pl.load_analyses()["analyses"], pl.ANALYSES_DIR)
             parts["analyses"] = {"analyses": anl}
             from .morning import live
-            parts["core"]["morning_live"] = live()      # members see the morning brief only after the owner's approval
+            parts["core"]["morning_live"] = live(store)      # members see the morning brief only after the owner's approval
             today = str(parts["core"].get("today") or "")[:10]        # every price file is sent again once a day, whatever was sent before
             sent = store.kv_get("uploaded", {}) or {}
             seen = sent.get("px", {}) if sent.get("day") == today else {}
@@ -306,6 +308,13 @@ def cmd_cloud_run(args) -> int:
                 upload(sb, morning.files(store))
             except Exception as exc:  # noqa: BLE001
                 print(f"morning: failed ({type(exc).__name__})")
+            try:                                 # the owner's panel: his message to the phones, today's cost, and the panel's own file
+                from . import admin
+                print(f"broadcast: {admin.broadcast(sb)} sent")
+                print(f"AI cost of this run: about ${admin.save_cost(store):.3f}")
+                upload(sb, {"owner/admin.json": admin.panel(store)})
+            except Exception as exc:  # noqa: BLE001
+                print(f"admin: failed ({type(exc).__name__})")
             try:
                 facts.report(sb, store)
             except Exception as exc:  # noqa: BLE001

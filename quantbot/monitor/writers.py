@@ -205,6 +205,8 @@ def ask(prompt: str, tool: dict, key: str, model: str, max_tokens: int = 4000) -
     try:
         with urllib.request.urlopen(req, timeout=180) as r:  # noqa: S310
             js = json.loads(r.read())
+            from .admin import spent
+            spent(model, js.get("usage"))
     except urllib.error.HTTPError as exc:       # the reply names the problem; it never holds the key
         print(f"writers: {model} HTTP {exc.code} {exc.read()[:200].decode('utf-8', 'replace')}", flush=True)
         return None
@@ -516,8 +518,10 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
     now = now or datetime.now(timezone.utc)
     il = now.astimezone(IL)
     day = il.date().isoformat()
-    n_all, n_web = (store.db.execute(f"SELECT COUNT(*) FROM articles WHERE day=? AND tries=0{x}", (day,)).fetchone()[0] for x in ("", " AND web=1"))
-    room = min(PER_RUN, (EARLY_DAY if il.hour < EARLY_TO else ALL_DAY) - n_all)
+    n_all, n_web = (store.db.execute(f"SELECT COUNT(*) FROM articles WHERE day=? AND tries=0{x}", (day,)).fetchone()[0] for x in (" AND web<2", " AND web=1"))      # the owner's own facts (2) and opinions (3) are on top of these
+    from .admin import setting
+    all_day = setting(store, "articles_day")            # the owner's number (ALL_DAY until he changes it)
+    room = min(PER_RUN, (all_day * EARLY_DAY // ALL_DAY if il.hour < EARLY_TO else all_day) - n_all) if setting(store, "telegram") else 0
     from . import facts as FX                           # the owner's own facts come first and have a daily number of their own
     n_own = store.db.execute("SELECT COUNT(*) FROM articles WHERE day=? AND tries=0 AND web=2", (day,)).fetchone()[0]
     own = FX.waiting(store, now, min(PER_RUN, FX.FACT_DAY - n_own))
@@ -632,8 +636,11 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
 def articles_for_news(store: MonitorStore, limit: int = 60) -> list[dict]:
     """Newest articles as the app reads them."""
     ensure_schema(store)
-    out = []
+    from .admin import hidden
+    out, hid = [], hidden(store)
     for r in store.rows("SELECT * FROM articles WHERE tries=0 ORDER BY created DESC LIMIT ?", (limit,)):
+        if r["key"] in hid:
+            continue
         a = tidy_article(json.loads(r["body"]))
         if not a["h"] or (len(a["facts"]) < 5 and not a.get("op")):
             continue

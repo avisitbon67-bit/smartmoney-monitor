@@ -141,6 +141,8 @@ def _claude(prompt: str, tool: dict, key: str) -> dict | None:
     try:
         with urllib.request.urlopen(req, timeout=90) as r:  # noqa: S310
             js = json.loads(r.read())
+            from .admin import spent
+            spent(MODEL, js.get("usage"))
     except Exception as exc:  # noqa: BLE001
         print(f"ai: {type(exc).__name__}", flush=True)
         return None

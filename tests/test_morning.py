@@ -1,6 +1,5 @@
 """The morning brief: official sources only, figures by code, nothing unproven, and a list that fills up during the day."""
 import copy
-import os
 import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -158,10 +157,9 @@ class TestMorning(unittest.TestCase):
 
     def test_who_gets_it(self):
         store = run(GOOD)[1]
-        with mock.patch.dict(os.environ, {"MORNING_LIVE": ""}):
-            self.assertEqual(list(M.files(store)), ["owner/morning.json"])
-        with mock.patch.dict(os.environ, {"MORNING_LIVE": "1"}):
-            self.assertEqual(sorted(M.files(store)), ["news/morning.json", "owner/morning.json"])
+        self.assertEqual(list(M.files(store)), ["owner/morning.json"])
+        store.kv_set("settings", {"briefs_live": True})
+        self.assertEqual(sorted(M.files(store)), ["news/morning.json", "owner/morning.json"])
         self.assertEqual(M.files(MonitorStore(":memory:")), {})
         self.assertIn("morning_live", BASE_KEYS)
         html = (Path(M.__file__).with_name("dashboard.html")).read_text(encoding="utf-8")
