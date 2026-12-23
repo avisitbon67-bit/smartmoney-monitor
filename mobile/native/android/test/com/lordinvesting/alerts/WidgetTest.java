@@ -37,6 +37,17 @@ public class WidgetTest {
         + "\"px\":{\"AAPL\":[250,0.01]},\"econ\":[{\"t\":" + (NOW - 60000) + ",\"he\":\"עבר\",\"imp\":\"high\"},{\"t\":" + t("2026-12-23T13:30:00Z") + ",\"he\":\"תוצר (GDP) ומדד Core PCE\",\"imp\":\"high\"}],"
         + "\"heads\":[{\"h\":\"מדד PCE בארה\\\"ב וסגירה מוקדמת לפני חג המולד\",\"t\":" + t("2026-12-23T12:02:00Z") + "},{\"h\":\"המיזוג בין טסלה ל-SpaceX עוד לא הוכרע\",\"t\":" + t("2026-12-23T11:37:00Z") + "}]}";
 
+    /** The very code the phone runs, against the live file. Skipped on a machine without the address. */
+    @Test public void live() {
+        Context c = RuntimeEnvironment.getApplication();
+        org.junit.Assume.assumeTrue(c.getString(R.string.lord_data_url).length() > 0);
+        WidgetData.savePortfolio(c, "{\"h\":{\"AAPL\":[1,100],\"GME\":[2,20],\"NOSUCH\":[1,1]}}");
+        boolean ok = WidgetData.fetch(c); WidgetData d = WidgetData.load(c);
+        System.out.println("LIVE ok=" + ok + " error=" + d.error + " updated=" + d.updated() + " held priced=" + (d.portfolio() == null ? 0 : d.portfolio().priced) + " extra=" + d.extra);
+        assertTrue(d.error, ok); assertTrue(d.index(0, false) != null && d.index(2, false) != null && d.head(0) != null);
+        assertTrue(d.portfolio() != null && d.portfolio().priced == 2);
+    }
+
     @Test public void clock() {
         String[][] c = {   // moment, status, title, line
             {"2026-12-23T12:12:00Z", "pre", "טרום מסחר", "נפתח ב-16:30"},

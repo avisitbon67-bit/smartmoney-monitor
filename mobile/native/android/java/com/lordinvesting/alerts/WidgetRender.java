@@ -142,7 +142,8 @@ final class WidgetRender {
     private static String none(WidgetData d) { return d.empty() ? "עוד אין נתונים" : "אין אירועים קרובים"; }
 
     private static String updated(WidgetData d, long now) {
-        long at = d.updated(); if (at == 0) return "";
+        long at = d.updated(); if (at == 0) return d.error;
+        if (d.error.length() > 0 && now - at > 3600000L) return d.error;
         return "עודכן " + (now - at > 86400000L ? "לפני יותר מיום" : MarketClock.hhmm(at));
     }
 

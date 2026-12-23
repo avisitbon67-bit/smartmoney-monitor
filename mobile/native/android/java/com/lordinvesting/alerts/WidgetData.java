@@ -17,11 +17,12 @@ final class WidgetData {
     static final class Portfolio { double value, day, dayPct, pl, plPct; int priced; boolean amount, ils; double fx; }
 
     final JSONObject d, pf, extra;
+    String error = "";
 
     WidgetData(String data, String portfolio, String prices) { d = obj(data); pf = obj(portfolio); extra = obj(prices); }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("lord_widget", Context.MODE_PRIVATE); }
-    static WidgetData load(Context c) { SharedPreferences p = prefs(c); return new WidgetData(p.getString("data", ""), p.getString("pf", ""), p.getString("extra", "")); }
+    static WidgetData load(Context c) { SharedPreferences p = prefs(c); WidgetData w = new WidgetData(p.getString("data", ""), p.getString("pf", ""), p.getString("extra", "")); w.error = p.getString("err", ""); return w; }
     static void savePortfolio(Context c, String json) { prefs(c).edit().putString("pf", json).commit(); }
 
     private static JSONObject obj(String s) { try { return new JSONObject(s); } catch (Exception e) { return new JSONObject(); } }
@@ -78,21 +79,42 @@ final class WidgetData {
     static int sign(double r, int digits) { double lim = 0.005 / Math.pow(10, digits); return r >= lim ? 1 : r <= -lim ? -1 : 0; }
     static String money(Portfolio p, double usd) { return (p.ils ? "₪" : "$") + String.format(Locale.US, "%,.0f", Math.abs(p.ils ? usd * p.fx : usd)); }
 
-    /** Downloads the small file, and the wide price list only when a held stock is not in it. Not on the main thread. */
-    static boolean fetch(Context c) {
+    /** Downloads the small file, and the wide price list only when a held stock is not in it. Not on the main thread.
+     *  The market data is saved first: a failure in the second file must not leave the widget empty. */
+    static synchronized boolean fetch(Context c) {
+        SharedPreferences p = prefs(c); JSONObject o;
         try {
-            String s = get(c, "free/widget.json"); JSONObject o = new JSONObject(s); if (!o.has("idx")) return false;
-            SharedPreferences p = prefs(c); SharedPreferences.Editor e = p.edit().putString("data", s);
+            String s = get(c, "free/widget.json"); o = new JSONObject(s); if (!o.has("idx")) throw new java.io.IOException("קובץ ריק");
+            p.edit().putString("data", s).putLong("got", System.currentTimeMillis()).remove("err").commit();
+        } catch (Exception ex) { p.edit().putString("err", reason(c, ex)).commit(); return false; }
+        try {
             JSONObject h = obj(p.getString("pf", "")).optJSONObject("h"), px = o.optJSONObject("px"), old = obj(p.getString("extra", "")), out = new JSONObject();
-            boolean missing = false; if (h != null) for (Iterator<String> it = h.keys(); it.hasNext(); ) if (px == null || !px.has(it.next())) missing = true;
-            boolean known = missing; if (missing) for (Iterator<String> it = h.keys(); it.hasNext(); ) { String k = it.next(); if (!px(px, k) && !old.has(k)) known = false; }
+            if (h == null) return true;
+            boolean missing = false, known = true;
+            for (Iterator<String> it = h.keys(); it.hasNext(); ) { String k = it.next(); if (!px(px, k)) { missing = true; if (!old.has(k)) known = false; } }
             if (missing && (!known || System.currentTimeMillis() - p.getLong("extra_at", 0) > 3 * 3600000L)) {   // these prices change once a day
                 JSONObject all = new JSONObject(get(c, "free/wpx.json"));
                 for (Iterator<String> it = h.keys(); it.hasNext(); ) { String k = it.next(); if (!px(px, k)) out.put(k, all.has(k) ? all.get(k) : new JSONArray()); }
-                e.putString("extra", out.toString()).putLong("extra_at", System.currentTimeMillis());
+                p.edit().putString("extra", out.toString()).putLong("extra_at", System.currentTimeMillis()).commit();
             }
-            return e.commit();
-        } catch (Exception ex) { return false; }
+        } catch (Exception ex) { android.util.Log.w("LordWidget", "wide prices", ex); }
+        return true;
+    }
+
+    /** A few words for the widget itself, so that an empty one says why. */
+    private static String reason(Context c, Exception ex) {
+        android.util.Log.w("LordWidget", "fetch", ex);
+        String m = ex.getMessage(); if (m != null && m.startsWith("HTTP ")) return "שגיאת שרת " + m.substring(5);
+        android.os.PowerManager w = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        if (w != null && w.isPowerSaveMode()) return "חיסכון בסוללה חוסם";
+        return ex instanceof java.io.IOException ? "אין חיבור" : "שגיאה בנתונים";
+    }
+
+    /** While the app is open Android always gives it the network, also in battery saver: a good moment to fill the widgets. */
+    static void fetchInApp(Context c, long olderThan) {
+        Context a = c.getApplicationContext();
+        if (!WidgetRender.any(a) || System.currentTimeMillis() - prefs(a).getLong("got", 0) < olderThan) return;
+        new Thread(() -> { fetch(a); WidgetRender.updateAll(a); }).start();
     }
     private static boolean px(JSONObject px, String k) { return px != null && px.has(k); }
 
