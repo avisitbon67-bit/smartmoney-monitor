@@ -64,7 +64,7 @@ struct Updated: View { let d: WidgetData, now: Date, c: Palette
 struct NewsRow: View { let h: WidgetData.Head, c: Palette
     var body: some View { HStack(alignment: .firstTextBaseline, spacing: 10) {
         if let t = h.t { Num(MarketClock.hhmm(t), 13).foregroundStyle(c.blue).fixedSize() }
-        Text(verbatim: h.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(c.ink).lineLimit(1)
+        Text(verbatim: h.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(c.ink).lineLimit(1).minimumScaleFactor(0.88)
         Spacer(minLength: 0) } } }
 private let noHoldings = "מוסיפים פרטי קנייה באפליקציה, והתיק יופיע כאן"
 /// A part of the widget that opens its own section. The Mac that draws the pictures cannot draw a Link.
@@ -111,7 +111,7 @@ struct LargeView<Refresh: View>: View {
             Tap(to: "econ") { let e = d.events(after: now).first, empty = d.updated == nil
                 HStack(spacing: 11) { if let e { Impact(high: e.high, c: c) }
                     VStack(alignment: .leading, spacing: 1) { Text(verbatim: "האירוע הבא").font(.system(size: 12, weight: .medium)).foregroundStyle(c.sub)
-                        Text(verbatim: e?.name ?? (empty ? "עוד אין נתונים" : "אין אירועים קרובים")).font(.system(size: 14.5, weight: .bold)).foregroundStyle(c.ink).lineLimit(1) }
+                        Text(verbatim: e?.name ?? (empty ? "עוד אין נתונים" : "אין אירועים קרובים")).font(.system(size: 14.5, weight: .bold)).foregroundStyle(c.ink).lineLimit(1).minimumScaleFactor(0.85) }
                     Spacer(minLength: 4)
                     if let e { Text(verbatim: MarketClock.day(e.t, now) + " " + MarketClock.hhmm(e.t)).font(.system(size: 14.5, weight: .bold)).foregroundStyle(c.blue).fixedSize() } }.padding(.horizontal, 4) }
             if !d.heads.isEmpty { Spacer(minLength: 6)
