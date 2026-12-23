@@ -1027,6 +1027,9 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 .cmm{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 7px}.cmm button,.cmold{all:unset;cursor:pointer;font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px;background:var(--pill);color:var(--blue2)}.cmm .del{color:var(--neg);background:#fde8ec}
 .cmold{align-self:center}
 .cmf{flex:none;background:#fff;border-top:1px solid #d5e1f1;padding:8px 10px 9px}
+.cmsug{display:flex;flex-direction:column;max-height:min(232px,34vh);overflow:auto;margin-bottom:8px;border:1px solid #d5e1f1;border-radius:14px;background:#fff}.cmsug:empty{display:none}
+.cmsug button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 12px;border-bottom:1px solid #eaf0f8;flex:none}.cmsug button:last-child{border-bottom:0}.cmsug button.sel,.cmsug button:hover,.cmsug button:focus-visible{background:var(--pill)}
+.cmsug b{direction:ltr;min-width:54px;font-size:15px;color:#0549de}.cmsug span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;color:var(--sub);text-align:start}.cmsug i{font-style:normal;font-size:13.5px;direction:ltr}
 .cmf .kinds{display:flex;gap:6px;margin-bottom:7px}.cmf .kinds button{all:unset;cursor:pointer;font-size:13px;font-weight:700;padding:6px 11px;border-radius:9px;color:var(--sub)}.cmf .kinds button.on{background:var(--pill);color:#0549de}
 .cmin{display:flex;gap:8px;align-items:flex-end}.cmin textarea{flex:1;resize:none;height:44px;max-height:120px;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:#f2f6fc;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .cmin button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;cursor:pointer;color:#fff;background:var(--activeg);display:grid;place-items:center}.cmin button:disabled{opacity:.45}.cmin svg{width:21px;height:21px}
@@ -4491,14 +4494,14 @@ $("#q").setAttribute("enterkeyhint", "go");
 let qSel = 0, qHits = [], SRCH = null;
 async function loadSearch(){ if (SRCH) return SRCH; const j = await part("search"); SRCH = j && j.rows ? j.rows : []; return SRCH; }
 const shardOf = t => "wide/" + (/^[A-Z]/.test(t) ? t[0] : "0");
-function qMatches(text){
+function qMatches(text, big){                             // big: {symbol: place in its sector}, the largest companies first
   const t = text.trim().toUpperCase().replace(/\./g, "-"); if (!t || !D) return [];
   const rank = (s, nm) => { const n=(nm||"").toUpperCase();
     return s===t ? 0 : s.startsWith(t) ? 1 : n.startsWith(t) ? 2 : s.includes(t) ? 3 : n.split(/[^A-Z0-9]+/).some(w=>w.startsWith(t)) ? 4 : n.includes(t) ? 5 : 9; };
   const hits = [];
   for (const [s,c] of Object.entries(D.companies)) { const r = rank(s, c.title); if (r < 9) hits.push({s, r, full:true, n:c.title}); }
   if (SRCH) for (const [s,n,x] of SRCH) { if (D.companies[s]) continue; const r = rank(s, n); if (r < 9) hits.push({s, r: r + 0.5, full:false, n, x}); }
-  return hits.sort((a,b)=>a.r-b.r||a.s.length-b.s.length||a.s.localeCompare(b.s)).slice(0,10);
+  return hits.sort((a,b)=>a.r-b.r||(big ? (big[a.s] ?? 999)-(big[b.s] ?? 999) : 0)||a.s.length-b.s.length||a.s.localeCompare(b.s)).slice(0,10);
 }
 function qRender(){
   const box = $("#qres"), text = $("#q").value.trim();
@@ -4537,7 +4540,7 @@ new MutationObserver(()=>{ const b=$("#install"); if (b) b.hidden = !deferred; }
    Without members mode (the demo file) the same window works on sample posts kept in memory. */
 const CM_KIND = {chat:"שיחה", mood:"תחושת שוק", learn:"ידיעת זהב", scan:"סט אפ", idea:"רעיון"};
 const CM_TABS = [["all","הכול"],["learn","ידיעות"],["ai","הכתבים"],["scan","סט אפים"],["idea","רעיונות"]];
-const CM_HINT = {chat:"מה אתם רואים בשוק?", idea:"כתבו סימול, למשל $NVDA, וגרף יצורף לבד"};
+const CM_HINT = {chat:"מה אתם רואים בשוק?", idea:"הקלידו אות באנגלית, בחרו מניה, והגרף יצורף"};
 const CM_ERR = [["refused_link","אי אפשר לשלוח קישורים, מספרי טלפון או הזמנות לקבוצות."],["too_fast","יותר מדי הודעות בדקה אחת. נסו שוב עוד רגע."],["too_many","הגעתם למכסת ההודעות להיום."],
   ["repeat","כבר שלחתם את ההודעה הזאת."],["suspended","החשבון שלכם מושהה מכתיבה בקהילה. לשאלות: avisitbon67@gmail.com"],["nick_taken","הכינוי תפוס. בחרו כינוי אחר."],["nick_reserved","הכינוי הזה שמור. בחרו כינוי אחר."],
   ["bad_nick","כינוי באורך 2 עד 20 תווים: אותיות, מספרים ורווחים."],["no_plan","הקהילה פתוחה למנויים."]];
@@ -4658,7 +4661,7 @@ function cmDraw(){
     <label class="fld"><span>כינוי</span><input name="nick" id="cmnick" required minlength="2" maxlength="20" autocomplete="off"></label>${CM_RULES}<button class="cta" ${CM.busy ? "disabled" : ""}>מסכימים לכללים ומצטרפים</button></form>`;
   else if (CM.info) body = `<div class="cmw"><h3>כללי הקהילה</h3>${CM_RULES}<p>הודעה לא מתאימה? לוחצים על שלוש הנקודות שלה ובוחרים דיווח. אפשר גם לפנות למייל avisitbon67@gmail.com.</p>${CM.blocks ? `<p><button class="link" data-cm="unblock">ביטול כל החסימות (${CM.blocks})</button></p>` : ""}<button class="cta" data-cm="info">חזרה לשיחה</button></div>`;
   else body = `<div class="cmt" role="group" aria-label="סינון ההודעות">${CM_TABS.map(([k, l]) => `<button data-cm="tab" data-k="${k}" class="${CM.f === k ? "on" : ""}" aria-pressed="${CM.f === k}">${l}</button>`).join("")}</div><div class="cml" id="cml" tabindex="0" role="log" aria-label="הודעות"></div>
-    <form class="cmf" id="cmform"><div id="cmx"></div><div class="cmin"><textarea id="cmta" maxlength="1000" rows="1" aria-label="הודעה חדשה" dir="rtl"></textarea><button id="cmsend" aria-label="שליחה">${cmSvg("send")}</button></div><div class="cmdis">דעות בלבד, לא ייעוץ השקעות</div></form>`;
+    <form class="cmf" id="cmform"><div id="cmx"></div><div class="cmsug" id="cmsug" role="listbox" aria-label="מניות מתאימות"></div><div class="cmin"><textarea id="cmta" maxlength="1000" rows="1" aria-label="הודעה חדשה" dir="rtl"></textarea><button id="cmsend" aria-label="שליחה">${cmSvg("send")}</button></div><div class="cmdis">דעות בלבד, לא ייעוץ השקעות</div></form>`;
   const ta = $("#cmta"); if (ta) CM.draft = ta.value;                       // what was typed survives a redraw
   w.innerHTML = head + body;
   if (st === "chat" && !CM.info) { $("#cmta").value = CM.draft || ""; cmFoot(); cmList(true); }
@@ -4677,6 +4680,7 @@ async function cmAct(k, id, el){
   const run = async (pr, f) => { if (demo) { f && f(); return true; } const r = await pr(); if (r.error) { CM.err = cmErr(r.error); cmFoot(); return false; } return true; };
   if (k === "close") cmToggle(false);
   else if (k === "big") cmBig(id);
+  else if (k === "pick") cmPick(el.dataset.s);
   else if (k === "plans") { tab = MEMBERS && !session ? "account" : "plans"; cmToggle(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0, 0); view(); }
   else if (k === "info") { CM.info = !CM.info; cmDraw(); }
   else if (k === "tab") { CM.f = el.dataset.k; CM.lim = 60; CM.posts = null; cmDraw(); cmLoad(true); }
@@ -4704,9 +4708,28 @@ async function cmAct(k, id, el){
     if (ok) { CM.menu = CM.sure = null; if (CM.reply === id && !demo) CM.reply = null; cmFoot(); cmList(); cmLoad(); }
   }
 }
+/* typing a stock: from the first Latin letter the matching stocks open above the box, and a tap writes $SYMBOL */
+let cmSel = -1;
+const cmTok = ta => { const m = ta.value.slice(0, ta.selectionStart).match(/\$?([A-Za-z][A-Za-z.\-]{0,14})$/); return m && !/^[A-Za-z]/.test(ta.value.slice(ta.selectionStart)) ? m : null; };
+function cmSug(){
+  const ta = $("#cmta"), box = $("#cmsug"); if (!ta || !box) return;
+  const big = {}; (D.sectors || []).forEach((x, k) => (x.symbols || []).forEach((s, i) => big[s] = i + k / 100));         // each sector is listed from its largest company
+  const m = cmTok(ta), hits = m ? qMatches(m[1], big).slice(0, 8) : [];
+  if (m && !SRCH && !CM.srch) { CM.srch = true; loadSearch().then(cmSug); }                          // the full list of listed stocks, once
+  cmSel = Math.min(cmSel, hits.length - 1);
+  box.innerHTML = hits.map((h, i) => { const [p, c] = quoteOf(h.s);
+    return `<button type="button" role="option" aria-selected="${i === cmSel}" class="${i === cmSel ? "sel" : ""}" data-cm="pick" data-s="${esc(h.s)}"><b>${esc(h.s)}</b><span>${esc(h.n || "")}</span>${p != null ? `<i class="num ${cls(c)}">${pct(c)}</i>` : ""}</button>`; }).join("");
+  const s = box.querySelector(".sel"); if (s) s.scrollIntoView({block:"nearest"});
+}
+const cmSugOff = () => { cmSel = -1; const b = $("#cmsug"); if (b) b.innerHTML = ""; };
+function cmPick(s){
+  const ta = $("#cmta"), m = cmTok(ta), at = ta.selectionStart, from = m ? at - m[0].length : at, put = "$" + s + " ";
+  ta.value = ta.value.slice(0, from) + put + ta.value.slice(at).replace(/^ /, "");
+  cmSugOff(); ta.focus(); ta.setSelectionRange(from + put.length, from + put.length);
+}
 async function cmSend(){
   const ta = $("#cmta"), body = ta.value.trim(); if (!body || CM.busy) return;
-  CM.busy = true; CM.err = ""; cmFoot();
+  CM.busy = true; CM.err = ""; cmSugOff(); cmFoot();
   const row = {body, kind:CM.kind, reply_to:CM.reply}, demo = cmDemo();
   let r = {};
   if (demo) demo.push({...row, id: demo.reduce((a, p) => Math.max(a, p.id), 0) + 1, user_id:"me", nick:CM.nick, role:"member", likes:0, reports:0, created_at:new Date().toISOString()});
@@ -4724,10 +4747,17 @@ async function cmSend(){
    TradingView's open-source library, loaded only then. The levels are the 30-day low and high on the day of the post,
    and an arrow marks that day, so everyone sees what happened since. */
 const CMC = {}, CMC_UP = "#089981", CMC_DN = "#f23645";
-const cmSym = p => !["idea","scan"].includes(p.kind) ? null : p.role === "ai" ? (p.data || {}).sym || null
-  : (p.body.match(/\$[A-Z]{1,5}(?:-[A-Z])?(?![A-Za-z])/g) || []).map(s => s.slice(1))[0] || (p.body.match(/(?<![A-Za-z])[A-Z]{2,5}(?:-[A-Z])?(?![A-Za-z])/g) || []).find(cmTracked) || null;
+/* the stock of a post: $SYMBOL in any message or reply, in any case; in an idea also a bare symbol (in small letters only
+   when it is the one English word there, so that ordinary words are not taken for stocks) */
+function cmSym(p){
+  if (p.role === "ai") return p.kind === "scan" ? (p.data || {}).sym || null : null;
+  const tag = p.body.match(/\$([A-Za-z]{1,5}(?:[-.][A-Za-z])?)(?![A-Za-z])/); if (tag) return tag[1].toUpperCase().replace(".", "-");
+  if (p.kind !== "idea") return null;
+  const w = p.body.match(/[A-Za-z]+(?:-[A-Za-z])?/g) || [];
+  return w.find(s => s.length > 1 && s === s.toUpperCase() && cmTracked(s)) || (w.length === 1 && cmTracked(w[0].toUpperCase()) ? w[0].toUpperCase() : null);
+}
 async function cmBars(sym){                                                 // [{d, o, h, l, c, v}] or null
-  if (CMC[sym] && Date.now() - CMC[sym].at < 1800000) return CMC[sym].bars;
+  if (CMC[sym] && Date.now() - CMC[sym].at < (CMC[sym].bars ? 1800000 : 30000)) return CMC[sym].bars;
   let bars = null;
   const mk = (d, c, k) => { const n = k.o.length, off = c.length - n; return k.o.map((o, i) => ({d:d[off+i], o, h:k.h[i], l:k.l[i], c:c[off+i], v:k.v[i]})); };
   if (cmTracked(sym)) { const px = await part("px/" + sym); if (px && px.k && px.k.o) bars = mk(px.d, px.c, px.k); }
@@ -4759,7 +4789,7 @@ function cmMini(p, all){
 const CMH = {};                                                             // the drawn pictures, so a redraw of the list does not flicker
 const cmCharts = () => document.querySelectorAll("#cml .cmch:not([data-ok])").forEach(async el => {
   el.dataset.ok = 1; const id = +el.dataset.id, p = (CM.posts || []).find(x => x.id === id), s = p && cmSym(p); if (!s) return;
-  const bars = await cmBars(s); if (!bars) { el.remove(); return; }
+  const bars = await cmBars(s); if (!bars) { el.innerHTML = `<span class="cap">אין כרגע גרף ל-${esc(s)}</span>`; return; }
   const L = $("#cml"), end = L && L.scrollHeight - L.scrollTop - L.clientHeight < 90;
   CMH[id] = `<span class="cap"><b>${esc(s)}</b> נרות יומיים<span>להגדלה</span></span>${cmMini({...p, _s:s}, bars)}`; el.innerHTML = CMH[id];
   if (end) L.scrollTop = L.scrollHeight;
@@ -4811,8 +4841,16 @@ $("#cm").addEventListener("submit", async e => { e.preventDefault(); e.stopPropa
   const r = cmDemo() ? {data:nick} : await sb.rpc("community_join", {p_nick:nick}); CM.busy = false;
   if (r.error) { CM.err = cmErr(r.error); cmDraw(); const i = $("#cmnick"); if (i) { i.value = nick; i.focus(); } return; }
   CM.nick = r.data; cmDraw(); cmLoad(true); cmLive(); });
-$("#cm").addEventListener("input", e => { if (e.target.id === "cmta") { e.target.style.height = "44px"; e.target.style.height = Math.min(120, e.target.scrollHeight + 2) + "px"; } });
-$("#cm").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); cmToggle(false); }
+$("#cm").addEventListener("input", e => { if (e.target.id === "cmta") { e.target.style.height = "44px"; e.target.style.height = Math.min(120, e.target.scrollHeight + 2) + "px"; cmSel = -1; cmSug(); } });
+$("#cm").addEventListener("mousedown", e => { if (e.target.closest(".cmsug")) e.preventDefault(); });          // the keyboard stays open
+$("#cm").addEventListener("keydown", e => {
+  const opts = e.target.id === "cmta" ? document.querySelectorAll("#cmsug button") : [];
+  if (opts.length && !e.isComposing) {
+    if (e.key === "Escape") { e.stopPropagation(); return cmSugOff(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); cmSel = (cmSel + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length; return cmSug(); }
+    if (e.key === "Enter" && cmSel >= 0) { e.preventDefault(); return cmPick(opts[cmSel].dataset.s); }
+  }
+  if (e.key === "Escape") { e.stopPropagation(); cmToggle(false); }
   else if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target.id === "cmta" && matchMedia("(hover:hover) and (pointer:fine)").matches) { e.preventDefault(); cmSend(); } });
 /* a computer or an open fold: the window is dragged by its header */
 $("#cm").addEventListener("pointerdown", e => {
