@@ -743,9 +743,12 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .fxd{font-size:13px;font-weight:800;color:var(--sub);margin:14px 0 2px}.fxr{padding:12px 0;border-top:1px solid #bacbe16e}.fxr p{margin:0;font-size:15px;line-height:1.55;color:var(--text);overflow-wrap:anywhere}
 .fxm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;font-size:12.5px;color:var(--sub);font-weight:600}.fxm a{color:#0549de}
 .fxs{all:unset;box-sizing:border-box;font-size:12.5px;font-weight:800;border-radius:8px;padding:6px 10px;background:#eef1f6;color:#44526a}.fxs.ask{background:#fff0c9;color:#6b4a00}
-.fxq{margin-top:8px;padding:12px;border-radius:12px;background:#fff8e3;border:1px solid #ecd38a}.fxq b{font-size:15px;line-height:1.45;color:#3d2c00}.fxq input{display:block;width:100%;box-sizing:border-box;margin:8px 0;font-size:16px;font-family:inherit;padding:11px 12px;border:1px solid #d9c17a;border-radius:10px;background:#fff;color:var(--ink)}.fxq div{display:flex;gap:8px}.fxq .btn{width:auto;min-height:44px;padding:0 18px}
+.fxq{margin-top:8px;padding:12px;border-radius:12px;background:#fff8e3;border:1px solid #ecd38a}.fxq b{font-size:15px;line-height:1.45;color:#3d2c00}.fxq input{display:block;width:100%;box-sizing:border-box;margin:8px 0;font-size:16px;font-family:inherit;padding:11px 12px;border:1px solid #d9c17a;border-radius:10px;background:#fff;color:var(--ink)}.fxq div{display:flex;gap:8px}.fxb{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;padding:0 20px;border-radius:11px;background:#0549de;color:#fff;font-weight:800;font-size:14.5px}.fxb.g{background:#fff;color:#3d2c00;border:1px solid #d9c17a}.fxb:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
+.fxw{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fxw button{all:unset;box-sizing:border-box;cursor:pointer;min-height:46px;display:grid;place-items:center;border-radius:12px;border:1px solid #c9d8f2;background:#fff;font-size:15px;font-weight:800;color:var(--ink)}.fxw button.on{background:#0549de;border-color:#0549de;color:#fff}
+.otag{display:inline-block;font-size:11px;font-weight:800;color:#6b2a00;background:#ffe6cf;border-radius:6px;padding:1px 7px;margin-inline-end:6px;vertical-align:1px}
 .fxs.ok{background:#e3f6ec;color:#0b6b43}.fxs.bad{background:#fde9ec;color:#a8203a}
 .fxx{all:unset;cursor:pointer;margin-inline-start:auto;min-height:36px;display:inline-flex;align-items:center;font-weight:700;color:var(--sub);text-decoration:underline}.fxx.sure{color:#a8203a}
+.opn{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:5px;width:100%;padding:14px 2px;border-bottom:1px solid #bacbe16e}.opn:focus-visible{outline:3px solid #0959e8}.opn small{font-size:12px;color:var(--sub);font-weight:700}.opn b{font-size:17px;line-height:1.4;font-weight:800;color:var(--ink)}.opn span{font-size:14.5px;line-height:1.55;color:var(--text)}.opn em{font-style:normal;font-size:13.5px;font-weight:700;color:#0549de}
 html.a11y-contrast .mbc{background:#fff!important;border:2px solid #1a2440}html.a11y-contrast .mbc *{color:#000!important}
 html.a11y-contrast .abox{background:#fff!important;border-color:#1a2440!important}html.a11y-contrast .abox.ang h2,html.a11y-contrast .abox.ang p,html.a11y-contrast .abox.ang small{color:#000!important}
 @media (max-width:619px){.hometop .bbp .stage{--bh:112px;min-height:190px}}
@@ -1064,7 +1067,7 @@ const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_met
 let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, facts:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, facts:0, opinions:1, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["קהילת המנויים וכתבי ה-AI",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -1075,6 +1078,7 @@ let D = null, tab = "overview", sector = "all", q = "", sev = "imp";
 const P = {}, sortState = {}, more = {};
 const sub = {ins:"ps", inst:"13f", fundKind:"all"};
 const IC = {
+  opinions:'<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
   videos:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
   watch:'<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   bell:'<path d="M7 8a5 5 0 0 1 10 0v5l2 4H5l2-4Z"/><path d="M10 20h4"/>',
@@ -1095,7 +1099,7 @@ const IC = {
   calc:'<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4"/>',
   course:'<path d="M3 8.5 12 4l9 4.5-9 4.5z"/><path d="M7 10.5V15c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.5M21 8.5V14"/>',
   account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
-const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["ai","ה-AI קונה"],["news","חדשות"],["videos","סרטונים"],["econ","יומן כלכלי"],["calc","מחשבונים"],["analyses","ניתוחים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["earn","דוחות"],["track","ביצועים"],["course","הקורס"]]
+const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["ai","ה-AI קונה"],["news","חדשות"],["videos","סרטונים"],["opinions","דעות"],["econ","יומן כלכלי"],["calc","מחשבונים"],["analyses","ניתוחים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["earn","דוחות"],["track","ביצועים"],["course","הקורס"]]
   .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
@@ -1303,7 +1307,7 @@ function moreSheet(lock){
   const row = k => { used.add(k); return `<button data-tab="${k}" role="menuitem" class="${k===tab?"on":""}">${ic(k==="more"?MX_IC.bot:IC[k])}<span class="lb">${label(k)}</span>${lock(k)}${cv}</button>`; };
   const pick = ks => ks.filter(k => have.has(k));
   const quick = pick(["ai","econ","calc","course"]);
-  const groups = [["עדכונים",["news","videos","analyses","earn"]],["הכסף החכם",["insiders","inst","options"]],["ניתוח מניות",["tech","fund","track"]]]
+  const groups = [["עדכונים",["news","opinions","videos","analyses","earn"]],["הכסף החכם",["insiders","inst","options"]],["ניתוח מניות",["tech","fund","track"]]]
     .map(([t,ks]) => [t, pick(ks)]);
   quick.forEach(k => used.add(k)); groups.forEach(([,ks]) => ks.forEach(k => used.add(k)));
   const rest = SECTIONS.map(([k]) => k).filter(k => !used.has(k) && k !== "account" && k !== "more");   // a new section never gets lost
@@ -1321,7 +1325,7 @@ function moreSheet(lock){
   const ghtml = groups.filter(([,ks]) => ks.length).map(([t,ks]) => `<div class="mxt">${t}</div><div class="mxg">${ks.map(row).join("")}</div>`).join("");
   const acct = [have.has("account") ? row("account") : "",
     MEMBERS ? `<button data-goto="plans" role="menuitem">${ic(MX_IC.plans)}<span class="lb">מסלולים ומחירים</span>${cv}</button>` : "",
-    OWNER && MEMBERS ? `<button data-goto="facts" role="menuitem">${ic(IC.news)}<span class="lb">עובדות לכתבים</span>${cv}</button>` : "",
+    OWNER && MEMBERS ? `<button data-goto="facts" role="menuitem">${ic(IC.news)}<span class="lb">עובדות ודעות לכתבים</span>${cv}</button>` : "",
     OWNER && MEMBERS ? `<button data-journal="1" role="menuitem">${ic(IC.calc)}<span class="lb">יומן המסחר (בבדיקה)</span>${cv}</button>` : "",   // owner only until it is approved for members
     `<button data-tour="1" role="menuitem">${ic(MX_IC.tour)}<span class="lb">סיור באפליקציה</span>${cv}</button>`,
     have.has("more") ? row("more") : ""].join("");
@@ -1332,7 +1336,7 @@ const SOC_IC = {
   tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'};
 function tabs(){
   const el = $("#tabs");
-  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai" || tab === "facts") { el.hidden = true; return; }   // legal pages: no chips
+  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai" || tab === "facts" || tab === "opinions") { el.hidden = true; return; }   // legal pages: no chips
   if (tab === "videos") {        // the videos section: the owner's social profiles instead of the sector chips
     const so = (D && D.social) || {};
     const links = [["instagram","Instagram", so.instagram && `https://www.instagram.com/${so.instagram}/`],
@@ -1368,7 +1372,7 @@ function render(){
 async function view(){
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
-              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView, facts:factsView}[tab];
+              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView, facts:factsView, opinions:opinionsView}[tab];
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
@@ -1664,7 +1668,7 @@ function lazyPart(name){                       // a part the home screen shows: 
 /* ---------- עובדות לכתבים: the owner's fact desk ----------
    One box: he writes what he read, one thing or ten. The bot takes the facts out, finds the stock and who did it, writes an article from
    each, and uses them in the closing report and in the next morning's brief (quantbot/monitor/facts.py). */
-const FX = {body:"", msg:"", list:null, busy:false, ans:{}};
+const FX = {kind:"fact", body:"", msg:"", list:null, busy:false, ans:{}};
 async function fxLoad(){
   if (EMBED) { FX.list = EMBED.facts || []; return; }
   const {data, error} = await sb.from("owner_facts").select("*").order("id", {ascending:false}).limit(80);
@@ -1679,19 +1683,20 @@ function fxRows(){
   let last = "";
   return L.map(f => { const d = fxDay(f.created_at), h = d !== last ? `<div class="fxd">${d === today ? "היום" : dm(d)}</div>` : "", A = f.arts || []; last = d;
     const st = ask0(f) ? '<span class="fxs ask">יש לנו שאלה</span>' : f.state === "fail" ? '<span class="fxs bad">לא יצאה מזה כתבה</span>' : f.state === "done" ? `<span class="fxs ok">${A.length > 1 ? A.length + " כתבות" : "כתבה אחת"}</span>` : `<span class="fxs">${A.length ? "עוד כותבים…" : "מחכה לכתבים"}</span>`;
-    const ask = f.state === "ask" && !f.answer ? `<div class="fxq"><b>${esc(f.q)}</b><input data-fxa="${f.id}" maxlength="500" value="${esc(FX.ans[f.id] || "")}" aria-label="תשובה לשאלה" placeholder="התשובה שלך"><div><button class="btn" data-fxans="${f.id}">שליחה</button><button class="btn ghost" data-fxans="${f.id}" data-dk="1">לא יודע</button></div></div>` : "";
-    return `${h}<div class="fxr"><p>${esc(f.body)}</p>${ask}${A.map(a => `<button class="fxa" data-art="${esc(a.k)}">${esc(a.h)} ←</button>`).join("")}<div class="fxm"><span class="num">${mbHm(f.created_at)}</span>${st}<button class="fxx" data-fxdel="${f.id}">מחיקה</button></div></div>`; }).join("");
+    const ask = f.state === "ask" && !f.answer ? `<div class="fxq"><b>${esc(f.q)}</b><input data-fxa="${f.id}" maxlength="500" value="${esc(FX.ans[f.id] || "")}" aria-label="תשובה לשאלה" placeholder="התשובה שלך"><div><button class="fxb" data-fxans="${f.id}">שליחה</button><button class="fxb g" data-fxans="${f.id}" data-dk="1">${f.kind === "opinion" ? "לוותר" : "לא יודע"}</button></div></div>` : "";
+    return `${h}<div class="fxr"><p>${esc(f.body)}</p>${ask}${A.map(a => `<button class="fxa" data-art="${esc(a.k)}">${esc(a.h)} ←</button>`).join("")}<div class="fxm"><span class="num">${mbHm(f.created_at)}</span>${f.kind === "opinion" ? "<span>דעה</span>" : ""}${st}<button class="fxx" data-fxdel="${f.id}">מחיקה</button></div></div>`; }).join("");
 }
 async function factsView(){
   if (!((OWNER && MEMBERS) || (EMBED && EMBED.facts))) return `<section class="sec"><div class="empty">המסך פתוח רק לבעלי האפליקציה.</div></section>`;
   if (!FX.list) await fxLoad();
-  return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות לכתבים</div>
+  return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות ודעות לכתבים</div>
     <form id="fxform" onsubmit="return false">
-      <label class="fxl">מה קרה היום?<textarea data-fx="body" rows="7" maxlength="3000" placeholder="כתוב חופשי, דבר אחד או כמה ביחד. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;קיידנס נפלה כמעט 14 אחוז">${esc(FX.body)}</textarea></label>
+      <div class="fxw" role="group" aria-label="סוג ההודעה">${[["fact","עובדה"],["opinion","דעה"]].map(([k,l]) => `<button type="button" class="${FX.kind===k?"on":""}" aria-pressed="${FX.kind===k}" data-fxk="${k}">${l}</button>`).join("")}</div>
+      <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="3000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי, דבר אחד או כמה ביחד. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;קיידנס נפלה כמעט 14 אחוז"}">${esc(FX.body)}</textarea></label>
       <button type="button" class="btn lbtn" id="fxsend" ${FX.busy ? "disabled" : ""}>שליחה לכתבים</button><div class="edmsg" id="fxmsg" role="status">${esc(FX.msg)}</div>
-      <p class="mbs">במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. אם משהו לא ברור, הם ישאלו אותך כאן.</p>
+      <p class="mbs">${FX.kind === "opinion" ? "הדעה מתפרסמת בשמך במדור דעות, ואחד הכתבים מוסיף לה זווית משלו. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
     </form></section>
-    <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">הכול נכנס גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
+    <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">העובדות נכנסות גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
 }
 async function fxSend(){
   const say = t => { FX.msg = t; const m = $("#fxmsg"); if (m) m.textContent = t; }, body = FX.body.trim();
@@ -1699,8 +1704,8 @@ async function fxSend(){
   if (FX.busy) return;
   FX.busy = true; say("שולח…");
   try {
-    if (EMBED) EMBED.facts.unshift({body, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", arts:[]});
-    else { const {error} = await sb.from("owner_facts").insert({body}); if (error) throw error; }
+    if (EMBED) EMBED.facts.unshift({kind:FX.kind, body, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", arts:[]});
+    else { const {error} = await sb.from("owner_facts").insert({kind:FX.kind, body}); if (error) throw error; }
     FX.body = ""; FX.msg = "נשלח. הכתבות יעלו תוך כמה דקות."; await fxLoad();
   } catch(e) { FX.msg = "השליחה נכשלה. הטקסט נשאר כאן, אפשר לנסות שוב."; }
   FX.busy = false; if (tab === "facts") view();
@@ -1723,7 +1728,9 @@ async function fxDel(b){
 document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.fx; if (k) FX[k] = e.target.value; const q = e.target.dataset && e.target.dataset.fxa; if (q) FX.ans[q] = e.target.value; });
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-fxdel]"), a = e.target.closest("[data-fxans]");
-  if (a) fxAns(a); else if (d) fxDel(d); else if (e.target.closest("#fxsend")) fxSend();
+  const k = e.target.closest("[data-fxk]");
+  if (k) { FX.kind = k.dataset.fxk; FX.msg = ""; view(); }
+  else if (a) fxAns(a); else if (d) fxDel(d); else if (e.target.closest("#fxsend")) fxSend();
 });
 setInterval(async () => {                      // the state of what was sent, while the screen is open and nothing is being typed
   if (tab !== "facts" || document.hidden || EMBED || !sb || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) return;
@@ -1753,7 +1760,7 @@ function mbNext(b){                              // the card's last line: the la
   if (done) return `<span class="mbd">יצא</span><span>${esc(done.he)}: <b>${mbLtr(done.a)}</b>${next ? ` · הבא ב-${mbHm(next.t)}` : ""}</span>`;
   return next ? `<b class="num">${mbHm(next.t)}</b><span>${esc(next.q)}</span>` : "";
 }
-const factBtn = () => (OWNER && MEMBERS) || (EMBED && EMBED.facts) ? `<button class="fxgo" data-goto="facts">+ עובדה לכתבים</button>` : "";
+const factBtn = () => (OWNER && MEMBERS) || (EMBED && EMBED.facts) ? `<button class="fxgo" data-goto="facts">+ עובדה או דעה</button>` : "";
 function morningCard(){
   const b = mbGet(); if (!b) return factBtn();
   const n = mbNext(b);
@@ -1809,7 +1816,7 @@ function newsFeed(){
   const body = !p ? '<div class="empty">טוען…</div>' : !N.length ? '<div class="empty">אין ידיעות עדיין</div>' :
     N.slice(0, 8).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
       const tk = (x.tk||[]).slice(0,3), mine = tk.some(t => D.companies && D.companies[t]);
-      return `<button class="nrow${mine?" mine":""}" ${x.art?`data-art="${esc(x.id)}"`:'data-tab="news"'}><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${fresh?'<span class="nnew">חדש</span>':""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
+      return `<button class="nrow${mine?" mine":""}" ${x.art?`data-art="${esc(x.id)}"`:'data-tab="news"'}><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${fresh?'<span class="nnew">חדש</span>':""}${x.art && x.art.op ? '<span class="otag">דעה</span>' : ""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
   return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${body}</div><button class="more" data-tab="news">לכל החדשות ←</button></section>`;
 }
 /* sections stay fresh while the app is open. load() refreshes the base data every 2 minutes and on return from the
@@ -2562,7 +2569,16 @@ async function articleSheet(id){
   const st = s => `<div class="ast"><span class="dr ${esc(s.d)}" role="img" aria-label="${s.d==="up"?"עשויה להרוויח":s.d==="down"?"עלולה להיפגע":"השפעה מעורבת"}">${s.d==="up"?"↑":s.d==="down"?"↓":"↕"}</span>
     <span class="an">${esc(s.n)}${s.t?`<button class="ntk" ${tracked(s.t)?`data-full="${esc(s.t)}"`:`data-wlite="${esc(s.t)}"`}>${esc(s.t)}</button>`:""}</span><span class="aw">${esc(s.w)}</span></div>`;
   const dr = $("#drawer");
-  dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  if (a.op) dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div><h2 style="direction:rtl">דעה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}</div></div></div>
+    <article class="artp"><h1>${esc(a.h)}</h1><span class="aby"><b>אבי</b><i>דעה</i><span>עורך Lord's Alerts</span></span>
+      <div style="margin-top:14px">${[0,1].map(i => F.slice(i*Math.ceil(F.length/2), (i+1)*Math.ceil(F.length/2)).join(" ")).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join("")}</div>
+      ${(a.st||[]).length ? `<p>${a.st.map(s => `<button class="ntk" ${tracked(s.t)?`data-full="${esc(s.t)}"`:`data-wlite="${esc(s.t)}"`}>${esc(s.t)}</button>`).join(" ")}</p>` : ""}
+      <section class="abox ang"><small>${esc(a.w)}, כתב AI, על הדעה של אבי</small><h2>${esc(a.at||"")}</h2><p>${esc(a.angle)}</p></section>
+      <section class="abox"><h2>מה יגיד מי שחושב אחרת</h2><p>${esc(a.ag)}</p></section>
+      <p class="cred">זו דעה, לא ידיעה. הטקסט נערך בעזרת AI, והתוספת של ${esc(a.w)} נכתבה ב-AI. אין לראות בזה ייעוץ השקעות או המלצה לקנות או למכור.</p>
+    </article><div style="height:40px"></div>`;
+  else dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2 style="direction:rtl">כתבה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}</div></div></div>
     <article class="artp">${artPic(a, true)}
       ${a.img?`<div class="cred">צילום להמחשה: ${esc(a.img.by)}, <a href="${esc(webUrl(a.img.p))}" target="_blank" rel="noopener">${esc(a.img.lic)}</a></div>`:""}
@@ -2579,9 +2595,17 @@ async function articleSheet(id){
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"article"}, ""); }
   dr.scrollTop = 0;
 }
+/* דעות: the owner's opinions, each with a desk's addition; they arrive with the news file */
+async function opinionsView(){
+  const [p] = await need("news"), L = ((p && p.news) || []).filter(x => x.art && x.art.op);
+  if (!L.length) return `<div class="wall"><div class="ic">💬</div><h2>דעות – בקרוב</h2><p>כאן יופיעו הדעות של אבי על השוק, עם הזווית של הכתבים.</p></div>`;
+  return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.opinions}</svg>דעות<span class="r">אבי והכתבים</span></div>
+    ${L.slice(0, 40).map(x => `<button class="opn" data-art="${esc(x.id)}"><small class="num">${newsTime(x.ts)}</small><b>${esc(x.art.h)}</b><span>${esc((x.art.facts||[])[0] || "")}</span><em>${esc(x.art.w)}: ${esc(x.art.at)}</em></button>`).join("")}
+    <div class="note">דעות ופרשנות בלבד, לא ייעוץ השקעות ולא המלצה לקנות או למכור.</div></section>`;
+}
 async function news(){
   const [p] = await need("news");
-  const N = (p && p.news) || [], src = (p && p.source) || "אינטראקטיב ישראל";
+  const N = ((p && p.news) || []).filter(x => !(x.art && x.art.op)), src = (p && p.source) || "אינטראקטיב ישראל";      // opinions have a section of their own
   if (!N.length) return `<div class="wall"><div class="ic">📰</div><h2>חדשות – בקרוב</h2><p>מדור החדשות נבנה עכשיו ויופיע כאן אוטומטית.</p></div>`;
   const tracked = s => !!(D && D.companies && D.companies[s]);
   const hm = ts => { const d = new Date(ts.endsWith("Z")||ts.includes("+")?ts:ts+"Z"); return isNaN(d) ? "" : d.toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jerusalem"}); };
@@ -2606,7 +2630,7 @@ async function news(){
         ${x.s && !x.art?`<p class="ns">${esc(x.s)}</p>`:""}
         ${ecal(x)}
         <div class="nfoot">${(x.tk||[]).map(t=>`<button class="ntk" ${tracked(t)?`data-full="${esc(t)}"`:`data-wlite="${esc(t)}"`}>${esc(t)}</button>`).join("")}
-          ${x.ai && !x.art ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(x.src||src)} ↗</a>`}</div>
+          ${(x.ai && !x.art) || !x.url ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(x.src||src)} ↗</a>`}</div>
       </article>`; }).join("")}</div>
     ${N.length > n ? `<button class="more" data-more="news">עוד ידיעות ▾</button>` : ""}</section>`;
 }

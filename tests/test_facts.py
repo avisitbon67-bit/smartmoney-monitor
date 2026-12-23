@@ -120,6 +120,32 @@ class TestFacts(unittest.TestCase):
         self.assertEqual(put(st, rest, now=datetime(2026, 12, 22, 21, 30, tzinfo=U)), 1)
         self.assertEqual(len(F.waiting(st, NOW, 9)), 1)
 
+    def test_an_opinion_is_signed_and_a_desk_adds_to_it(self):
+        st = store()
+        note = {**ROW, "kind": "opinion", "body": "לדעתי השוק טועה לגבי אנבידיה. העסק חזק, הבעיה היא הניהול, ואני מכרתי חלק."}
+        got = {"headline": "השוק טועה לגבי אנבידיה", "opinion": ["לדעתי השוק טועה לגבי אנבידיה.", "אני מכרתי חלק."], "writer": "tech", "angle_title": "ז", "angle": "אני רואה את זה אחרת.", "against": "הניהול הוא העסק.", "tickers": ["NVDA", "ZZZZ"]}
+        rest = Rest([note])
+        self.assertEqual(put(st, rest, lambda *a: got), 1)
+        x = next(a for a in W.articles_for_news(st) if a["key"] == "op/7")
+        self.assertTrue(x["art"]["op"]); self.assertEqual((x["art"]["w"], [s["t"] for s in x["art"]["st"]]), ("נועה", ["NVDA"]))
+        self.assertEqual((F.waiting(st, NOW, 9), F.as_items(st, datetime(2026, 12, 1, tzinfo=U))), ([], []))      # an opinion is never a fact
+        F.report(CFG, st, rest)
+        self.assertEqual(rest.sent[-1][1]["arts"], [{"k": "op/7", "h": "השוק טועה לגבי אנבידיה"}])
+        put(st, Rest([]))
+        self.assertEqual(W.articles_for_news(st), [])
+
+    def test_an_opinion_that_reads_as_advice_goes_back_to_him(self):
+        st, rest, asked = store(), Rest([{**ROW, "kind": "opinion", "body": "כדאי לקנות אנבידיה עכשיו לפני שיהיה מאוחר"}]), []
+        call = lambda *a: asked.append(1) or {"headline": "א", "opinion": ["אני חושב שאנבידיה חזקה."], "writer": "tech", "angle_title": "ז", "angle": "כדאי לקנות.", "against": "ג", "tickers": []}  # noqa: E731
+        self.assertEqual((put(st, rest, call), asked), (0, []))
+        F.report(CFG, st, rest)
+        self.assertEqual((rest.sent[-1][1]["state"], rest.sent[-1][1]["q"]), ("ask", F.REWORD))
+        rest.rows[0]["answer"] = "אני חושב שאנבידיה חזקה"
+        for _ in range(3):
+            self.assertEqual(put(st, rest, call), 0)                                                     # the desk's own words are checked too
+        F.report(CFG, st, rest)
+        self.assertEqual((W.articles_for_news(st), rest.sent[-1][1]["state"]), ([], "fail"))
+
     def test_a_number_that_is_not_in_the_fact_is_not_published(self):
         st, rest = store(), Rest([ROW])
         put(st, rest)

@@ -635,7 +635,7 @@ def articles_for_news(store: MonitorStore, limit: int = 60) -> list[dict]:
     out = []
     for r in store.rows("SELECT * FROM articles WHERE tries=0 ORDER BY created DESC LIMIT ?", (limit,)):
         a = tidy_article(json.loads(r["body"]))
-        if not a["h"] or len(a["facts"]) < 5:
+        if not a["h"] or (len(a["facts"]) < 5 and not a.get("op")):
             continue
         w = WRITERS.get(r["writer"]) or WRITERS["money"]
         out.append({"key": r["key"], "web": r["web"], "created": r["created"], "src": r["src"], "url": r["url"],
