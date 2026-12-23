@@ -127,9 +127,9 @@ class TestJob(unittest.TestCase):
         for hour, k in ((8, "early"), (17, "late")):                     # 10:00 and 19:00 in Israel
             for m in range(0, 60, 10):
                 now = datetime(2026, 12, 21, hour, m, tzinfo=timezone.utc)
-                self.st.upsert("articles", ["key", "created", "day", "web", "tries", "body"], [
-                    {"key": f"{k}{m}{x}", "created": now.isoformat(), "day": "2026-12-21", "web": 0, "tries": 0, "body": "{}"} for x in range(self.room(now))])
-            n[k] = self.st.db.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+                self.st.upsert("articles", ["key", "created", "day", "web", "headline", "tries", "body"], [
+                    {"key": f"{k}{m}{x}", "created": now.isoformat(), "day": "2026-12-21", "web": 0, "headline": "x", "tries": 0, "body": "{}"} for x in range(self.room(now))])
+            n[k] = self.st.db.execute("SELECT COUNT(*) FROM articles WHERE tries=0").fetchone()[0]
         self.assertEqual(n, {"early": 12, "late": 20})
 
     def room(self, now):
