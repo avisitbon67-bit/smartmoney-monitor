@@ -98,7 +98,7 @@ struct LargeView<Refresh: View>: View {
     let d: WidgetData, now: Date, dark: Bool, logo: Image, refresh: Refresh
     var body: some View { let c = Palette(dark: dark), k = MarketClock(now)
         VStack(spacing: 0) {
-            HStack(spacing: 9) { logo.resizable().frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
+            HStack(spacing: 9) { logo.resizable().frame(width: 36, height: 36).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 7) { Dot(k: k, c: c); Text(verbatim: k.title).font(.system(size: 16, weight: .bold)).foregroundStyle(c.ink) }
                     Text(verbatim: k.line(now)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(c.sub).lineLimit(1).minimumScaleFactor(0.8) }
