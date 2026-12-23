@@ -251,6 +251,8 @@ def cmd_cloud_run(args) -> int:
             from .analyses import members_list
             anl, private = members_list(sb, store, pl.load_analyses()["analyses"], pl.ANALYSES_DIR)
             parts["analyses"] = {"analyses": anl}
+            from .morning import live
+            parts["core"]["morning_live"] = live()      # members see the morning brief only after the owner's approval
             today = str(parts["core"].get("today") or "")[:10]        # every price file is sent again once a day, whatever was sent before
             sent = store.kv_get("uploaded", {}) or {}
             seen = sent.get("px", {}) if sent.get("day") == today else {}
@@ -280,6 +282,12 @@ def cmd_cloud_run(args) -> int:
                 print(f"community: {run_community(sb, parts['core'], (parts.get('news') or {}).get('news') or [], lambda s: parts.get('px/' + s))}")
             except Exception as exc:  # noqa: BLE001
                 print(f"community: failed ({type(exc).__name__})")
+            try:                                 # the morning brief: written once a day, then one line beside each figure that comes out
+                from . import morning
+                print(f"morning: {morning.run_morning(store, parts['core'], (parts.get('events') or {}).get('events') or {})}")
+                upload(sb, morning.files(store))
+            except Exception as exc:  # noqa: BLE001
+                print(f"morning: failed ({type(exc).__name__})")
         else:
             export_site(store, cfg, args.out)
             print(f"public mode: site written to {args.out}")
@@ -311,6 +319,8 @@ def cmd_demo(args) -> int:
     from .community import demo_posts
     payload = build_payload(store, cfg, demo=True)
     payload["community"] = demo_posts(payload)
+    from .morning import demo_brief
+    payload["morning"] = demo_brief(payload)
     Path(args.out).write_text(render_html(payload), encoding="utf-8")
     print(f"wrote {args.out} (MADE-UP demo data)")
     return 0

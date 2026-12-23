@@ -715,6 +715,27 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .ast .dr{grid-row:span 2;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:15px;background:#eef1f6;color:#53627a}
 .ast .dr.up{background:#e3f6ec;color:var(--pos)}.ast .dr.down{background:#fde9ec;color:var(--neg)}
 .ast .an{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;min-height:30px;flex-wrap:wrap}.ast .aw{font-size:14px;line-height:1.55;color:var(--text)}
+/* סיכום הבוקר: the card at the top of the home screen, and the full brief in the drawer */
+.mbc{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;border-radius:20px;padding:15px 16px 13px;background:linear-gradient(140deg,#0b2a6b,#1450b8);color:#fff;box-shadow:var(--shadow)}
+.mbc:focus-visible{outline:3px solid #0959e8;outline-offset:3px}
+.mbk{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:#cfe0ff}
+.mbc h2{font-size:19px;line-height:1.35;font-weight:800;margin:7px 0 10px;color:#fff;text-wrap:balance}
+.mbn{display:flex;gap:9px;align-items:baseline;border-top:1px solid #ffffff33;padding-top:10px;font-size:13.5px;line-height:1.45;font-weight:600;color:#e6efff}
+.mbn>.num,.mbn>.mbd{flex:none}.mbn b{color:#fff;font-weight:800;white-space:nowrap}.mbn .mbd{background:#fff;color:#0b2a6b;border-radius:7px;padding:1px 7px;font-weight:800;white-space:nowrap}
+.mbgo{display:block;margin-top:10px;font-size:13.5px;font-weight:800;color:#fff}
+.mbf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.mbf>div{border-radius:14px;padding:10px 8px;text-align:center;background:var(--glass);border:1px solid #fff}
+.mbf small{display:block;font-size:12px;font-weight:700;color:var(--sub);margin-bottom:2px}.mbf b{font-size:18px;font-weight:800}
+.mbm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;font-size:14px;line-height:1.6;margin:0 0 12px}.mbm dt{font-weight:800}.mbm dd{margin:0}
+.mbm dd{display:flex;flex-wrap:wrap;gap:0 14px}.mbm dd span.i{display:inline-flex;gap:5px;white-space:nowrap}
+.artp .mbs{font-size:13px;line-height:1.5;color:var(--sub);margin:2px 0 0}.artp .mbs a{color:#0549de;font-weight:700}
+.mbx{padding:12px 0;border-top:1px solid #bacbe16e}.mbx:first-of-type{border-top:0;padding-top:4px}.mbx .an{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;flex-wrap:wrap}.artp .mbx p{font-size:15px;line-height:1.65;margin:4px 0 0}
+.mbw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:12px 0;border-top:1px solid #bacbe16e}.mbw:first-child{border-top:0}
+.mbw .tm{grid-row:span 4;font-size:15px;font-weight:800;color:#0549de}.mbw .ev{font-size:13px;font-weight:700;color:var(--sub);line-height:1.45}.mbw .qq{font-size:15.5px;font-weight:700;line-height:1.5;color:var(--ink)}
+.mbw .res{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px;margin-top:4px}.mbw .res b{font-size:17px;font-weight:800;color:var(--ink)}.mbw .res .w{color:var(--sub);font-weight:700}
+.mbw .orx{font-size:14.5px;line-height:1.55;margin-top:3px;color:var(--text)}.mbw.out .tm{color:var(--sub)}
+.mbq{font-size:19px!important;font-weight:800;line-height:1.45!important;color:var(--ink)!important}
+html.a11y-contrast .mbc{background:#fff!important;border:2px solid #1a2440}html.a11y-contrast .mbc *{color:#000!important}
 html.a11y-contrast .abox{background:#fff!important;border-color:#1a2440!important}html.a11y-contrast .abox.ang h2,html.a11y-contrast .abox.ang p,html.a11y-contrast .abox.ang small{color:#000!important}
 @media (max-width:619px){.hometop .bbp .stage{--bh:112px;min-height:190px}}
 /* ---------- the stock page ---------- */
@@ -1120,7 +1141,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
+const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "morning" ? (OWNER ? "owner/morning.json" : "news/morning.json") : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
 /* data files are kept on this device (per account) and shown at once; the fresh copy follows in the background */
 const DC = "lord-data-v1";
 let CUID = "anon";
@@ -1147,13 +1168,13 @@ async function part(name){
     const j = await sgetFast(MPATH(name), fresh => { P[name] = fresh; const t = tab; setTimeout(() => { if (t === tab && D) view(); }, 0); });
     if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
-    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "morning") return EMBED.morning || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url, {cache:"no-cache"}); if (!r.ok) return null; P[name] = await r.json();   /* revalidate: GitHub Pages caches files for 10 minutes */ return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" || n === "morning" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -1628,6 +1649,69 @@ function lazyPart(name){                       // a part the home screen shows: 
   if (!lazyPart.busy[name]) lazyPart.busy[name] = part(name).then(j => { lazyPart.busy[name] = null; if (j && tab === "overview" && D) view(); });
   return null;
 }
+/* ---------- סיכום הבוקר ----------
+   Until the owner approves it (MORNING_LIVE in the bot) only the owner's account has it. The list "על מה לעקוב היום" takes
+   each figure from the economic calendar by the event's id, so it fills up during the day on its own. */
+const mbOn = () => EMBED ? !!EMBED.morning : MEMBERS && (OWNER || (D.morning_live && LEVEL >= 1));
+function mbGet(){
+  if (!mbOn()) return null;
+  const b = EMBED ? EMBED.morning : lazyPart("morning");
+  return b && b.d === new Date(ecoNow()).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}) ? b : null;       // yesterday's brief is not shown
+}
+const mbHm = t => hhmm(new Date(t), "Asia/Jerusalem");
+function mbRows(b){
+  const by = {}; for (const e of ((D && D.econ) || {}).events || []) by[e.id] = e;
+  return (b.watch || []).map(w => { const e = by[w.id] || {}; return {...w, a:e.a || "", p:e.p || w.p, out:Date.parse(w.t) <= ecoNow(), x:((b.follow || {})[w.id] || {}).x || ""}; });
+}
+const mbLtr = v => `<bdi class="num" dir="ltr">${esc(v)}</bdi>`;
+const mbPc = v => v == null ? "" : `<span class="num ${cls(v)}">${pct(v,1)}</span>`;
+function mbNext(b){                              // the card's last line: the latest figure that came out, or the next one to come
+  const R = mbRows(b), done = R.filter(r => r.a).pop(), next = R.find(r => !r.out);
+  if (done) return `<span class="mbd">יצא</span><span>${esc(done.he)}: <b>${mbLtr(done.a)}</b>${next ? ` · הבא ב-${mbHm(next.t)}` : ""}</span>`;
+  return next ? `<b class="num">${mbHm(next.t)}</b><span>${esc(next.q)}</span>` : "";
+}
+function morningCard(){
+  const b = mbGet(); if (!b) return "";
+  const n = mbNext(b);
+  return `<button class="mbc" data-morning="1"><span class="mbk"><span>סיכום הבוקר</span><span>אורי, כתב AI · <span class="num">${mbHm(b.at)}</span></span></span>
+    <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">לסיכום המלא ←</span></button>`;
+}
+const mbList = b => mbRows(b).map(r => `<div class="mbw${r.out ? " out" : ""}"><span class="tm num">${mbHm(r.t)}</span><span class="ev">${impBars(r.imp)}${esc(r.he)}</span><span class="qq">${esc(r.q)}</span>
+    <span class="res">${r.a ? `<span>יצא <b>${mbLtr(r.a)}</b></span>` : `<span class="w">${r.out ? "ממתין לנתון" : "עוד לא פורסם"}</span>`}${r.p ? `<span class="w">קודם ${mbLtr(r.p)}</span>` : ""}</span>${r.x ? `<span class="orx"><b>אורי:</b> ${esc(r.x)}</span>` : ""}</div>`).join("");
+function morningSheet(){
+  const b = mbGet(); if (!b) return;
+  DRSYM = null;
+  const f = b.fig || {}, L = (A, k) => (A || []).map(x => `<span class="i"><bdi>${esc(x[k])}</bdi>${mbPc(x.pc)}</span>`).join("");
+  const tk = s => `<button class="ntk" data-full="${esc(s)}">${esc(s)}</button>`, nm = s => esc(((D.companies || {})[s] || {}).title || "");
+  const ln = x => x && x.url && webUrl(x.url) !== "#" ? `<a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)} ↗</a>` : esc((x && x.src) || "");
+  const dl = [["סגירה", L(f.idx, "n")], ["עלו", L(f.up, "s")], ["ירדו", L(f.dn, "s")], ["סקטורים", L(f.sec, "n")]].filter(r => r[1]);
+  const dr = $("#drawer");
+  dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div><h2 style="direction:rtl">סיכום הבוקר</h2><div class="sub" style="font-size:13px"><span class="num">${dm(b.d)} ${mbHm(b.at)}</span></div></div></div>
+    <article class="artp mbrief"><h1>${esc(b.h)}</h1><span class="aby"><b>אורי</b><i>כתב AI</i><span>מאקרו וריבית</span></span>
+      <div class="mbf" role="group" aria-label="החוזים בזמן כתיבת הסיכום">${(f.fut || []).map(x => `<div><small>${esc(x.n)}</small><b>${mbPc(x.pc)}</b></div>`).join("")}</div>
+      <p class="mbs">החוזים העתידיים נכון ל-${mbHm(b.at)}. המחיר העדכני במסך הבית.</p>
+      <section class="abox"><h2>מה קרה ${esc(f.word || "אתמול")}</h2><dl class="mbm">${dl.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("")}</dl><p>${esc(b.y)}</p>
+        <p class="mbs">${b.cause ? "המקור: " + ln(b.cause) : "במקורות הרשמיים לא מצאנו סיבה ברורה לתנועה."}</p></section>
+      <section class="abox ang"><small>הזווית של אורי</small><h2>${esc(b.ori.t)}</h2><p>${esc(b.ori.x)}</p></section>
+      <section class="abox"><p class="mbs" style="margin:0 0 3px">הזווית של ${esc(b.desk.w)}, כתב AI · ${esc(b.desk.b)}</p><h2>${esc(b.desk.t)}</h2><p>${esc(b.desk.x)}</p></section>
+      <section class="abox"><h2>צוואר הבקבוק ${tk(b.bw.s)}</h2><p>${esc(b.bw.x)}</p>${b.bw.num ? `<p class="mbs">${esc(b.bw.num)}. מתוך הדיווח ל-SEC.</p>` : ""}</section>
+      ${(b.focus || []).length ? `<section class="abox"><h2>חברות במוקד היום</h2>${b.focus.map(x => `<div class="mbx"><div class="an">${tk(x.s)}<span>${nm(x.s)}</span>${x.pc != null ? `<span style="font-size:13px">${esc(f.word || "")} ${mbPc(x.pc)}</span>` : ""}</div><p>${esc(x.why)}</p>
+        <p class="mbs">${[x.num ? esc(x.num) : "", x.src ? "מקור: " + ln(x) : ""].filter(Boolean).join(" · ")}</p></div>`).join("")}</section>` : ""}
+      ${(b.watch || []).length ? `<section class="abox"><h2>⏰ על מה לעקוב היום</h2><p class="mbs" style="margin-bottom:6px">שעון ישראל. כשהנתון יוצא, הוא מופיע כאן ליד השאלה.</p><div id="mblist">${mbList(b)}</div></section>` : ""}
+      <section class="abox"><h2>השאלה של היום</h2><p class="mbq">${esc(b.q)}</p></section>
+      <section class="abox"><h2>מה יוכיח שטעינו</h2><p>${esc(b.wrong)}</p></section>
+      <p class="cred">נכתב ב-AI. דעה ופרשנות בלבד, לא ייעוץ השקעות ולא המלצה לקנות או למכור. ייתכנו טעויות.</p>
+    </article><div style="height:40px"></div>`;
+  if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"morning"}, ""); }
+  dr.scrollTop = 0;
+}
+/* a figure came out: fill it in where the reader is, without moving the page */
+function mbLive(){
+  const b = D && (EMBED ? EMBED.morning : P.morning); if (!b || !mbGet()) return;
+  const l = $("#mblist"); if (l) { const h = mbList(b); if (l.dataset.h !== h) { l.innerHTML = h; l.dataset.h = h; } }
+  const c = document.querySelector(".mbc"); if (c) c.outerHTML = morningCard();
+}
 function newsFeed(){
   const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות<span class="r">${agoSpan("news")}<span class="live"><i aria-hidden="true"></i>חי</span></span></div>`;
   if (GATE && LEVEL < 1) {                     // free: the two latest headlines, then the lock
@@ -1660,16 +1744,17 @@ async function freshParts(names){
     P[n] = j; changed = true;
   }
   if (!changed) return;
+  if (names.length === 1 && names[0] === "morning") { if (document.querySelector(".mbc")) mbLive(); else if (tab === "overview" && !$("#drawer").classList.contains("open")) view(); return; }
   if ($("#drawer").classList.contains("open") || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) return;
   if (tab === "overview" && names.length === 1 && names[0] === "news") { const s = document.querySelector(".nfeed"); if (s) { s.outerHTML = newsFeed(); return; } }
   view();
 }
 function freshTick(){
   if (document.hidden) return;
-  const old = Object.keys(P).filter(n => { if (n === "news" || n.startsWith("px/") || n === "search" || n === "course") return false;
+  const old = Object.keys(P).filter(n => { if (n === "news" || n === "morning" || n.startsWith("px/") || n === "search" || n === "course") return false;
     if (!partAt[n]) { partAt[n] = Date.now(); return false; }                  // just loaded: its 10 minutes start now
     return Date.now() - partAt[n] > 10 * 60000; });
-  freshParts(["news"]).then(() => old.length && freshParts(old));
+  freshParts(["news"]).then(() => freshParts(["morning"])).then(() => { mbLive(); return old.length && freshParts(old); });
 }
 setInterval(freshTick, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) freshTick(); });
@@ -1705,7 +1790,7 @@ function bigBuys(){
 function homeTop(){
   const m = D.market || {};
   const mk = indicesPanel() || (m.label ? `<section class="sec" aria-label="שווקים"><div class="sech"><svg viewBox="0 0 24 24">${IC.overview}</svg>שווקים<span class="r">${liveNote()}</span></div>${marketPanel(m, sector)}</section>` : "");
-  return `${clockBar()}${idxCards()}
+  return `${clockBar()}${idxCards()}${morningCard()}
     <div class="ovtop ovlite hometop">${newsFeed()}${bullBearPanel()}</div>
     ${bigBuys()}
     <div class="mktwide">${mk}</div>`;
@@ -3732,8 +3817,9 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-art],[data-vfs],[data-ecr],[data-eimp],[data-eco],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard],[data-fgmore]"); if(!t) return;
+  const t = e.target.closest("[data-art],[data-morning],[data-vfs],[data-ecr],[data-eimp],[data-eco],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard],[data-fgmore]"); if(!t) return;
   if (t.dataset.art){ articleSheet(t.dataset.art); }
+  else if (t.dataset.morning){ morningSheet(); }
   else if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }

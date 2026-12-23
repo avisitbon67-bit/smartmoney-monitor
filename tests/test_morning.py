@@ -1,0 +1,155 @@
+"""The morning brief: official sources only, figures by code, nothing unproven, and a list that fills up during the day."""
+import copy
+import os
+import unittest
+from datetime import date, datetime, timezone
+from pathlib import Path
+from unittest import mock
+
+from quantbot.monitor import morning as M
+from quantbot.monitor.config import MonitorConfig
+from quantbot.monitor.db import MonitorStore
+from quantbot.monitor.publish import BASE_KEYS
+
+U = timezone.utc
+NOW = datetime(2026, 12, 23, 5, 50, tzinfo=U)                       # Wednesday 07:50 in Israel
+CLOSE = datetime(2026, 12, 22, 21, 0, tzinfo=U)
+FUND = {"revenue": 5.3e9, "revenue_yoy": 0.28, "period_end": "2026-09-27"}
+CORE = {
+    "jobs": [{"job": "indices", "ok": 1, "finished": "2026-12-23T05:45:00Z"}],
+    "indices": {"idx": [{"s": "^NDX", "pc": -0.012, "d": "2026-12-22"}, {"s": "^GSPC", "pc": -0.004, "d": "2026-12-22"}],
+                "fut": [{"s": "NQ=F", "pc": -0.0061}, {"s": "ES=F", "pc": -0.003}, {"s": "YM=F", "pc": -0.001}]},
+    "sectors": [{"key": "technology", "symbols": ["NVDA", "LRCX"]}, {"key": "communication", "symbols": ["RBLX"]}, {"key": "consumer_staples", "symbols": ["TGT"]}],
+    "companies": {"NVDA": {"title": "NVIDIA CORP"}, "LRCX": {"title": "LAM RESEARCH CORP"}, "RBLX": {"title": "Roblox Corp"}, "TGT": {"title": "TARGET CORP"}},
+    "tech": {"NVDA": {"ret_1d": -0.034, "date": "2026-12-22"}, "LRCX": {"ret_1d": 0.02, "date": "2026-12-22"}, "RBLX": {"ret_1d": -0.3, "date": "2026-12-21"}},
+    "market": {"sectors": [{"sector": "technology", "name": "טכנולוגיה", "ret_1d": -0.018, "date": "2026-12-22"}]},
+    "fundamentals": {"NVDA": FUND, "LRCX": FUND}, "earnings_cal": {},
+    "econ": {"events": [{"id": "pce", "t": "2026-12-23T13:30:00Z", "he": "מדד PCE", "imp": "high", "p": "3.5%", "a": ""},
+                        {"id": "old", "t": "2026-12-22T13:30:00Z", "he": "אתמול", "imp": "high", "p": "1%", "a": "2%"},
+                        {"id": "homes", "t": "2026-12-23T15:00:00Z", "he": "מכירות בתים", "imp": "medium", "p": "701K", "a": ""}]}}
+EVENTS = {"NVDA": [{"d": "2026-12-22", "t": "הסכם אספקה חדש", "x": "החברה חתמה על הסכם של 2 מיליארד דולר.", "url": "https://www.sec.gov/a"}],
+          "LRCX": [{"d": "2026-11-01", "t": "ישן", "x": "ישן", "url": ""}]}
+RSS = """<rss><channel>
+<item><title>FTC Sues Roblox Corp Over Child Safety</title><link>https://www.ftc.gov/r</link><pubDate>Tue, 22 Dec 2026 15:00:00 GMT</pubDate><description>The complaint alleges harm.</description></item>
+<item><title>Agency Hits Target on Paperwork</title><link>https://www.ftc.gov/t</link><pubDate>Tue, 22 Dec 2026 23:00:00 GMT</pubDate><description>x</description></item>
+<item><title>Very old</title><link>https://www.ftc.gov/o</link><pubDate>Fri, 18 Dec 2026 15:00:00 GMT</pubDate><description>x</description></item>
+</channel></rss>"""
+FEED = (("FTC", "https://www.ftc.gov/feeds/press-release.xml", "US"),)
+LONG = " ".join(["השוק בוחן את המחיר של הכסף ולא רק את הכותרת."] * 11)
+GOOD = {"topic": "השבבים שוב במרכז", "yesterday": "מניות הטכנולוגיה ירדו. " + LONG, "cause": -1, "angle_title": "מי משלם", "angle": LONG, "desk": "tech", "desk_title": "החוליה", "desk_angle": LONG,
+        "bottleneck": "ציוד הייצור הוא החוליה שאין לה תחליף.", "bottleneck_sym": "lrcx", "focus": [{"i": 0, "why": "הרשות טוענת שהחברה לא הגנה על ילדים."}, {"i": 1, "why": "הסכם של 2 מיליארד דולר."}],
+        "watch": [{"i": 1, "q": "האם הקונים חוזרים?"}, {"i": 0, "q": "האם האינפלציה ממשיכה להתקרר?"}], "question": "מה יזיז את השוק היום?", "wrong": "אם התשואות יירדו, הזווית הזאת נופלת."}
+
+
+def http(url, *a):
+    if url.endswith("robots.txt"):
+        return b"User-agent: *\nAllow: /"
+    return RSS.encode() if url.endswith(".xml") else b"<p>" + b"The complaint was filed in a federal court and seeks civil penalties. " * 2 + b"</p>"
+
+
+def run(answer, now=NOW, core=CORE, store=None, bad=()):
+    store, asked = store or MonitorStore(":memory:"), []
+
+    def call(prompt, tool, key, model, *a):
+        asked.append((tool["name"], prompt))
+        if tool["name"] == "check":
+            return {"bad": list(bad)}
+        return answer(len(asked)) if callable(answer) else answer
+    with mock.patch.object(M, "OFFICIAL", FEED), mock.patch.object(M.official, "__defaults__", (M.WR._http, FEED)):
+        msg = M.run_morning(store, core, EVENTS, call=call, http=http, now=now, key="k")
+    return msg, store, asked
+
+
+class TestMorning(unittest.TestCase):
+    def test_written_once_with_the_figures_by_code(self):
+        msg, store, asked = run(GOOD)
+        self.assertTrue(msg.startswith("written"), msg)
+        b = store.kv_get("morning")
+        self.assertEqual(b["h"], "החוזים בוול סטריט בירידה: נאסד״ק \u200e-0.6%, השבבים שוב במרכז")
+        self.assertEqual((b["fig"]["word"], [x["s"] for x in b["fig"]["dn"]], [x["s"] for x in b["fig"]["up"]]), ("אתמול", ["NVDA"], ["LRCX"]))   # RBLX: an old price
+        self.assertEqual([w["id"] for w in b["watch"]], ["pce", "homes"])                       # by the hour, and nothing of yesterday
+        self.assertEqual(b["bw"]["num"], "הכנסות ברבעון שהסתיים ב-27.9: 5.3 מיליארד דולר, \u200e+28.0% לעומת הרבעון המקביל")
+        self.assertEqual([f["s"] for f in b["focus"]], ["RBLX", "NVDA"])
+        self.assertIsNone(b["focus"][0]["pc"])
+        self.assertIsNone(b["cause"])
+        self.assertIn("already written", run(GOOD, store=store)[0])
+
+    def test_official_sources_only(self):
+        for _, url, _c in M.OFFICIAL:
+            self.assertRegex(url, r"^https://www\.(federalreserve|whitehouse|ftc|fda|sec|justice)\.gov/")
+        facts = run(GOOD)[2][0][1]
+        self.assertIn("FTC Sues Roblox", facts)
+        self.assertNotIn("Very old", facts)
+        self.assertIn("אחרי הסגירה, לא יכולה להסביר", facts)
+
+    def test_company_names(self):
+        self.assertEqual(M.companies_in("Agency Hits Target on Paperwork", CORE), [])            # an ordinary word
+        self.assertEqual(M.companies_in("FTC v. Target Corp. and NVIDIA", CORE), ["NVDA", "TGT"])
+
+    def test_when(self):
+        self.assertEqual(run(GOOD, now=datetime(2026, 12, 23, 5, 30, tzinfo=U))[0], "not the hour")
+        self.assertEqual(run(GOOD, now=datetime(2026, 12, 25, 6, 0, tzinfo=U))[0], "nothing due")
+        old = {**CORE, "jobs": [{"job": "indices", "ok": 1, "finished": "2026-12-22T20:00:00Z"}]}
+        self.assertEqual(run(GOOD, core=old)[0], "waiting for fresh prices")
+        self.assertEqual(M.prev_day(date(2026, 12, 28)), date(2026, 12, 24))                      # Monday after Christmas
+        self.assertEqual(M.day_word(date(2026, 12, 24), date(2026, 12, 28)), "ביום חמישי")
+        self.assertEqual(M.close_of(date(2026, 12, 24)), datetime(2026, 12, 24, 18, 0, tzinfo=U))
+
+    def refused(self, **change):
+        msg, store, asked = run({**GOOD, **change})
+        self.assertIn("not written", msg)
+        self.assertIsNone(store.kv_get("morning"))
+        return asked[1][1]
+
+    def test_what_is_never_published(self):
+        self.assertIn("987", self.refused(angle=LONG + " המחיר הוא 987 דולר."))
+        self.assertIn("המלצה", self.refused(angle=LONG + " כדאי לקנות."))
+        self.assertIn("בגלל", self.refused(yesterday=LONG + " הכול בגלל הפד."))
+        self.assertIn("אסור לכתוב ב-yesterday סיבה", self.refused(yesterday=LONG + " השבבים ירדו אחרי שהפד דיבר."))
+        self.assertIn("לפני הסגירה", self.refused(cause=1))                                       # published after the close
+        self.assertIn("bottleneck_sym", self.refused(bottleneck_sym="ASML"))
+        self.assertIn("האורך", self.refused(angle="קצר.", desk_angle="קצר.", yesterday="קצר."))
+
+    def test_a_cause_from_an_official_source(self):
+        b = run({**GOOD, "cause": 0, "yesterday": LONG + " רובלוקס ירדה אחרי שהרשות הגישה תביעה."})[1].kv_get("morning")
+        self.assertEqual(b["cause"], {"src": "FTC", "url": "https://www.ftc.gov/r"})
+
+    def test_the_second_reading_decides(self):
+        msg, store, asked = run(GOOD, bad=["טענה בלי מקור"])
+        self.assertIn("not written", msg)
+        self.assertIn("טענה בלי מקור", asked[2][1])
+        for _ in range(2):
+            run(GOOD, store=store, bad=["x"])
+        self.assertEqual(run(GOOD, store=store)[0], "gave up for today")
+
+    def test_a_line_beside_the_figure_once(self):
+        store = run(GOOD)[1]
+        core = copy.deepcopy(CORE)
+        core["econ"]["events"][0]["a"] = "3.7%"
+        later = datetime(2026, 12, 23, 13, 40, tzinfo=U)
+        msg, _, asked = run({"text": "האינפלציה עלתה ל-3.7%, ולכן ההתקררות נעצרה."}, now=later, core=core, store=store)
+        self.assertIn("1 new lines", msg)
+        self.assertEqual(len(asked), 1)
+        self.assertIn("3.7%", store.kv_get("morning")["follow"]["pce"]["x"])
+        self.assertEqual(run({"text": "x"}, now=later, core=core, store=store)[2], [])
+        other = run(GOOD)[1]
+        for _ in range(3):
+            asked = run({"text": "האינפלציה 9.9%, כדאי לקנות."}, now=later, core=core, store=other)[2]
+        self.assertEqual(asked, [])                                                                # two tries, then only the figure
+        self.assertNotIn("x", other.kv_get("morning")["follow"]["pce"])
+
+    def test_who_gets_it(self):
+        store = run(GOOD)[1]
+        with mock.patch.dict(os.environ, {"MORNING_LIVE": ""}):
+            self.assertEqual(list(M.files(store)), ["owner/morning.json"])
+        with mock.patch.dict(os.environ, {"MORNING_LIVE": "1"}):
+            self.assertEqual(sorted(M.files(store)), ["news/morning.json", "owner/morning.json"])
+        self.assertEqual(M.files(MonitorStore(":memory:")), {})
+        self.assertIn("morning_live", BASE_KEYS)
+        html = (Path(M.__file__).with_name("dashboard.html")).read_text(encoding="utf-8")
+        for x in ('OWNER ? "owner/morning.json" : "news/morning.json"', "function morningCard", "data-morning", "לא ייעוץ השקעות ולא המלצה לקנות או למכור"):
+            self.assertIn(x, html)
+
+
+if __name__ == "__main__":
+    unittest.main()

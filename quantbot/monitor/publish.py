@@ -5,6 +5,7 @@ database (supabase/migrations/*_subscriptions.sql), not by the page.
   free/base.json            market strip, company list           everyone
   free/widget.json          the phone widgets                    everyone
   news/news.json            news (section to be filled later)    99 ILS and up
+  news/morning.json         the morning brief (owner/morning.json until MORNING_LIVE=1)   99 ILS and up
   insiders/insiders.json    Form 4 trades, summary, insider alerts 199 ILS and up
   free/px/*.json            the stock page chart              everyone
   pro/core.json, pro/inst.json, pro/reports.json, pro/wide/*.json   399 ILS
@@ -23,7 +24,7 @@ from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
 BUCKET = "data"
-BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run", "indices", "optflow", "econ", "ai_lite", "fg")
+BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run", "indices", "optflow", "econ", "ai_lite", "fg", "morning_live")
 INSIDER_ALERTS = ("insider_buy", "insider_sell", "insider_cluster")
 
 
