@@ -3,6 +3,7 @@
 create table if not exists public.owner_facts (
   id bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
+  kind text not null default 'fact' check (kind in ('fact', 'opinion')),
   body text not null check (char_length(btrim(body)) between 10 and 3000),
   state text not null default 'new' check (state in ('new', 'ask', 'done', 'fail')),
   q text not null default '',
@@ -12,7 +13,7 @@ create table if not exists public.owner_facts (
 alter table public.owner_facts enable row level security;
 revoke all on public.owner_facts from anon, authenticated;
 grant select, delete on public.owner_facts to authenticated;
-grant insert (body) on public.owner_facts to authenticated;
+grant insert (kind, body) on public.owner_facts to authenticated;
 grant update (answer) on public.owner_facts to authenticated;
 grant all on public.owner_facts to service_role;
 
