@@ -1127,7 +1127,7 @@ let CUID = "anon";
 const ckey = p => "https://lord.cache/" + CUID + "/" + p;
 async function cgetT(p){ try { if (!("caches" in window)) return null; const r = await (await caches.open(DC)).match(ckey(p)); return r ? await r.text() : null; } catch(e) { return null; } }
 function cputT(p, t){ try { if ("caches" in window) caches.open(DC).then(c => c.put(ckey(p), new Response(t, {headers:{"content-type":"application/json"}}))).catch(()=>{}); } catch(e) {} }
-function cclear(){ try { if ("caches" in window) caches.delete(DC); } catch(e) {} try { for (const k of Object.keys(localStorage)) if (k.startsWith("lord_sub_")) localStorage.removeItem(k); } catch(e) {} }
+function cclear(){ for (const k in PIMG) { URL.revokeObjectURL(PIMG[k]); delete PIMG[k]; } try { if ("caches" in window) caches.delete(DC); } catch(e) {} try { for (const k of Object.keys(localStorage)) if (k.startsWith("lord_sub_")) localStorage.removeItem(k); } catch(e) {} }
 async function sgetT(path){
   const {data, error} = await sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
   if (error || !data) return null;
@@ -1896,14 +1896,29 @@ function paywall(lvl){
     <button class="cta" data-goto="${session ? "plans" : "account"}" style="max-width:280px;margin:18px auto 0">${session ? "למסלולים" : "התחברות / הרשמה"}</button></div>`;
 }
 /* ---------- analyses: the owner's chart analyses, made and published from the in-app editor ---------- */
-const OWNER_KEY = "lord_owner_gh", GH_REPO = "avisitbon67-bit/smartmoney-monitor";
-const ownerTok = () => { try { return localStorage.getItem(OWNER_KEY) || ""; } catch(e) { return ""; } };
+/* the images are private: downloaded with the member's login, then kept on this device like the other data files */
+const PIMG = {};                                         // path -> object URL, for this visit
+async function anlImg(path){
+  if (PIMG[path]) return PIMG[path];
+  let b = null; const c = ("caches" in window) ? await caches.open(DC).catch(() => null) : null;
+  if (c) { const r = await c.match(ckey(path)).catch(() => null); if (r) b = await r.blob(); }
+  if (!b && sb) { const {data} = await sb.storage.from("data").download(path); b = data || null; if (b && c) c.put(ckey(path), new Response(b)).catch(() => {}); }
+  return b ? (PIMG[path] = URL.createObjectURL(b)) : "";
+}
+const imgSrc = p => String(p||"").startsWith("news/") ? `data-pimg="${esc(p)}"` : `src="${esc(p)}"`;
+function pimgs(root){
+  root.querySelectorAll("img[data-pimg]").forEach(im => { const path = im.dataset.pimg, go = async () => { const u = await anlImg(path).catch(() => ""); if (u) im.src = u; else im.closest(".aimg") && im.closest(".aimg").classList.add("noimg"); };
+    im.removeAttribute("data-pimg");
+    if (!("IntersectionObserver" in window)) return go();
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, {rootMargin:"400px"}); io.observe(im); });
+}
 const ATYPE = {stock:"מניה", index:"מדד", fx:"מטבע"};
 let ANL = [], anlType = "all";
 async function analyses(){
   const [p] = await need("analyses");
   ANL = (p && p.analyses) || [];
-  const own = !!ownerTok();
+  const own = OWNER && MEMBERS;
+  setTimeout(() => pimgs($("#view")), 0);
   const list = ANL.filter(a => anlType === "all" || a.type === anlType);
   const tracked = s => !!(D && D.companies && D.companies[s]);
   const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.analyses}</svg>ניתוחים<span class="r">${ANL.length ? ANL.length + " ניתוחים" : ""}</span></div>
@@ -1913,7 +1928,7 @@ async function analyses(){
   return `<section class="sec">${head}<div class="agrid">${list.map(a=>{
     const i = ANL.indexOf(a), link = a.type === "stock" && a.sym ? (tracked(a.sym) ? `data-full="${esc(a.sym)}"` : `data-wlite="${esc(a.sym)}"`) : "";
     return `<article class="acard">
-      <button class="aimg" data-anl="${i}" aria-label="הגדלת הניתוח ${esc(a.sym||"")}"><img src="${esc(a.img)}" alt="ניתוח ${esc(a.sym||"")}: ${esc(a.title||"")}" loading="lazy"></button>
+      <button class="aimg" data-anl="${i}" aria-label="הגדלת הניתוח ${esc(a.sym||"")}"><img ${imgSrc(a.img)} alt="ניתוח ${esc(a.sym||"")}: ${esc(a.title||"")}" loading="lazy"></button>
       <div class="abody"><div class="atop"><span class="atype">${esc(ATYPE[a.type]||"")}</span><span class="atm num">${dm((a.ts||"").slice(0,10))}</span></div>
         <h3>${esc(a.sym||"")}${a.title?` · <span>${esc(a.title)}</span>`:""}</h3>
         ${a.text?`<p>${esc(a.text)}</p>`:""}
@@ -1940,12 +1955,12 @@ function analysisSheet(i){
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     <div><h2>${esc(a.sym||"")}</h2><div class="sub" style="font-size:13px">${esc(a.title||"")} · <span class="num">${dm((a.ts||"").slice(0,10))}</span></div></div></div>
-    <img class="afull" src="${esc(a.img)}" alt="ניתוח ${esc(a.sym||"")}">${a.text?`<p class="atext">${esc(a.text)}</p>`:""}<div style="height:40px"></div>`;
+    <img class="afull" ${imgSrc(a.img)} alt="ניתוח ${esc(a.sym||"")}">${a.text?`<p class="atext">${esc(a.text)}</p>`:""}<div style="height:40px"></div>`;
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"analysis"}, ""); }
-  dr.scrollTop = 0;
+  dr.scrollTop = 0; pimgs(dr);
 }
 
-/* the editor: the owner's template, drawn on a canvas; publishing writes the image and the list to the repo */
+/* the editor: the owner's template, drawn on a canvas; publishing saves the image and the row in the private storage */
 const DISC = "הניתוח הנ\"ל הוא תרחיש טכני לצורכי לימוד בלבד.\nאין לראות בו ייעוץ, המלצה או חיווי לפעולה.\nהתרחיש אינו מותאם אישית, מתייחס לטווח של עד 30 יום, ואינו כולל חדשות או דוחות.\nיוצר התוכן אינו יועץ השקעות ואינו משווק השקעות.\nיוצר התוכן אינו מחזיק בנכסים המנותחים (למעט S&P500 בהחזקה פסיבית), ואינו פועל ברישיון ייעוץ.\nכל פעולה שתתבצע על סמך התוכן היא באחריות המשתמש בלבד.\nהצפייה בתכנים מהווה אישור לתנאי השימוש וההבהרה המשפטית.";
 const ED = {sym:"", title:"", type:"stock", text:"", pts:["","","","","",""], disc:DISC, chart:null, logo:null, fit:"fill", pos:50};
 /* the chart fills its rectangle: fill = crop to the rectangle's shape (ED.pos picks the part), stretch, or whole */
@@ -2148,10 +2163,9 @@ async function drawAnalysis(cv){
   dl.forEach((l, i)=> ctx.fillText(l, W/2, y + 62 + i*34));
 }
 function editorView(){
-  const tok = ownerTok();
-  if (!tok) return `<section class="sec edset"><h2>חיבור עורך הניתוחים</h2>
-    <p>כדי לפרסם ניתוחים מהמכשיר הזה, מדביקים פעם אחת מפתח GitHub עם הרשאת כתיבה למאגר smartmoney-monitor (Contents: Read and write). המפתח נשמר רק במכשיר הזה.</p>
-    <input id="edtok" type="password" placeholder="github_pat_..." autocomplete="off" dir="ltr"><button class="btn lbtn" data-edtok="1">שמירה</button></section>`;
+  if (!(OWNER && MEMBERS)) return `<section class="sec edset"><h2>עורך הניתוחים</h2>
+    <p>העורך פתוח רק לבעלי האפליקציה, אחרי התחברות.</p>${session ? "" : `<button class="btn lbtn" data-goto="account">התחברות</button>`}</section>`;
+  try { localStorage.removeItem("lord_owner_gh"); } catch(e) {}      // the GitHub key of the older editor is no longer needed here
   setTimeout(edWire, 0);
   const pin = i => `<label>נקודה ${i+1}<input data-edf="p${i}" value="${esc(ED.pts[i])}"></label>`;
   return `<section class="sec edwrap"><div class="sech">ניתוח חדש</div><div class="edgrid">
@@ -2186,19 +2200,6 @@ function edWire(){
     redraw(); if (el.dataset.edfile === "chart") fillLevels(redraw); }));
   redraw();
 }
-const b64 = buf => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
-async function gh(method, path, body){
-  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${path}`, {method, headers:{Authorization:`Bearer ${ownerTok()}`, Accept:"application/vnd.github+json"}, body: body ? JSON.stringify(body) : undefined});
-  if (!r.ok && !(method === "GET" && r.status === 404)) throw new Error(`GitHub ${r.status}`);
-  return r.status === 404 ? null : r.json();
-}
-async function ghIndex(){
-  const cur = await gh("GET", "content/analyses/index.json?ref=main");
-  const js = cur ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(cur.content.replace(/\s/g,"")), c=>c.charCodeAt(0)))) : {analyses:[]};
-  return [js, cur && cur.sha];
-}
-const ghPutIndex = (js, sha, msg) => gh("PUT", "content/analyses/index.json", {message: msg, branch:"main", sha,
-  content: b64(new TextEncoder().encode(JSON.stringify(js, null, 1)))});
 async function edPublish(){
   const m = $("#edmsg"), cv = $("#edcv");
   if (!ED.sym.trim()) { m.textContent = "חסר סמל או שם בכותרת הראשית."; return; }
@@ -2207,31 +2208,28 @@ async function edPublish(){
   try {
     await drawAnalysis(cv);
     const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.93));
-    const id = new Date().toISOString().replace(/[-:T]/g,"").slice(0,14) + "-" + ED.sym.trim().replace(/[^A-Za-z0-9^.]/g,"").toUpperCase().slice(0,12);
-    await gh("PUT", `content/analyses/${id}.jpg`, {message:`Analysis ${id}`, branch:"main", content: b64(await blob.arrayBuffer())});
-    const [js, sha] = await ghIndex();
-    js.analyses = [{id, ts:new Date().toISOString(), sym:ED.sym.trim().toUpperCase(), title:ED.title.trim(), type:ED.type, text:ED.text.trim(),
-                    pts:ED.pts.map(v=>String(v).trim()), img:`analyses/${id}.jpg`}, ...(js.analyses||[])];
-    await ghPutIndex(js, sha, `Analysis ${id}: add to the list`);
-    m.textContent = "פורסם. הניתוח יופיע במדור הניתוחים בעוד כ-3 דקות.";
+    const now = new Date().toISOString(), id = now.replace(/[-:T]/g,"").slice(0,14) + "-" + (ED.sym.trim().replace(/[^A-Za-z0-9.]/g,"").toUpperCase().slice(0,12) || "A"), img = `news/a/${id}.jpg`;
+    const up = await sb.storage.from("data").upload(img, blob, {contentType:"image/jpeg", cacheControl:"31536000"});
+    if (up.error) throw up.error;
+    const row = {id, ts:now, sym:ED.sym.trim().toUpperCase(), title:ED.title.trim(), type:ED.type, body:ED.text.trim(), pts:ED.pts.map(v=>String(v).trim()), img};
+    const {error} = await sb.from("analyses").insert(row);
+    if (error) { await sb.storage.from("data").remove([img]); throw error; }
+    m.textContent = "פורסם. הניתוח יופיע במדור הניתוחים בעוד כ-5 דקות.";
     Object.assign(ED, {sym:"", title:"", text:"", pts:["","","","","",""], chart:null});
-  } catch(e) { m.textContent = "הפרסום נכשל (" + e.message + "). בדוק את החיבור ואת מפתח GitHub ונסה שוב."; }
+  } catch(e) { m.textContent = "הפרסום נכשל (" + e.message + "). בדוק את החיבור ונסה שוב. אם זה חוזר, התנתק והתחבר מחדש."; }
 }
 async function edDelete(id){
   if (!confirm("למחוק את הניתוח הזה מהאפליקציה?")) return;
   try {
-    const [js, sha] = await ghIndex();
-    const a = (js.analyses||[]).find(x=>x.id===id);
-    js.analyses = (js.analyses||[]).filter(x=>x.id!==id);
-    await ghPutIndex(js, sha, `Analysis ${id}: remove`);
-    if (a) { const f = await gh("GET", `content/${a.img}?ref=main`); if (f) await gh("DELETE", `content/${a.img}`, {message:`Analysis ${id}: remove image`, branch:"main", sha:f.sha}); }
-    alert("נמחק. השינוי יופיע באפליקציה בעוד כ-3 דקות.");
+    const {data, error} = await sb.from("analyses").delete().eq("id", id).select("img");
+    if (error) throw error; if (!data.length) throw new Error("הניתוח לא נמצא");
+    await sb.storage.from("data").remove([data[0].img]);
+    alert("נמחק. השינוי יופיע באפליקציה בעוד כ-5 דקות.");
   } catch(e) { alert("המחיקה נכשלה (" + e.message + ")."); }
 }
 document.addEventListener("click", async e=>{
-  const t = e.target.closest("[data-edtok],[data-edpub],[data-eddl],[data-atype],[data-anl],[data-adel]"); if (!t) return;
-  if (t.dataset.edtok) { const v = ($("#edtok").value||"").trim(); if (!v) return; try { localStorage.setItem(OWNER_KEY, v); } catch(_) {} location.reload(); }
-  else if (t.dataset.edpub) edPublish();
+  const t = e.target.closest("[data-edpub],[data-eddl],[data-atype],[data-anl],[data-adel]"); if (!t) return;
+  if (t.dataset.edpub) edPublish();
   else if (t.dataset.eddl) { const cv = $("#edcv"); await drawAnalysis(cv); const a = document.createElement("a"); a.download = `${ED.sym||"analysis"}.jpg`; a.href = cv.toDataURL("image/jpeg", 0.95); a.click(); }
   else if (t.dataset.atype) { anlType = t.dataset.atype; view(); }
   else if (t.dataset.anl != null && t.dataset.anl !== "") analysisSheet(+t.dataset.anl);
