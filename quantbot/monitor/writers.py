@@ -38,7 +38,8 @@ WRITE_MODEL = os.environ.get("WRITERS_MODEL") or "claude-sonnet-5-5"     # the a
 DESK_MODEL = "claude-haiku-5-5"                                          # sorting stories, choosing a picture, fallback
 SCAN_FROM, SCAN_TO, SCAN_EVERY = 6, 23, 30          # Israel hours and minutes between scans of the sites
 FIRST_SCAN, NEXT_SCAN = 6, 2                        # articles from the sites: morning edition, then per scan
-WEB_DAY, ALL_DAY = 24, 70                           # articles per Israel day: from the sites, and altogether
+WEB_DAY, ALL_DAY = 24, 20                           # articles per Israel day: from the sites, and altogether (20 since 23.12.2026, to save API credits)
+EARLY_DAY, EARLY_TO = 12, 15                        # at most this many of them before 15:00, so some are left for Wall Street's hours
 SITES = os.environ.get("WRITERS_SITES") == "1"      # off since 21.12.2026 to save API credits: articles from Telegram posts only
 PER_RUN = 6                                         # at most this many articles in one bot run
 TRIES = 3
@@ -511,7 +512,7 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
     il = now.astimezone(IL)
     day = il.date().isoformat()
     n_all, n_web = (store.db.execute(f"SELECT COUNT(*) FROM articles WHERE day=? AND tries=0{x}", (day,)).fetchone()[0] for x in ("", " AND web=1"))
-    room = min(PER_RUN, ALL_DAY - n_all)
+    room = min(PER_RUN, (EARLY_DAY if il.hour < EARLY_TO else ALL_DAY) - n_all)
     if room <= 0:
         return 0
     redo = redo_list(store)[:min(REDO_PER_RUN, room)]
