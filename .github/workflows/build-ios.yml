@@ -8,7 +8,7 @@ on:
 permissions: {contents: read}
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +25,7 @@ jobs:
         working-directory: mobile/native/ios
         run: |
           mkdir -p "$RUNNER_TEMP/pics" && cp pictures.swift "$RUNNER_TEMP/main.swift"
-          swiftc -target arm64-apple-macos14.0 -o "$RUNNER_TEMP/pictures" Shared/LordStore.swift LordWidget/MarketClock.swift LordWidget/WidgetData.swift LordWidget/Views.swift "$RUNNER_TEMP/main.swift"
+          swiftc -target "$(uname -m)-apple-macos14.0" -o "$RUNNER_TEMP/pictures" Shared/LordStore.swift LordWidget/MarketClock.swift LordWidget/WidgetData.swift LordWidget/Views.swift "$RUNNER_TEMP/main.swift"
           "$RUNNER_TEMP/pictures" LordWidget/Assets.xcassets/Logo.imageset/logo.png "$RUNNER_TEMP/pics"
       - uses: actions/upload-artifact@v4
         with: {name: widget-pictures-iphone, path: "${{ runner.temp }}/pics/*.png"}
@@ -39,4 +39,4 @@ jobs:
           xcodebuild $SRC -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/xcode.log" 2>&1 || { grep -E "error:|failed" "$RUNNER_TEMP/xcode.log" | sort -u | head -40; exit 1; }
           tail -5 "$RUNNER_TEMP/xcode.log"
-          find ~/Library/Developer/Xcode/DerivedData -path '*App.app/PlugIns/LordWidget.appex' -maxdepth 9 | grep -q appex   # the widgets are inside the app
+          test -n "$(find ~/Library/Developer/Xcode/DerivedData -type d -path '*App.app/PlugIns/LordWidget.appex' | head -1)"   # the widgets are inside the app
