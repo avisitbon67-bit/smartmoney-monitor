@@ -360,7 +360,7 @@ ANALYSES_DIR = Path(__file__).resolve().parents[2] / "content" / "analyses"
 
 
 def load_analyses() -> dict:
-    """The owner's analyses: content/analyses/index.json, written by the in-app editor through GitHub."""
+    """Analyses kept next to the code (content/analyses), for a site without members. In members mode they are private: analyses.py."""
     try:
         js = json.loads((ANALYSES_DIR / "index.json").read_text(encoding="utf-8"))
         items = [a for a in js.get("analyses", []) if isinstance(a, dict) and a.get("id")]
