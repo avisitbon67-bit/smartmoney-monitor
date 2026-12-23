@@ -32,7 +32,11 @@ jobs:
           python3 -c "import json,time; w=json.load(open('w.json')); print('::notice::widget data', 'age', round(time.time()/60-w['at']/60000), 'min, indices', list(w['idx']), 'prices', len(w['px']), 'events', len(w['econ']), 'headlines', len(w['heads']))" || echo "::warning::the widgets have no data"
       - name: Widgets - tests and pictures
         working-directory: mobile/android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*WidgetTest*'
+        run: |
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests '*WidgetTest*' || F=1
+          grep -rhoE "LIVE ok=.*|<failure message=.{0,300}" app/build/test-results | head -5
+          grep -hoE 'android.permission.[A-Z_]+' $(find app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*' | head -1) | sort -u | tr '\n' ' '
+          exit ${F:-0}
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: widget-pictures-android, path: "mobile/android/app/build/widget-pictures/*.png\nmobile/android/app/build/reports/tests", if-no-files-found: ignore}
