@@ -28,6 +28,10 @@ if sys.argv[1] == "android":
         f'    <string name="lord_data_key" translatable="false">{escape(key)}</string>\n</resources>\n', encoding="utf-8")
     swap(app / "build.gradle", "    buildTypes {", "    testOptions { unitTests { includeAndroidResources = true } }\n    buildTypes {")
     swap(app / "build.gradle", '    testImplementation "junit:junit:$junitVersion"', '    testImplementation "junit:junit:$junitVersion"\n    testImplementation "org.robolectric:robolectric:4.16"')
+    # the phone's own opening screen: the gold B on the light ground of the app's opening screen, in dark mode too (it was the icon on black)
+    swap(app / "src/main/res/values/styles.xml", '        <item name="android:background">@drawable/splash</item>',
+         '        <item name="windowSplashScreenBackground">#E3ECF7</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/lord_splash_mark</item>\n'
+         '        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>')
 else:
     app = Path("ios/App")
     p = app / "LordWidget/Info.plist"
