@@ -1319,8 +1319,10 @@ function rail(){
   const btn = ([k,l], i) => `<button data-tab="${k}" class="${k===tab?"on":""} ${i>=PRIMARY?"x2":""}" aria-current="${k===tab}"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg></span><span class="lb">${l}</span>${lock(k)}</button>`;
   const inSec = SECTIONS.findIndex(([k])=>k===tab) >= PRIMARY;
   // wide screens have no "more" menu, so the owner's trading journal gets its own button there (hidden on narrow ones)
-  const jr = OWNER && MEMBERS ? `<button class="x2" data-journal="1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 3v4M6 14v5M12 6v3M12 17v4M18 2v3M18 12v6"/><path d="M4 7h4v7H4zM10 9h4v8h-4zM16 5h4v7h-4z"/></svg></span><span class="lb">יומן מסחר</span></button>` : "";
-  $("#rail").innerHTML = SECTIONS.map((s, i) => btn(s, i) + (s[0] === "watch" ? jr : "")).join("") +
+  const jr = OWNER && MEMBERS ? `<button class="x2 ${tab==="journal"?"on":""}" data-journal="1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 3v4M6 14v5M12 6v3M12 17v4M18 2v3M18 12v6"/><path d="M4 7h4v7H4zM10 9h4v8h-4zM16 5h4v7h-4z"/></svg></span><span class="lb">יומן מסחר</span></button>` : "";
+  const own = (k, l, ic) => `<button class="x2 ${tab===k?"on":""}" data-goto="${k}" aria-current="${tab===k}"><span class="ic"><svg viewBox="0 0 24 24">${ic}</svg></span><span class="lb">${l}</span></button>`;
+  const mine = (adCan() ? own("admin", "ניהול", MX_IC.gear) : "") + ((OWNER && MEMBERS) || (EMBED && EMBED.facts) ? own("facts", "עובדות ודעות", IC.news) : ""), help = (MEMBERS && !OWNER) || (EMBED && EMBED.help) ? own("help", "פנייה לצוות", IC.opinions) : "";
+  $("#rail").innerHTML = SECTIONS.map((s, i) => btn(s, i) + (s[0] === "watch" ? mine + jr : s[0] === "account" ? help : "")).join("") +
     `<button class="menu ${inSec?"on":""}" data-sheet="1" aria-haspopup="true"><span class="ic"><svg viewBox="0 0 24 24">${IC.more}</svg></span><span class="lb">עוד</span></button>`;
   $("#sheet").innerHTML = moreSheet(lock);
 }
