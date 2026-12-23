@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="rtl" android:orientation="vertical" android:background="@drawable/lord_w_bg" android:padding="16dp" android:clipToOutline="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="@color/w_ink" android:maxLines="1" android:includeFontPadding="false" android:textStyle="bold" android:ellipsize="end" android:text="האירוע הבא" android:layout_weight="1" />
+        <ImageView android:id="@+id/w_ev_imp" android:layout_width="18dp" android:layout_height="18dp" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/w_ev_day" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="@color/w_blue" android:maxLines="1" android:includeFontPadding="false" android:textStyle="bold" android:ellipsize="end" />
+    <TextView android:id="@+id/w_ev_time" android:layout_width="match_parent" android:layout_height="38dp" android:textSize="30sp" android:textColor="@color/w_blue" android:maxLines="1" android:includeFontPadding="false" android:textStyle="bold" android:textDirection="ltr" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="16sp" android:autoSizeMaxTextSize="30sp" android:autoSizeStepGranularity="0.5sp" android:gravity="right|center_vertical" />
+    <FrameLayout android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/w_ev_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="@color/w_ink" android:maxLines="2" android:includeFontPadding="false" android:textStyle="bold" android:ellipsize="end" android:textDirection="rtl" />
+</LinearLayout>

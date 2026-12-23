@@ -1,0 +1,14 @@
+
+        <receiver android:name=".LordWidgets$Market" android:exported="false" android:label="Lord's Alerts: שווקים">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lord_widget_market" />
+        </receiver>
+        <receiver android:name=".LordWidgets$Portfolio" android:exported="false" android:label="Lord's Alerts: התיק שלי">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lord_widget_portfolio" />
+        </receiver>
+        <receiver android:name=".LordWidgets$Event" android:exported="false" android:label="Lord's Alerts: האירוע הבא">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lord_widget_event" />
+        </receiver>
+        <service android:name=".RefreshJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />

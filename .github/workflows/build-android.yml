@@ -22,7 +22,15 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: mobile/prepare.sh android
+      - name: Widgets - tests and pictures
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*WidgetTest*'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: widget-pictures-android, path: "mobile/android/app/build/widget-pictures/*.png\nmobile/android/app/build/reports/tests", if-no-files-found: ignore}
       - name: APK for direct install
         working-directory: mobile/android
         run: ./gradlew --no-daemon assembleDebug
