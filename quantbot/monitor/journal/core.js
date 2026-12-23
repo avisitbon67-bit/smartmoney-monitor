@@ -101,7 +101,8 @@ const Core = (() => {
   function monte(rs, riskPct, n = 100, paths = 1000, seed = 7) {
     const rnd = rng(seed), step = Array.from({ length: n + 1 }, () => []), dds = [];
     for (let p = 0; p < paths; p++) { let b = 1, pk = 1, dd = 0; step[0].push(1);
-      for (let i = 1; i <= n; i++) { b = Math.max(0, b * (1 + rs[Math.floor(rnd() * rs.length)] * riskPct / 100)); pk = Math.max(pk, b); dd = Math.max(dd, 1 - b / pk); step[i].push(b); } dds.push(dd); }
+      const pool = rs.map(() => rs[Math.floor(rnd() * rs.length)]); // מדגם חדש לכל מסלול: גם היתרון עצמו לא ידוע בוודאות
+      for (let i = 1; i <= n; i++) { b = Math.max(0, b * (1 + pool[Math.floor(rnd() * pool.length)] * riskPct / 100)); pk = Math.max(pk, b); dd = Math.max(dd, 1 - b / pk); step[i].push(b); } dds.push(dd); }
     const q = (a, x) => a[Math.min(a.length - 1, Math.floor(x * a.length))], band = step.map(a => { a.sort((x, y) => x - y); return [q(a, .05), q(a, .5), q(a, .95)]; });
     dds.sort((x, y) => x - y);
     return { band, lossP: step[n].filter(x => x < 1).length / paths, dd50: q(dds, .5), dd95: q(dds, .95), dd20: dds.filter(x => x >= .2).length / paths };
