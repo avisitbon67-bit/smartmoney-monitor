@@ -25,6 +25,11 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: mobile/prepare.sh android
+      - name: Widgets - is their data file live?
+        env: {U: "${{ secrets.SUPABASE_URL }}", K: "${{ secrets.SUPABASE_ANON_KEY }}"}
+        run: |
+          curl -sS -m 30 -H "apikey: $K" -H "Authorization: Bearer $K" "$U/storage/v1/object/data/free/widget.json" -o w.json -w "HTTP %{http_code}, %{size_download} bytes\n" || true
+          python3 -c "import json,time; w=json.load(open('w.json')); print('::notice::widget data', 'age', round(time.time()/60-w['at']/60000), 'min, indices', list(w['idx']), 'prices', len(w['px']), 'events', len(w['econ']), 'headlines', len(w['heads']))" || echo "::warning::the widgets have no data"
       - name: Widgets - tests and pictures
         working-directory: mobile/android
         run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*WidgetTest*'
@@ -33,7 +38,19 @@ jobs:
         with: {name: widget-pictures-android, path: "mobile/android/app/build/widget-pictures/*.png\nmobile/android/app/build/reports/tests", if-no-files-found: ignore}
       - name: APK for direct install
         working-directory: mobile/android
-        run: ./gradlew --no-daemon assembleDebug
+        env:       # always the same key, so a new APK installs over the old one (a fresh debug key each time would force an uninstall)
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ]; then ./gradlew --no-daemon assembleDebug; exit 0; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/apk.jks"
+          ./gradlew --no-daemon assembleDebug \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/apk.jks" -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" -Pandroid.injected.signing.key.password="$KEY_PASS"
+          rm -f "$RUNNER_TEMP/apk.jks"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/debug/*.apk | grep SHA-256
       - uses: actions/upload-artifact@v4
         with: {name: "LordsAlerts-android-apk-${{ github.run_number }}", path: mobile/android/app/build/outputs/apk/debug/*.apk}
       - name: Signed bundle for Google Play
