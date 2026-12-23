@@ -1920,8 +1920,17 @@ async function analyses(){
         <div class="afoot">${link?`<button class="ntk" ${link}>לפרופיל ${esc(a.sym)}</button>`:""}
         ${own?`<button class="adel" data-adel="${esc(a.id)}">מחיקה</button>`:""}</div></div></article>`; }).join("")}</div></section>`;
 }
+/* the opening of the text, never with targets, stops or the price points: the card must not read as advice or trade management */
+function anlOpening(a){
+  const t = String(a.text||"").replace(/\s+/g, " ").trim(), w = t.search(/(^|[^א-ת])[והבלמש]{0,2}(יעד|יעדים|סטופ|עצירה|עצירת|כניסה)(?![א-ת])|\b(stop|target|SL|TP)\b/i);
+  const at = [130, t.length, w < 0 ? t.length : w, ...(a.pts||[]).map(v => String(v||"").trim()).filter(v => /^\d[\d.,]*$/.test(v)).map(v => t.indexOf(v)).filter(i => i >= 0)];
+  const n = Math.min(...at); if (n === t.length) return t;
+  let c = t.slice(0, n); if (n === 130) c = c.replace(/\s+\S*$/, "");
+  c = c.replace(/(\s+(ולכן|לכן|הצבתי|שמתי|קבעתי|עם|את|\d+|נקודות|נקודת|נקודה|-))+\s*$/, "").replace(/[\s,:-]+$/, "");
+  return c.length > 15 ? c + "…" : "";
+}
 function anlCard(a){                                    // an analysis on the stock page: only its opening; the rest, the chart and the points open from the link
-  const t = String(a.text||"").replace(/\s+/g, " ").trim(), cut = t.length > 130 ? t.slice(0, 130).replace(/\s+\S*$/, "") + "…" : t;
+  const cut = anlOpening(a);
   return `<article class="spanl"><span class="d">ניתוח מ-<span class="num">${dm((a.ts||"").slice(0,10))}</span></span><b>${esc(a.title || a.sym)}</b>${cut ? `<p>${esc(cut)}</p>` : ""}
     <button data-anl="${ANL.findIndex(x => x.id === a.id)}" aria-label="להמשך הניתוח: ${esc(a.title || a.sym)}">להמשך הניתוח ‹</button></article>`;
 }
