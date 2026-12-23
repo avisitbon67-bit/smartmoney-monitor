@@ -276,6 +276,12 @@ def cmd_cloud_run(args) -> int:
             parts["core"]["brief_hours"] = setting(store, "brief_hours")      # then the strongest story takes its place at the top
             parts["core"]["morning_live"] = live(store)      # members see the morning brief only after the owner's approval
             today = str(parts["core"].get("today") or "")[:10]        # every price file is sent again once a day, whatever was sent before
+            try:                                 # what share of the users holds each stock (stock page)
+                from .held import held
+                parts["core"]["held"] = held(store, sb, today)
+                print(f"held: {len(parts['core']['held'])} stocks shown")
+            except Exception as exc:  # noqa: BLE001  (never fail the run over this line)
+                print(f"held: failed ({type(exc).__name__})")
             sent = store.kv_get("uploaded", {}) or {}
             seen = sent.get("px", {}) if sent.get("day") == today else {}
             try:
@@ -369,6 +375,7 @@ def cmd_demo(args) -> int:
     from .community import demo_posts
     payload = build_payload(store, cfg, demo=True)
     payload["community"] = demo_posts(payload)
+    payload["held"] = {s: max(1, 31 - 2 * i) for i, s in enumerate(sorted(payload["companies"], key=lambda s: (s not in ("NVDA", "AAPL", "TSLA"), s))[:20])}
     from .morning import demo_brief
     payload["morning"], payload["facts"] = demo_brief(payload), []
     Path(args.out).write_text(render_html(payload), encoding="utf-8")
