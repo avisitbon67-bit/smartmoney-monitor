@@ -8,7 +8,8 @@ on:
 permissions: {contents: read}
 jobs:
   ios:
-    runs-on: macos-15-intel
+    strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-15-intel]}}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -22,14 +23,17 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: mobile/prepare.sh ios
       - name: Widgets - tests and pictures
+        if: runner.arch == 'ARM64'
         working-directory: mobile/native/ios
         run: |
           mkdir -p "$RUNNER_TEMP/pics" && cp pictures.swift "$RUNNER_TEMP/main.swift"
           swiftc -target "$(uname -m)-apple-macos14.0" -o "$RUNNER_TEMP/pictures" Shared/LordStore.swift LordWidget/MarketClock.swift LordWidget/WidgetData.swift LordWidget/Views.swift "$RUNNER_TEMP/main.swift"
           "$RUNNER_TEMP/pictures" LordWidget/Assets.xcassets/Logo.imageset/logo.png "$RUNNER_TEMP/pics"
-      - uses: actions/upload-artifact@v4
+      - if: runner.arch == 'ARM64'
+        uses: actions/upload-artifact@v4
         with: {name: widget-pictures-iphone, path: "${{ runner.temp }}/pics/*.png"}
       - name: TEMP sheet
+        if: runner.arch == 'ARM64'
         run: pip3 install -q --break-system-packages pillow; python3 mobile/native/sheet.py "$RUNNER_TEMP/pics/*.png"
       - name: Build for the simulator (unsigned)
         working-directory: mobile/ios/App
