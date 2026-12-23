@@ -354,4 +354,5 @@ def build_news_part(store: MonitorStore) -> dict:
             out.append({"id": a["key"], "ts": a["created"][:19], "h": a["art"]["h"], "s": a["art"]["lead"], "f": [], "url": a["url"], "link": a["url"],
                         "tk": list(dict.fromkeys(s["t"] for s in a["art"]["st"] if s["t"])), "ai": True, "src": a["src"], "art": a["art"]})
     out.sort(key=lambda x: x["ts"] or "", reverse=True)
-    return {"source": SOURCE, "news": out[:150]}
+    from .admin import pictures
+    return {"source": SOURCE, "news": out[:150], **({"desks": d} if (d := pictures(store)) else {})}

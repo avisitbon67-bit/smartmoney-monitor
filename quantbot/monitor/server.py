@@ -90,6 +90,9 @@ class Scheduler:
                                     (datetime.now(C.NY).date().isoformat(),)).fetchone()
             if done or datetime.now(C.NY).weekday() >= 5 or datetime.now(C.NY).hour < 16:
                 return
+        from . import admin
+        if job in admin.WRITING and admin.paused(store):      # the owner pressed stop: nothing new is written
+            return
         store.job_start(job)
         try:
             client = self.client or C.make_client(self.cfg)

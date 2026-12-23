@@ -324,6 +324,7 @@ def run_community(cfg, core: dict, news: list[dict], px=None, rest=None, call=WR
             if not desk:
                 last = next((p.get("writer") for p in old if p.get("kind") == "mood"), None)
                 writer = next(w for w in (MOOD_DESKS[(n + k) % len(MOOD_DESKS)] for k in (0, 1)) if w != last)      # never the same desk twice in a row
+            writer = WR.working(writer)                    # a desk that is switched off is stood in for
             facts = market_facts(core, [x for x in news if not x.get("tk") and not names_in(str(x.get("h")), names)], now)
             post = write_mood(writer, moment, facts, before, key, call, names) if facts else None
         if not post:

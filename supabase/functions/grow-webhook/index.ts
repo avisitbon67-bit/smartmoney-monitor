@@ -1,10 +1,10 @@
 // Grow -> us: payment status (first payment via notifyUrl, and monthly renewals via the Grow dashboard
 // webhook). Grow does not sign these calls, so: (1) the URL carries a long secret, (2) the paid sum
-// must match a plan price exactly, (3) every transaction is recorded once (Grow retries), and
+// must match what this payment page was opened for (or, on a renewal, what this member paid before), (3) every transaction is recorded once (Grow retries), and
 // (4) the first payment is acknowledged with approveTransaction, as Grow requires.
 // Deploy with --no-verify-jwt (Grow cannot send a Supabase token).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { deepFind, extendEnd, flatData, isPeriod, isPlan, nestForm, planFromSum, safeEqual } from "../_shared/billing.ts";
+import { deepFind, extendEnd, flatData, isGift, isPeriod, isPlan, nestForm, planFromSum, safeEqual } from "../_shared/billing.ts";
 
 const ok = (msg = "ok") => new Response(msg, { status: 200 });
 
@@ -33,6 +33,7 @@ Deno.serve(async (req) => {
   const userId = deepFind(payload, ["cField1"]);
   const cPlan = deepFind(payload, ["cField2"]);
   const cPeriod = deepFind(payload, ["cField3"]);
+  const cOpened = deepFind(payload, ["cField4"]);
   const ddId = deepFind(payload, ["directDebitId", "regular_payment_id"]);
   const email = (deepFind(payload, ["payerEmail", "email"]) ?? "").toLowerCase();
 
@@ -48,7 +49,22 @@ Deno.serve(async (req) => {
   if (!sub && email) sub = (await db.from("subscriptions").select("*").ilike("payer_email", email).limit(1).maybeSingle()).data;
   const owner = userId ?? (sub?.user_id as string | undefined) ?? null;
 
-  const priced = Number.isFinite(sum) ? planFromSum(sum) : null;
+  // the plan this sum belongs to: the payment page it was opened with; a renewal: the last charge of the same sum; else our price list
+  let priced = Number.isFinite(sum) ? planFromSum(sum) : null;
+  let coupon: string | null = null;
+  if (owner && Number.isFinite(sum)) {
+    if (userId && /^[0-9a-f-]{36}$/i.test(cOpened ?? "")) {
+      const { data: o } = await db.from("checkouts").select("*").eq("id", cOpened!).eq("user_id", owner).maybeSingle();
+      if (o) {
+        priced = Math.abs(Number(o.sum) - sum) < 0.01 ? { plan: o.plan, period: o.period } : null;
+        coupon = o.coupon;
+      }
+    } else if (!userId) {
+      const { data: b } = await db.from("payments").select("plan,period").eq("user_id", owner).eq("sum", sum)
+        .in("kind", ["first", "renewal"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (b && isPlan(b.plan) && isPeriod(b.period)) priced = { plan: b.plan, period: b.period };
+    }
+  }
   const plan = isPlan(cPlan) ? cPlan : priced?.plan;
   const period = isPeriod(cPeriod) ? cPeriod : priced?.period;
   const paid = !(status === "0" || status === "-1");      // Grow sends status 1 on success; 0 = failure
@@ -66,13 +82,15 @@ Deno.serve(async (req) => {
   const end = extendEnd((sub?.current_period_end as string | undefined) ?? null, period!);
   const { error } = await db.from("subscriptions").upsert({
     user_id: owner, plan, period, status: "active", current_period_end: end,
-    direct_debit_id: ddId ?? (sub?.direct_debit_id as string | undefined) ?? null,
+    direct_debit_id: ddId ?? (isGift(sub?.direct_debit_id) ? null : (sub?.direct_debit_id as string | undefined) ?? null),   // paid: no longer a gift
     payer_email: email || (sub?.payer_email as string | undefined) || null, updated_at: new Date().toISOString(),
   });
   if (error) {
     console.error("subscription upsert failed", error);
     return new Response("db error", { status: 500 });      // Grow will retry
   }
+
+  if (coupon) await db.rpc("coupon_paid", { p_code: coupon, p_user: owner });
 
   // close the loop for createPaymentProcess callbacks (the charge stands even if this fails)
   if (userId) {

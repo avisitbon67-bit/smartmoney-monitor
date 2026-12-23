@@ -33,13 +33,13 @@ def test_without_intraday_the_cards_have_no_line():
 
 def test_free_base_has_two_headlines_only():
     from quantbot.monitor.publish import tier_files
-    news = {"news": [{"h": f"h{i}", "ts": "2026-12-20T10:00:00", "s": "body", "f": [{"v": "1%"}]} for i in range(5)]}
+    news = {"news": [{"id": f"a/{i}", "h": f"h{i}", "ts": "2026-12-20T10:00:00", "s": "body", "f": [{"v": "1%"}]} for i in range(5)]}
     parts = {"core": {}, "news": news, "insiders": {}, "inst": {}, "reports": {}}
     try:
         base = tier_files(parts)["free/base.json"]
     except KeyError:      # other parts the function needs; the headlines are built before them
         return
-    assert base["heads"] == [{"h": "h0", "ts": "2026-12-20T10:00:00"}, {"h": "h1", "ts": "2026-12-20T10:00:00"}]
+    assert base["heads"] == [{"id": "a/0", "h": "h0", "ts": "2026-12-20T10:00:00"}, {"id": "a/1", "h": "h1", "ts": "2026-12-20T10:00:00"}]
 
 
 def test_free_price_list_has_price_and_change_only():

@@ -100,7 +100,7 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
     # "התיק שלי" is free: last close and day change of every listed company (no scores, no indicators)
     base["px1"] = {s: {k: t.get(k) for k in ("close", "ret_1d", "date")} for s, t in (core.get("tech") or {}).items()}
     # a taste of the news for free accounts: the two latest headlines and their time (no body, no figures)
-    base["heads"] = [{"h": n.get("h"), "ts": n.get("ts")} for n in ((parts.get("news") or {}).get("news") or [])[:2]]
+    base["heads"] = [{"id": n.get("id"), "h": n.get("h"), "ts": n.get("ts")} for n in ((parts.get("news") or {}).get("news") or [])[:2]]
     scores = core.get("scores") or {}
     files = {
         "free/base.json": base,

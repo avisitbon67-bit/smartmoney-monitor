@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 from .config import load_monitor_config
-from .db import MonitorStore
+from .db import MonitorStore, now_utc
 from .payload import build_parts, build_payload
 from .server import JOBS, Scheduler, post_run, render_html, serve
 
@@ -254,7 +254,8 @@ def cmd_cloud_run(args) -> int:
             if (own := supabase_from_env()).enabled:
                 from . import admin
                 admin.load(own, store)
-                print(f"facts: {facts.sync(own, store)} new")
+                print(f"article edits: {admin.edits(own, store)}")
+                print("stopped by the owner: nothing new is written" if admin.paused(store) else f"facts: {facts.sync(own, store)} new")
         except Exception as exc:  # noqa: BLE001
             print(f"facts: failed ({type(exc).__name__})")
         ran = cloud_run(cfg, store, Scheduler(cfg), force=force)
@@ -283,7 +284,11 @@ def cmd_cloud_run(args) -> int:
             print(f"members mode: {n} files uploaded to private storage; public site = app shell only")
             try:                                 # push notifications for what this run found
                 from .push import run_push
-                print(f"push: {run_push(store, sb, anl)} notifications sent")
+                from .admin import paused
+                if paused(store):          # what was held back is not poured out at once afterwards
+                    store.kv_set("push_since", now_utc())
+                else:
+                    print(f"push: {run_push(store, sb, anl)} notifications sent")
             except Exception as exc:  # noqa: BLE001  (never fail the run over notifications)
                 print(f"push: failed ({type(exc).__name__})")
             try:                                 # the members' own price alerts
@@ -298,21 +303,24 @@ def cmd_cloud_run(args) -> int:
                 print(f"demo stops: failed ({type(exc).__name__})")
             try:                                 # the AI desks in the members' community
                 from .community import run_community
-                print(f"community: {run_community(sb, parts['core'], (parts.get('news') or {}).get('news') or [], lambda s: parts.get('px/' + s))}")
+                print("community: stopped" if paused(store) else f"community: {run_community(sb, parts['core'], (parts.get('news') or {}).get('news') or [], lambda s: parts.get('px/' + s))}")
             except Exception as exc:  # noqa: BLE001
                 print(f"community: failed ({type(exc).__name__})")
             try:                                 # the morning brief: written once a day, then one line beside each figure that comes out
                 from . import morning
-                for ed in ("morning", "closing"):
+                for ed in () if paused(store) else ("morning", "closing"):
                     print(f"{ed}: {morning.run_morning(store, parts['core'], (parts.get('events') or {}).get('events') or {}, ed=ed)}")
                 upload(sb, morning.files(store))
             except Exception as exc:  # noqa: BLE001
                 print(f"morning: failed ({type(exc).__name__})")
             try:                                 # the owner's panel: his message to the phones, today's cost, and the panel's own file
                 from . import admin
-                print(f"broadcast: {admin.broadcast(sb)} sent")
+                print(f"broadcast: {admin.broadcast(sb, hold=admin.paused(store))} sent")
                 print(f"AI cost of this run: about ${admin.save_cost(store):.3f}")
-                upload(sb, {"owner/admin.json": admin.panel(store)})
+                pnl = admin.panel(store)
+                upload(sb, {"owner/admin.json": pnl, "editor/panel.json": admin.editor_panel(pnl)})
+                print("members' messages: %d new, %d answered" % admin.mail(sb))
+                print(f"alarms: {', '.join(admin.alarms(sb, store)) or 'none new'}")
             except Exception as exc:  # noqa: BLE001
                 print(f"admin: failed ({type(exc).__name__})")
             try:
@@ -324,6 +332,15 @@ def cmd_cloud_run(args) -> int:
             print(f"public mode: site written to {args.out}")
     finally:
         store.close()
+    return 0
+
+
+def cmd_watchdog(args) -> int:
+    """Runs from a workflow of its own, so that it still works when the bot does not."""
+    from .admin import watchdog
+    from .publish import supabase_from_env
+    if (sb := supabase_from_env()).enabled:
+        print("bot:", watchdog(sb))
     return 0
 
 
@@ -396,6 +413,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--force", default="", help="comma-separated jobs to run even if not due, or 'all'")
     sp = add("export-site", cmd_export_site, "write the installable static site (index.html + data.json)")
     sp.add_argument("--out", default="site")
+    add("watchdog", cmd_watchdog, "tell the owner when the cloud bot stopped running")
     sp = add("demo", cmd_demo, "panel with made-up data")
     sp.add_argument("--out", default="panel-demo.html")
     sp.add_argument("--seed", type=int, default=11)

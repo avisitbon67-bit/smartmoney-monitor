@@ -302,7 +302,7 @@ def problems(got: dict, facts: str, items: list[dict], cands: list[dict], watch:
         out.append("cause חייב להיות הודעה שפורסמה לפני הסגירה, או -1")
     if got["cause"] < 0 and re.search(r"(?<![א-ת])(?:ו|ש)?(?:אחרי ש|לאחר ש|בעקבות)", got["yesterday"]):
         out.append("אין הודעה שמסבירה את התנועה (cause הוא -1), ולכן אסור לכתוב ב-yesterday סיבה")
-    if got["desk"] not in DESKS:
+    if got["desk"] not in DESKS or (got["desk"] in WR.OFF and len(WR.OFF - {"macro"}) < len(DESKS)):
         out.append("desk לא ברשימה")
     if got["bottleneck_sym"] not in pool:
         out.append("bottleneck_sym לא ברשימת החברות")
@@ -321,9 +321,9 @@ def problems(got: dict, facts: str, items: list[dict], cands: list[dict], watch:
 
 def write(facts: str, fig: dict, items, cands, watch, pool, close, key: str, call=WR.ask, ed: str = "morning", next_word: str = "היום") -> dict | None:
     ori = WR.WRITERS["macro"]
-    desks = "\n".join(f"{k}: {w[0]}, {w[1]}. {w[2]}. {CM.GENDER[k in CM.WOMEN]}" for k, w in WR.WRITERS.items() if k != "macro")
+    desks = "\n".join(f"{k}: {w[0]}, {w[1]}. {w[2]}. {CM.GENDER[k in CM.WOMEN]}" for k, w in WR.WRITERS.items() if k != "macro" and k not in WR.OFF)
     prompt = (
-        f"אתה {ori[0]}, כתב AI לתחום {ori[1]}. {ori[2]}. כתוב את סיכום הבוקר למשקיע ישראלי שעוקב אחרי וול סטריט: ענייני, ברור ועם תוכן אמיתי. "
+        f"שמך {ori[0]}, {CM.GENDER['macro' in CM.WOMEN]}, בתחום {ori[1]}. {ori[2]}. כתוב את סיכום הבוקר למשקיע ישראלי שעוקב אחרי וול סטריט: ענייני, ברור ועם תוכן אמיתי. "
         "לא קליקבייט ולא דרמה. 400 עד 550 מילים בסך הכול. האפליקציה כבר מציגה בטבלאות את האחוזים, המחירים, השעות והנתון הקודם, ולכן אל תחזור על רשימות של מספרים.\n\n"
         "- topic: נושא היום ב-3 עד 6 מילים, להמשך הכותרת 'החוזים בוול סטריט ...'. בלי אחוזים.\n"
         f"- yesterday: 3 עד 4 משפטים על מה שקרה {fig['word']} במסחר. את הסיבה כותבים ישר, 'השבבים ירדו אחרי ש...', ורק אם היא בהודעה מהרשימה שפורסמה לפני הסגירה. "

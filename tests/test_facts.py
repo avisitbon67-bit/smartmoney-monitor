@@ -51,6 +51,12 @@ def article(**kw):
 
 
 class TestFacts(unittest.TestCase):
+    def test_written_ahead(self):
+        st, row = store(), {**ROW, "send_at": "2026-12-22T19:00:00+00:00"}
+        self.assertEqual(put(st, Rest([row])), 0)                                                       # its time has not come
+        self.assertEqual(put(st, Rest([row]), now=datetime(2026, 12, 22, 19, 3, tzinfo=U)), 1)
+        self.assertEqual(st.rows("SELECT created FROM my_facts")[0]["created"], "2026-12-22T19:00:00+00:00")
+
     def test_when_it_happened(self):
         close = datetime(2026, 12, 22, 20, 59, tzinfo=U)
         self.assertEqual(F.happened(datetime(2026, 12, 23, 6, 0, tzinfo=U), True), close)               # typed the next morning in Israel
