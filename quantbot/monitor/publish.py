@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
 BUCKET = "data"
-BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run", "indices", "optflow", "econ", "ai_lite", "fg", "morning_live")
+BASE_KEYS = ("generated_at", "today", "demo", "ui_version", "sectors", "companies", "market", "jobs", "settings", "next_run", "indices", "optflow", "econ", "ai_lite", "fg", "morning_live", "brief_hours")
 INSIDER_ALERTS = ("insider_buy", "insider_sell", "insider_cluster")
 
 

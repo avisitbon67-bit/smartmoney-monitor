@@ -272,6 +272,8 @@ def cmd_cloud_run(args) -> int:
             anl, private = members_list(sb, store, pl.load_analyses()["analyses"], pl.ANALYSES_DIR)
             parts["analyses"] = {"analyses": anl}
             from .morning import live
+            from .admin import setting
+            parts["core"]["brief_hours"] = setting(store, "brief_hours")      # then the strongest story takes its place at the top
             parts["core"]["morning_live"] = live(store)      # members see the morning brief only after the owner's approval
             today = str(parts["core"].get("today") or "")[:10]        # every price file is sent again once a day, whatever was sent before
             sent = store.kv_get("uploaded", {}) or {}
