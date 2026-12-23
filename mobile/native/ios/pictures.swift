@@ -25,8 +25,11 @@ precondition(abs(p.value - 3050) < 0.01 && abs(p.plPct - 0.22) < 1e-6 && p.money
 let logo = Image(nsImage: NSImage(contentsOfFile: CommandLine.arguments[1])!), out = CommandLine.arguments[2]
 @MainActor func shot<V: View>(_ name: String, _ w: CGFloat, _ h: CGFloat, _ bg: (Bool) -> Color, _ v: (Bool) -> V) {
     for dark in [false, true] {
-        let r = ImageRenderer(content: v(dark).padding(16).frame(width: w, height: h).background(bg(dark)).clipShape(RoundedRectangle(cornerRadius: 22)).environment(\.colorScheme, dark ? .dark : .light)); r.scale = 3
-        try! NSBitmapImageRep(cgImage: r.cgImage!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/ios-\(name)-\(dark ? "night" : "day").png"))
+        let r = ImageRenderer(content: v(dark).padding(16).frame(width: w, height: h).background(bg(dark)).clipShape(RoundedRectangle(cornerRadius: 22)).environment(\.colorScheme, dark ? .dark : .light))
+        let g = CGContext(data: nil, width: Int(w * 3), height: Int(h * 3), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        g.scaleBy(x: 3, y: 3)
+        r.render(rasterizationScale: 3) { _, draw in draw(g) }      // into a bitmap of ours: a build machine may have no GPU
+        try! NSBitmapImageRep(cgImage: g.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/ios-\(name)-\(dark ? "night" : "day").png"))
     }
 }
 let bg = { (d: Bool) in Palette(dark: d).bg }
