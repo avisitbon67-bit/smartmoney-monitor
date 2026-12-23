@@ -798,6 +798,7 @@ html.a11y-contrast .abox{background:#fff!important;border-color:#1a2440!importan
 .srng button.on{background:var(--activeg);color:#fff;box-shadow:var(--activesh)}
 .hi52{margin-bottom:12px;padding:12px 14px;border-radius:16px;background:var(--glass);border:1px solid #fff;box-shadow:var(--shadow)}
 .hi52 .hrow{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14px}.hi52 .hrow b{font-size:18px}
+.heldbar{height:8px;margin:12px 4px 8px;border-radius:6px;overflow:hidden;background:#dfe8f5}.heldbar i{display:block;height:100%;border-radius:6px;background:var(--activeg)}
 .hbar{position:relative;height:8px;margin:12px 4px 8px;border-radius:6px;direction:ltr;background:linear-gradient(90deg,#f3c3cb,#e7ecf5 50%,#bfe8d4)}
 .hbar i{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#0b1222;border:3px solid #fff;box-shadow:0 2px 6px #0b122240}
 .hlbl{display:flex;flex-direction:row-reverse;justify-content:space-between;color:var(--sub);font-size:12px}.hlbl b{color:var(--ink)}
@@ -2820,7 +2821,7 @@ function termsView(){
   <h3>9. קניין רוחני</h3><p>העיצוב, הלוגו, הטקסטים, הסרטונים, הקורס, הקוד והחישובים באפליקציה הם קניינו של המפעיל או של בעלי הזכויות בהם. מידע ממקורות ציבוריים שייך לבעליו.</p>
   <h3>10. שירותי צד שלישי</h3><p>האפליקציה כוללת תכנים ונגנים של צדדים שלישיים, כגון אינסטגרם ו-Vimeo, וקישורים לאתרים חיצוניים. השימוש בהם כפוף לתנאים של אותם צדדים, והמפעיל אינו אחראי לתוכנם או לזמינותם.</p>
   <h3>11. הגבלת אחריות</h3><p>השירות ניתן כמות שהוא (AS IS). המפעיל לא יהיה אחראי לכל נזק, הפסד או אובדן רווח שייגרם בקשר לשימוש באפליקציה או להסתמכות על המידע בה, ככל שהדין מתיר זאת.</p>
-  <h3>12. פרטיות</h3><p>אנחנו סופרים כמה פעמים נקראה כל כתבה וכמה נרשמו אחריה, בלי לשמור מי. האפליקציה שומרת על המכשיר העדפות כגון התיק האישי והגדרות הנגישות. מנויים מחוברים: פרטי ההתחברות, התיק האישי והפניות לצוות נשמרים בשרת מאובטח לצורך מתן השירות בלבד, ואינם מועברים לצדדים שלישיים למעט ספקי השירות הדרושים להפעלתו.</p>
+  <h3>12. פרטיות</h3><p>אנחנו סופרים כמה פעמים נקראה כל כתבה וכמה נרשמו אחריה, בלי לשמור מי. האפליקציה שומרת על המכשיר העדפות כגון התיק האישי והגדרות הנגישות. מנויים מחוברים: פרטי ההתחברות, התיק האישי והפניות לצוות נשמרים בשרת מאובטח לצורך מתן השירות בלבד, ואינם מועברים לצדדים שלישיים למעט ספקי השירות הדרושים להפעלתו. מהתיקים האישיים אנחנו מחשבים פעם ביום נתון סטטיסטי אחד: איזה אחוז מהמשתמשים מחזיק בכל מניה. הנתון מוצג באחוזים שלמים בלבד, בלי שמות ובלי כמויות, ורק כשיש לפחות 50 משתמשים עם תיק ולפחות 5 מחזיקים במניה.</p>
   <h3>13. שינויים בתנאים ובשירות</h3><p>המפעיל רשאי לשנות את התנאים, את המדורים ואת השירות מעת לעת. הנוסח המחייב הוא הנוסח המופיע באפליקציה בעת השימוש.</p>
   <h3>14. דין וסמכות שיפוט</h3><p>על תנאים אלה יחולו דיני מדינת ישראל, וסמכות השיפוט הבלעדית נתונה לבתי המשפט המוסמכים במחוז תל אביב-יפו.</p>
   <h3>15. קהילת המנויים</h3><p>ההודעות בקהילה הן דעות של מנויים, הודעות של כתבים אוטומטיים (בינה מלאכותית) וסט אפים שנוצרים בסריקה אוטומטית לפי תנאים קבועים. הן אינן ייעוץ השקעות או המלצה, והמפעיל אינו בודק אותן מראש ואינו אחראי לתוכנן. אסור לפרסם תוכן פוגעני, מטעה או בלתי חוקי, פרטים אישיים של אחרים, פרסומות, קישורים או תוכן שנועד להשפיע על שער של נייר ערך. אפשר לדווח על הודעה ולחסום כותב מתוך האפליקציה. המפעיל רשאי להסתיר או למחוק הודעות ולהשהות משתמשים שמפרים את הכללים. הכינוי וההודעות גלויים לכל המנויים, נשמרים בשרת עד 90 יום ונמחקים עם מחיקת החשבון.</p>
@@ -4154,6 +4155,12 @@ async function spMore(sym){
   const lk = [1, 2, 3].filter(l => locks[l].length).map(l => `<div class="lockmini"><span class="ic" aria-hidden="true">🔒</span><div><b>${locks[l].join("; ")}</b><span>במסלול ${NEED_PLAN[l]}</span></div>${MEMBERS ? `<button class="wbtn" data-goto="${session ? "plans" : "account"}">${session ? "למסלולים" : "הרשמה"}</button>` : ""}</div>`).join("");
   return out.join("") + (lk ? `<div class="sech">עוד על ${esc(sym)}</div><div class="splocks">${lk}</div>` : "");
 }
+/* how many of the app's users hold this stock: a fact, no opinion. Nothing is shown while there are too few users (held.py) */
+function heldBox(sym){
+  const v = (D.held || {})[sym]; if (v == null) return "";
+  return `<div class="hi52"><div class="hrow"><span>מחזיקים במניה</span><b class="num">${v < 1 ? "פחות מ-1%" : v + "%"}</b></div><div class="heldbar" aria-hidden="true"><i style="width:${Math.max(1, v)}%"></i></div>
+    <div class="hlbl"><span>מהמשתמשים שמנהלים כאן תיק. נתון אנונימי, מתעדכן פעם ביום, לא המלצה.</span></div></div>`;
+}
 async function stockPage(sym, keepRange){
   sym = String(sym || "").toUpperCase(); if (!sym || !D) return;
   DRSYM = sym; SP = {sym, r: keepRange && SP.r || "1d", form:false, val:"", msg:"", busy:false};
@@ -4167,6 +4174,7 @@ async function stockPage(sym, keepRange){
     <div class="spw"><div class="quote" id="spq"></div>
     <div class="spchart" id="spchart"></div>
     <div id="sphi"></div>
+    ${heldBox(sym)}
     <div id="sppf"></div>
     <div class="sech">התראת מחיר</div><div class="spal" id="spal"></div>
     <div id="spmore"><div class="empty">טוען…</div></div>
