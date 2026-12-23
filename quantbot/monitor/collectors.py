@@ -317,8 +317,8 @@ def job_indices(store: MonitorStore, cfg: MonitorConfig, provider=None) -> int:
     if hasattr(provider, "day_quote"):            # Yahoo's own price and previous close: the change its quote page shows
         try:
             dq = provider.day_quote(syms)
-            for s, (px, pc) in dq.items():
-                day = got[s][2] if s in got else datetime.now(NY).date().isoformat()
+            for s, (px, pc, *at) in dq.items():
+                day = at[0] if at and at[0] else got[s][2] if s in got else datetime.now(NY).date().isoformat()
                 got[s] = (px, pc, day)
             for s in ("ES=F", "NQ=F", "YM=F", "GC=F", "BTC-USD"):
                 if s in dq:

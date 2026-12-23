@@ -81,10 +81,11 @@ class YFinancePrices:
                     out[s] = (float(c.iloc[-1]), pd.Timestamp(c.index[-1]).isoformat())
         return out
 
-    def day_quote(self, symbols: list[str]) -> dict[str, tuple[float, float]]:
+    def day_quote(self, symbols: list[str]) -> dict[str, tuple]:
         """Yahoo's own last price and previous close per symbol (the chart's meta for today's range), the numbers its
         quote page shows. A futures contract's previous close is its last settlement, which a batch of daily bars can
-        miss (a roll to the next contract, a missing Friday bar), and then the day change came out several % off."""
+        miss (a roll to the next contract, a missing Friday bar), and then the day change came out several % off.
+        Third value: the New York day of that price, or None."""
         import yfinance as yf  # lazy
         from concurrent.futures import ThreadPoolExecutor
 
@@ -95,7 +96,9 @@ class YFinancePrices:
                 m = t.get_history_metadata() or {}
                 px, pc = m.get("regularMarketPrice"), m.get("chartPreviousClose") or m.get("previousClose")
                 if px and pc:
-                    return s, (float(px), float(pc))
+                    at = m.get("regularMarketTime")
+                    day = pd.Timestamp(at, unit="s", tz="UTC") if isinstance(at, (int, float)) else pd.Timestamp(at) if at else None
+                    return s, (float(px), float(pc), day.tz_convert("America/New_York").date().isoformat() if day is not None and day.tzinfo else None)
             except Exception:  # noqa: BLE001
                 pass
             return s, None

@@ -197,6 +197,10 @@ def candidates(core: dict, events: dict, items: list[dict], today: date) -> list
     return out[:14]
 
 
+class NoAnswer(Exception):
+    """The AI service did not answer (no credit, an outage): not a failed text, so it does not use up one of the day's tries."""
+
+
 # ---------------------------------------------------------------- the words
 def facts_text(core: dict, fig: dict, items: list[dict], cands: list[dict], watch: list[dict], pool: list[str], now: datetime, close: datetime) -> str:
     p = date.fromisoformat(fig["prev"])
@@ -317,7 +321,7 @@ def write(facts: str, fig: dict, items, cands, watch, pool, close, key: str, cal
     for _ in range(2):
         raw = call(prompt + fix, TOOL, key, WR.WRITE_MODEL)
         if not isinstance(raw, dict):
-            return None
+            raise NoAnswer
         got = tidy(raw, cands, watch)
         bad = problems(got, facts, items, cands, watch, pool, close)
         if not bad:                                       # a second reading: what the regular checks cannot see
@@ -326,7 +330,7 @@ def write(facts: str, fig: dict, items, cands, watch, pool, close, key: str, cal
                         "אם הכול תקין, החזר רשימה ריקה.\n\nהסיכום:\n" + json.dumps(got, ensure_ascii=False) + f"\n\nהעובדות:\n<facts>\n{facts[:45000]}\n</facts>",
                         CHECK_TOOL, key, WR.WRITE_MODEL)
             if not isinstance(seen, dict) or not isinstance(seen.get("bad"), list):
-                return None                               # not checked: not published
+                raise NoAnswer                            # not checked: not published
             bad = [str(x)[:200] for x in seen["bad"] if str(x).strip()]
             if not bad:
                 return got
@@ -400,7 +404,8 @@ def run_morning(store, core: dict, events: dict, call=WR.ask, http=WR._http, now
         return "gave up for today"
     fig = figures(core, today) if fresh(core, now) else None
     if not fig:
-        return "waiting for fresh prices"
+        rows = {r.get("s"): r.get("d") for g in (core.get("indices") or {}).values() if isinstance(g, list) for r in g if isinstance(r, dict)}
+        return f"waiting for fresh prices (read in the last hour: {fresh(core, now)}, need the closes of {prev_day(today)}, have " + ", ".join(f"{s} {rows.get(s)}" for s, _ in IDX + FUT) + ")"
     prev = date.fromisoformat(fig["prev"])
     close, since = close_of(prev), datetime.combine(prev_day(prev), time(16), NY).astimezone(timezone.utc)
     items = official(core, now, since, http)
@@ -408,8 +413,11 @@ def run_morning(store, core: dict, events: dict, call=WR.ask, http=WR._http, now
     sect = {x["key"]: x["symbols"] for x in core.get("sectors") or []}
     pool = [s for k, L in sect.items() for s in (L if k == "technology" else L[:15]) if s in (core.get("companies") or {}) and sec_line(core, s)]
     facts = facts_text(core, fig, items, cands, watch, pool, now, close)
+    try:
+        got = write(facts, fig, items, cands, watch, pool, close, key, call)
+    except NoAnswer:
+        return "the AI service did not answer (see the line above), trying again on the next run"
     store.kv_set("morning_tries", {"d": today.isoformat(), "n": tries + 1})
-    got = write(facts, fig, items, cands, watch, pool, close, key, call)
     if not got:
         return f"not written, try {tries + 1} of {TRIES}"
     store.kv_set("morning", assemble(got, core, fig, items, cands, watch, now))
