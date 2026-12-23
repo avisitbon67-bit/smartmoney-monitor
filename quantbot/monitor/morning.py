@@ -235,10 +235,10 @@ def facts_text(core: dict, fig: dict, items: list[dict], cands: list[dict], watc
         L.append(f"סקטורים {fig['word']}: " + ", ".join(f"{x['n']} {pct(x['pc'])}" for x in fig["sec"]))
     if (pub := published(core, p)):
         L.append(f"נתונים כלכליים שפורסמו {fig['word']}: " + "; ".join(pub))
-    L.append("\nהודעות (המספר הוא cause). 'עובדה מהעורך' נבחרה ביד, ולכן היא חשובה יותר מהאחרות. מייחסים אותה למי שדיווח ('לפי ...'):")
+    L.append("\nהודעות (המספר הוא cause). 'עובדה מהעורך' נבחרה ביד, ולכן היא חשובה יותר מהאחרות. אם כתוב לה מקור, מזכירים אותו:")
     for n, i in enumerate(items):
         when = "לפני הסגירה" if i["ts"] <= close else "אחרי הסגירה, לא יכולה להסביר את המסחר " + fig["word"]
-        L.append(f"[{n}] {'עובדה מהעורך, לפי ' if i.get('own') else ''}{i['src']}, {i['ts'].astimezone(IL):%d.%m %H:%M} ({when}): {i['title']}. {i['text'][:350]}" + (f"\n    {i['body']}" if i.get("body") else ""))
+        L.append(f"[{n}] {'עובדה מהעורך' + (', המקור: ' if i['src'] else '') if i.get('own') else ''}{i['src']}, {i['ts'].astimezone(IL):%d.%m %H:%M} ({when}): {i['title']}. {i['text'][:350]}" + (f"\n    {i['body']}" if i.get("body") else ""))
     if not items:
         L.append("אין")
     L.append("\nחברות שיכולות להיות במוקד (המספר הוא i ב-focus):")
