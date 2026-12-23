@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
+from .admin import silent, spent
 from .db import MonitorStore
 from .earnings import pick_exhibit, strip_html
 
@@ -157,16 +158,17 @@ def _call(symbol: str, model: str, prompt: str, tool: dict, key: str, usage: lis
     try:
         with urllib.request.urlopen(req, timeout=90) as r:  # noqa: S310
             js = json.loads(r.read())
-            from .admin import spent
             spent(model, js.get("usage"))
     except urllib.error.HTTPError as exc:
         why = exc.read()[:300].decode("utf-8", "replace")
         print(f"events {symbol}: {model} HTTP {exc.code}", flush=True)
         if exc.code != 400 or "credit balance" in why:
+            silent("credit balance" in why)
             raise NoAnswer(f"HTTP {exc.code}") from None
         return None
     except Exception as exc:  # noqa: BLE001  (never echo the request: it carries the key)
         print(f"events {symbol}: {model} {type(exc).__name__}", flush=True)
+        silent()
         raise NoAnswer(type(exc).__name__) from None
     u, k = js.get("usage") or {}, 0 if forced else 2
     usage[k] += int(u.get("input_tokens") or 0)

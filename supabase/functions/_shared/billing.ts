@@ -18,6 +18,26 @@ export function isPeriod(x: unknown): x is Period {
   return x === "monthly" || x === "yearly";
 }
 
+/** The owner's prices from his panel; a missing or senseless one keeps ours. */
+export function pricesFrom(raw: unknown): Record<Plan, Record<Period, number>> {
+  const out = JSON.parse(JSON.stringify(PRICES)) as typeof PRICES;
+  const good = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 10 && v <= 20000;
+  for (const plan of Object.keys(PRICES) as Plan[]) {
+    const p = (raw && typeof raw === "object" ? (raw as Record<string, unknown>)[plan] : null) as { m?: unknown; y?: unknown } | null;
+    if (good(p?.m)) out[plan].monthly = p!.m as number;
+    if (good(p?.y)) out[plan].yearly = p!.y as number;
+  }
+  return out;
+}
+
+/** Price after a discount coupon, in whole agorot. */
+export function discounted(sum: number, percent: number): number {
+  return percent >= 1 && percent <= 90 ? Math.round(sum * (100 - percent)) / 100 : sum;
+}
+
+/** A subscription that was given for free (its marker is no Grow recurring charge). */
+export const isGift = (id: unknown): boolean => id === "tester" || id === "gift";
+
 /** Which plan/period a paid sum corresponds to (null = unknown amount: never grant access). */
 export function planFromSum(sum: number): { plan: Plan; period: Period } | null {
   for (const plan of Object.keys(PRICES) as Plan[]) {

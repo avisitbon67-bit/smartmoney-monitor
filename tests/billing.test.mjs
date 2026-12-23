@@ -17,4 +17,9 @@ assert.ok(b.validFullName("ישראל ישראלי")); assert.ok(!b.validFullNam
 assert.equal(b.normPhone("+972-52-123-4567"), "0521234567"); assert.equal(b.normPhone("031234567"), null);
 assert.equal(b.plainText("Lord's Alerts: פרו!"), "Lord s Alerts פרו");
 assert.ok(b.safeEqual("abc","abc")); assert.ok(!b.safeEqual("abc","abd")); assert.ok(!b.safeEqual("abc","ab"));
+const mine = b.pricesFrom({news:{m:89,y:890}, pro:{m:"1", y:5}, x:{m:3}});
+assert.deepEqual([mine.news, mine.pro, b.PRICES.news], [{monthly:89, yearly:890}, {monthly:399, yearly:3990}, {monthly:99, yearly:990}]);   // a price that makes no sense keeps ours
+assert.deepEqual(b.pricesFrom(null), b.PRICES);
+assert.equal(b.discounted(99, 20), 79.2); assert.equal(b.discounted(99, 100), 99);
+assert.ok(b.isGift("gift") && b.isGift("tester") && !b.isGift("123") && !b.isGift(null));
 console.log("billing tests OK");

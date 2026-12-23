@@ -107,18 +107,21 @@ def sync(cfg, store: MonitorStore, rest=None, now: datetime | None = None, call=
     WR.ensure_schema(store)
     since = ((now or datetime.now(timezone.utc)) - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
-        rows = rest(cfg.url, cfg.service_key, f"owner_facts?select=id,created_at,kind,body,answer&created_at=gte.{since}&order=id&limit=1000") or []
+        rows = rest(cfg.url, cfg.service_key, f"owner_facts?select=id,created_at,kind,body,answer,send_at&created_at=gte.{since}&order=id&limit=1000") or []
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             print("facts: waiting for the database migration (20261225000000_owner_facts.sql)", flush=True)
             return 0
         raise
+    clock = now or datetime.now(timezone.utc)
+    later = {r["id"] for r in rows if r.get("send_at") and _t(r["send_at"]) > clock}
+    every, rows = rows, [{**r, "created_at": r.get("send_at") or r["created_at"]} for r in rows if r["id"] not in later]      # written ahead: it counts from its time on
     index = {c["symbol"]: c.get("title") or "" for c in store.companies()}
     try:
         index.update({r["ticker"]: r["name"] or "" for r in store.rows("SELECT ticker, name FROM wide_index")})
     except Exception:  # noqa: BLE001  (the light scan has not run yet)
         pass
-    notes, n, clock = {r["id"]: r for r in store.rows("SELECT * FROM my_notes")}, 0, now or datetime.now(timezone.utc)
+    notes, n = {r["id"]: r for r in store.rows("SELECT * FROM my_notes")}, 0
     have = set(notes)
     for r in rows:
         if not key:
@@ -149,7 +152,7 @@ def sync(cfg, store: MonitorStore, rest=None, now: datetime | None = None, call=
         store.db.execute("INSERT OR IGNORE INTO my_notes (id, created, body) VALUES (?,?,?)", (r["id"], created.isoformat(), body))
         store.db.commit()
         n += len(got)
-    alive = {r["id"] for r in rows}
+    alive = {r["id"] for r in every}
     oldest = min(alive, default=0)
     for i in have - alive:                                # deleted by him, or older than KEEP_DAYS (then the articles stay)
         if i > oldest:
@@ -178,7 +181,7 @@ def write_opinions(store: MonitorStore, index: dict[str, str], call, key: str, n
         if CM.ADVICE.search(m["body"]):
             store.db.execute("UPDATE my_notes SET q=? WHERE id=?", (REWORD, m["id"]))
             continue
-        desks = "\n".join(f"{k}: {w[0]}, {w[1]}. {w[2]}. {CM.GENDER[k in CM.WOMEN]}" for k, w in WR.WRITERS.items())
+        desks = "\n".join(f"{k}: {w[0]}, {w[1]}. {w[2]}. {CM.GENDER[k in CM.WOMEN]}" for k, w in WR.WRITERS.items() if k not in WR.OFF)
         names = [s for s in index if re.search(rf"(?<![A-Za-z]){re.escape(s)}(?![A-Za-z])", m["body"]) and len(s) > 1][:3]
         source = m["body"] + "".join("\n" + x for s in names for x in company_lines(store, s))
         ask = ("העורך של האפליקציה כתב רעיון או דעה על שוק ההון. בחר את הכתב שהתחום שלו הכי קרוב (writer), וכתוב בקולו ובמין הדקדוקי שלו כתבת פרשנות שלמה סביב הרעיון.\n"
@@ -200,7 +203,7 @@ def write_opinions(store: MonitorStore, index: dict[str, str], call, key: str, n
             t = {k: str(got.get(k) or "").strip() for k in OP_KEYS}
             bad = CM.problems_of([*t.values(), *(op or [""])], source)
             if not bad:
-                w = got.get("writer") if got.get("writer") in WR.WRITERS else "money"
+                w = WR.working(got.get("writer") if got.get("writer") in WR.WRITERS else "money")
                 st = [{"n": WR._plain(index[s])[:50].title(), "t": s, "d": "mixed", "w": ""} for s in dict.fromkeys(str(x).upper().replace(".", "-") for x in got.get("tickers") or []) if s in index][:4]
                 art = {"h": t["headline"][:110], "lead": t["lead"][:320], "facts": op[:6], "at": t["angle_title"][:70], "angle": t["angle"][:900], "market": t["more"][:700], "st": st, "bw": "", "bs": [], "ag": t["against"][:400], "op": True, "img": None}
                 break

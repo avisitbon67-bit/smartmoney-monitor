@@ -68,6 +68,14 @@ WRITERS = {
               "ספקנית: בודקת מה כבר מתומחר, מה חסר בדוח, ומה הצד השני של העסקה חושב",
               ("מה כבר מתומחר", "הצד השני של העסקה", "המספר שכולם מפספסים")),
 }
+OFF: set[str] = set()                                # desks the owner switched off in his panel (admin.desks)
+
+
+def working(w: str) -> str:
+    """This desk, or the one that stands in for it while it is off."""
+    return w if w not in OFF else next(k for k in ("money", *WRITERS) if k not in OFF)
+
+
 # (name, address, country). A feed that fails is skipped and named in the run's log.
 FEEDS = (
     ("גלובס", "https://www.globes.co.il/webservice/rss/rssfeeder.asmx/FeederNode?iID=585", "IL"),
@@ -208,9 +216,14 @@ def ask(prompt: str, tool: dict, key: str, model: str, max_tokens: int = 4000) -
             from .admin import spent
             spent(model, js.get("usage"))
     except urllib.error.HTTPError as exc:       # the reply names the problem; it never holds the key
-        print(f"writers: {model} HTTP {exc.code} {exc.read()[:200].decode('utf-8', 'replace')}", flush=True)
+        why = exc.read()[:200].decode("utf-8", "replace")
+        print(f"writers: {model} HTTP {exc.code} {why}", flush=True)
+        from .admin import silent
+        silent("credit balance" in why)
         return None
     except Exception as exc:  # noqa: BLE001
+        from .admin import silent
+        silent()
         print(f"writers: {model} {type(exc).__name__}", flush=True)
         return None
     got = next((b.get("input") for b in js.get("content", []) if b.get("type") == "tool_use"), None)
@@ -587,6 +600,8 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
     used, plan, seq = set(), [], {}
     for r in store.rows("SELECT body FROM articles WHERE tries=0 ORDER BY created DESC LIMIT 40"):
         used.add(((json.loads(r["body"]) or {}).get("img") or {}).get("u"))
+    for i in chosen:
+        i["writer"] = working(i["writer"])
     for i in chosen:                                    # each desk rotates its lenses and sees its last angles
         w = i["writer"]
         prev = store.rows("SELECT body FROM articles WHERE writer=? AND tries=0 ORDER BY created DESC LIMIT 4", (w,))

@@ -8,12 +8,13 @@ create table if not exists public.owner_facts (
   state text not null default 'new' check (state in ('new', 'ask', 'done', 'fail')),
   q text not null default '',
   answer text check (char_length(answer) <= 500),
-  arts jsonb not null default '[]'::jsonb
+  arts jsonb not null default '[]'::jsonb,
+  send_at timestamptz                       -- written up only from this time on (empty: now)
 );
 alter table public.owner_facts enable row level security;
 revoke all on public.owner_facts from anon, authenticated;
 grant select, delete on public.owner_facts to authenticated;
-grant insert (kind, body) on public.owner_facts to authenticated;
+grant insert (kind, body, send_at) on public.owner_facts to authenticated;
 grant update (answer) on public.owner_facts to authenticated;
 grant all on public.owner_facts to service_role;
 
