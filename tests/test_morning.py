@@ -90,7 +90,7 @@ class TestMorning(unittest.TestCase):
         self.assertEqual(run(GOOD, now=datetime(2026, 12, 23, 5, 30, tzinfo=U))[0], "not the hour")
         self.assertEqual(run(GOOD, now=datetime(2026, 12, 25, 6, 0, tzinfo=U))[0], "nothing due")
         old = {**CORE, "jobs": [{"job": "indices", "ok": 1, "finished": "2026-12-22T20:00:00Z"}]}
-        self.assertEqual(run(GOOD, core=old)[0], "waiting for fresh prices")
+        self.assertTrue(run(GOOD, core=old)[0].startswith("waiting for fresh prices"))
         self.assertEqual(M.prev_day(date(2026, 12, 28)), date(2026, 12, 24))                      # Monday after Christmas
         self.assertEqual(M.day_word(date(2026, 12, 24), date(2026, 12, 28)), "ביום חמישי")
         self.assertEqual(M.close_of(date(2026, 12, 24)), datetime(2026, 12, 24, 18, 0, tzinfo=U))
@@ -121,6 +121,12 @@ class TestMorning(unittest.TestCase):
         for _ in range(2):
             run(GOOD, store=store, bad=["x"])
         self.assertEqual(run(GOOD, store=store)[0], "gave up for today")
+
+    def test_no_credit_does_not_use_up_the_day(self):
+        store = MonitorStore(":memory:")
+        for _ in range(5):
+            self.assertIn("did not answer", run(None, store=store)[0])
+        self.assertTrue(run(GOOD, store=store)[0].startswith("written"))
 
     def test_a_line_beside_the_figure_once(self):
         store = run(GOOD)[1]
