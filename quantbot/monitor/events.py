@@ -157,6 +157,8 @@ def _call(symbol: str, model: str, prompt: str, tool: dict, key: str, usage: lis
     try:
         with urllib.request.urlopen(req, timeout=90) as r:  # noqa: S310
             js = json.loads(r.read())
+            from .admin import spent
+            spent(model, js.get("usage"))
     except urllib.error.HTTPError as exc:
         why = exc.read()[:300].decode("utf-8", "replace")
         print(f"events {symbol}: {model} HTTP {exc.code}", flush=True)
@@ -247,7 +249,8 @@ def job_events(store: MonitorStore, client, cfg=None, write=write_event, now: da
         found = 0
     key, day = os.environ.get("ANTHROPIC_API_KEY", "").strip(), now.date().isoformat()
     again = rescue(store)
-    left = PER_DAY - sum(r["accession"] not in again for r in store.rows("SELECT accession FROM co_events WHERE done_at>=? AND tries>0", (day,)))
+    from .admin import setting
+    left = setting(store, "events_day") - sum(r["accession"] not in again for r in store.rows("SELECT accession FROM co_events WHERE done_at>=? AND tries>0", (day,)))
     comp = {c["symbol"]: c for c in store.companies()}
     rank = {}
     if cfg is not None:                                 # each sector starts with its largest companies

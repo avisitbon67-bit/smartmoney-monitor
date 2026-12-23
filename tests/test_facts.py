@@ -120,10 +120,10 @@ class TestFacts(unittest.TestCase):
         self.assertEqual(put(st, rest, now=datetime(2026, 12, 22, 21, 30, tzinfo=U)), 1)
         self.assertEqual(len(F.waiting(st, NOW, 9)), 1)
 
-    def test_an_opinion_is_signed_and_a_desk_adds_to_it(self):
+    def test_a_desk_writes_and_signs_the_opinion(self):
         st = store()
-        note = {**ROW, "kind": "opinion", "body": "לדעתי השוק טועה לגבי אנבידיה. העסק חזק, הבעיה היא הניהול, ואני מכרתי חלק."}
-        got = {"headline": "השוק טועה לגבי אנבידיה", "opinion": ["לדעתי השוק טועה לגבי אנבידיה.", "אני מכרתי חלק."], "writer": "tech", "angle_title": "ז", "angle": "אני רואה את זה אחרת.", "against": "הניהול הוא העסק.", "tickers": ["NVDA", "ZZZZ"]}
+        note = {**ROW, "kind": "opinion", "body": "לדעתי השוק טועה לגבי אנבידיה. העסק חזק, הבעיה היא הניהול."}
+        got = {"headline": "השוק טועה לגבי אנבידיה", "lead": "ל", "facts": ["הדירוג ירד."], "more": "ע", "writer": "tech", "angle_title": "ז", "angle": "ייתכן שהשוק טועה.", "against": "הניהול הוא העסק.", "tickers": ["NVDA", "ZZZZ"]}
         rest = Rest([note])
         self.assertEqual(put(st, rest, lambda *a: got), 1)
         x = next(a for a in W.articles_for_news(st) if a["key"] == "op/7")
@@ -131,12 +131,16 @@ class TestFacts(unittest.TestCase):
         self.assertEqual((F.waiting(st, NOW, 9), F.as_items(st, datetime(2026, 12, 1, tzinfo=U))), ([], []))      # an opinion is never a fact
         F.report(CFG, st, rest)
         self.assertEqual(rest.sent[-1][1]["arts"], [{"k": "op/7", "h": "השוק טועה לגבי אנבידיה"}])
+        self.assertEqual(st.db.execute("SELECT COUNT(*) FROM articles WHERE web<2").fetchone()[0], 0)      # not at the expense of the day's 20
+        got["angle"] = "אני מכרתי חלק, קניתי אחרי."
+        put(st, Rest([note, {**note, "id": 8}]), lambda *a: got)
+        self.assertEqual(len(W.articles_for_news(st)), 1)                                                # a desk has no portfolio
         put(st, Rest([]))
         self.assertEqual(W.articles_for_news(st), [])
 
     def test_an_opinion_that_reads_as_advice_goes_back_to_him(self):
         st, rest, asked = store(), Rest([{**ROW, "kind": "opinion", "body": "כדאי לקנות אנבידיה עכשיו לפני שיהיה מאוחר"}]), []
-        call = lambda *a: asked.append(1) or {"headline": "א", "opinion": ["אני חושב שאנבידיה חזקה."], "writer": "tech", "angle_title": "ז", "angle": "כדאי לקנות.", "against": "ג", "tickers": []}  # noqa: E731
+        call = lambda *a: asked.append(1) or {"headline": "א", "lead": "ל", "facts": ["א."], "more": "ע", "writer": "tech", "angle_title": "ז", "angle": "כדאי לקנות.", "against": "ג", "tickers": []}  # noqa: E731
         self.assertEqual((put(st, rest, call), asked), (0, []))
         F.report(CFG, st, rest)
         self.assertEqual((rest.sent[-1][1]["state"], rest.sent[-1][1]["q"]), ("ask", F.REWORD))

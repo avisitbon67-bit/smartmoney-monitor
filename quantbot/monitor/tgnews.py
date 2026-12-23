@@ -173,6 +173,8 @@ def summarise(post: dict, key: str, judge: bool = False) -> dict | None:
     try:
         with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310
             js = json.loads(r.read())
+            from .admin import spent
+            spent(MODEL, js.get("usage"))
         txt = "".join(b.get("text", "") for b in js.get("content", []) if b.get("type") == "text")
         m = re.search(r"\{.*\}", txt, re.S)
         raw = m.group(0) if m else ""
@@ -203,6 +205,8 @@ def classify_features(items: list[dict], key: str) -> set[str]:
     try:
         with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310
             js = json.loads(r.read())
+            from .admin import spent
+            spent(MODEL, js.get("usage"))
         txt = "".join(b.get("text", "") for b in js.get("content", []) if b.get("type") == "text")
         m = re.search(r"\{.*\}", txt, re.S)
         got = json.loads(m.group(0)).get("features") or [] if m else []
@@ -262,7 +266,10 @@ def recheck_features(store: MonitorStore, key: str, classify=classify_features) 
 
 def job_tgnews(store: MonitorStore, cfg=None, fetch=_get, summ=summarise, max_ai: int = 24,
                channels=CHANNELS, classify=classify_features) -> int:
+    from .admin import setting
     ensure_schema(store)
+    if not setting(store, "telegram"):
+        return 0
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     restore_once(store)
     recheck_features(store, key, classify)
@@ -329,8 +336,14 @@ def build_news_part(store: MonitorStore) -> dict:
     from .writers import articles_for_news
     arts = articles_for_news(store)                   # the AI desks' articles: on the post's card, or a card of their own
     by_key = {a["key"]: a["art"] for a in arts if not a["web"]}
+    from .admin import hidden, setting
+    hid = hidden(store)
+    if not setting(store, "telegram"):                # switched off in the panel: only our own articles
+        rows = []
     out = []
     for r in rows:
+        if r["key"] in hid:
+            continue
         x = {"id": r["key"], "ts": r["ts"], "h": r["headline"], "s": r["summary"], "tk": json.loads(r["tickers"] or "[]"),
              "f": json.loads(r["figures"] or "[]"), "url": r["url"], "link": r["link"], "ai": bool(r["ai"]), "src": names.get(r["ch"], r["ch"])}
         if (a := by_key.get(r["key"])):

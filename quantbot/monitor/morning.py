@@ -15,7 +15,7 @@ The list "על מה לעקוב היום" stays alive: the app shows the figure b
 אורי adds one sentence, once per event.
 
   run_morning(store, core, events, call=...)   once per bot run; returns what happened, for the run's log
-  files(store)                                 what to upload: the owner's copy, and the members' one when MORNING_LIVE=1
+  files(store)                                 what to upload: the owner's copy, and the members' one when he switched it on (admin.py)
 """
 from __future__ import annotations
 
@@ -460,8 +460,10 @@ def run_morning(store, core: dict, events: dict, call=WR.ask, http=WR._http, now
     return f"written: {words_of(got)} words, {len(own)} facts of the owner, {len(items) - len(own)} official releases, {len(got['focus'])} companies, {len(got['watch'])} events"
 
 
-def live() -> bool:
-    return os.environ.get("MORNING_LIVE", "").strip() == "1"
+def live(store) -> bool:
+    """Members see the briefs only after the owner switched it on in his panel."""
+    from .admin import setting
+    return bool(setting(store, "briefs_live"))
 
 
 def files(store) -> dict[str, dict]:
@@ -470,7 +472,7 @@ def files(store) -> dict[str, dict]:
     for ed in ("morning", "closing"):
         b = store.kv_get(ed, {}) or {}
         if b.get("d"):
-            out.update({f"owner/{ed}.json": b, **({f"news/{ed}.json": b} if live() else {})})
+            out.update({f"owner/{ed}.json": b, **({f"news/{ed}.json": b} if live(store) else {})})
     return out
 
 

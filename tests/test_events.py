@@ -63,12 +63,12 @@ class TestEvents(unittest.TestCase):
     def test_routine_and_daily_cap(self):
         rows = [("0000000001-26-%06d" % i, "8-K", "2026-12-2%d" % (i % 3), "8.01") for i in range(30)]
         CE.queue_from(self.st, "NVDA", 1045810, sub(rows), TODAY)
-        cap, CE.PER_DAY = CE.PER_DAY, 12
+        self.st.kv_set("settings", {"events_day": 12})
         try:
             for _ in range(3):
                 CE.job_events(self.st, Client(), MonitorConfig(), write=lambda *a: {"show": False}, now=NOW)
         finally:
-            CE.PER_DAY = cap
+            self.st.kv_set("settings", {})
         self.assertEqual(self.st.rows("SELECT COUNT(*) AS n FROM co_events WHERE status='hide'")[0]["n"], 12)
         self.assertEqual(CE.events_part(self.st)["events"], {})
 

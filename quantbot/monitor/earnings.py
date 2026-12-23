@@ -98,6 +98,8 @@ def summarise(symbol: str, name: str, text: str, key: str) -> dict | None:
         try:
             with urllib.request.urlopen(req, timeout=90) as r:  # noqa: S310
                 js = json.loads(r.read())
+                from .admin import spent
+                spent(MODEL, js.get("usage"))
             out = next((b.get("input") for b in js.get("content", []) if b.get("type") == "tool_use"), None)
             if isinstance(out, dict) and out.get("h"):
                 keep = {k: str(out.get(k) or "")[:160] for k in FIELDS}
