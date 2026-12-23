@@ -193,5 +193,17 @@ class TestJob(unittest.TestCase):
         self.assertIn("raw", {r["name"] for r in st.rows("PRAGMA table_info(tg_posts)")})
 
 
+
+class TestHot(unittest.TestCase):
+    def test_the_top_stories(self):
+        from datetime import datetime, timedelta, timezone
+        now = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+        a = lambda k, imp, vi, h, t="", web=0: {"key": k, "web": web, "created": (now - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ"), "art": {"imp": imp, "vi": vi, "st": [{"t": t}]}}  # noqa: E731
+        L = [a("dull", 3, 3, 1), a("big", 9, 9, 2, "NVDA"), a("same", 8, 9, 1, "NVDA"), a("old", 10, 10, 30), a("mine", 6, 8, 1, "TSLA", 2), a("op", 0, 0, 1, "", 3), a("ok", 7, 6, 1, "GM"), a("read", 6, 6, 1, "F")]
+        self.assertEqual(W.hot(L, {}, now), ["big", "mine", "op"])
+        self.assertEqual(W.hot(L, {"read": 90}, now)[:3], ["big", "read", "mine"])
+        self.assertEqual(W.hot([], {}, now), [])
+
+
 if __name__ == "__main__":
     unittest.main()

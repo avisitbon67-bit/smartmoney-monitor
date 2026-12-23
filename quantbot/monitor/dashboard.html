@@ -730,6 +730,7 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .mbm dd{display:flex;flex-wrap:wrap;gap:0 14px}.mbm dd .ntk{padding:7px 12px;font-size:13px}.mbm dd span.i{display:inline-flex;align-items:center;min-height:32px;gap:6px;white-space:nowrap}
 .artp .mbs{font-size:13px;line-height:1.5;color:var(--sub);margin:2px 0 0}.artp .mbs a{color:#0549de;font-weight:700}
 .mbx{padding:12px 0;border-top:1px solid #bacbe16e}.mbx:first-of-type{border-top:0;padding-top:4px}.mbx .an{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;flex-wrap:wrap}.artp .mbx p{font-size:15px;line-height:1.65;margin:4px 0 0}
+.mbu{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid #bacbe16e}.mbu:first-of-type{border-top:0}.mbu .tm{font-size:15px;font-weight:800;color:#0549de}.mbu p{margin:0 0 4px;font-size:15.5px;line-height:1.55}.mbu .res{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13.5px;font-weight:700;color:var(--sub)}.nhot{display:inline-block;margin-inline-end:6px;font-size:11.5px;font-weight:800;color:#fff;background:#b3261e;border-radius:6px;padding:1px 7px}.nrow.pin{width:100%;box-sizing:border-box}.nrow.pin .nt{background:#0a2d6b;color:#fff}.nrow.pin .nb small{direction:rtl}.mbtag{display:inline-block;margin-bottom:6px;font-size:12.5px;font-weight:800;color:#fff;background:#0a2d6b;border-radius:8px;padding:3px 9px}
 .mbw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:12px 0;border-top:1px solid #bacbe16e}.mbw:first-child{border-top:0}
 .mbw .tm{grid-row:span 4;font-size:15px;font-weight:800;color:#0549de}.mbw .ev{font-size:13px;font-weight:700;color:var(--sub);line-height:1.45}.mbw .qq{font-size:15.5px;font-weight:700;line-height:1.5;color:var(--ink)}
 .mbw .res{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px;margin-top:4px}.mbw .res b{font-size:17px;font-weight:800;color:var(--ink)}.mbw .res .w{color:var(--sub);font-weight:700}
@@ -1186,7 +1187,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "admin" ? (OWNER ? "owner/admin.json" : "editor/panel.json") : n === "morning" || n === "closing" ? (OWNER ? "owner/" : "news/") + n + ".json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
+const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "admin" ? (OWNER ? "owner/admin.json" : "editor/panel.json") : n === "morning" || n === "opening" || n === "closing" || n === "briefs" ? (OWNER ? "owner/" : "news/") + n + ".json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
 /* data files are kept on this device (per account) and shown at once; the fresh copy follows in the background */
 const DC = "lord-data-v1";
 let CUID = "anon";
@@ -1213,13 +1214,13 @@ async function part(name){
     const j = await sgetFast(MPATH(name), fresh => { P[name] = fresh; const t = tab; setTimeout(() => { if (t === tab && D) view(); }, 0); });
     if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
-    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "admin" || name === "morning" || name === "closing") return EMBED[name] || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "admin" || name === "morning" || name === "opening" || name === "closing" || name === "briefs") return EMBED[name] || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url, {cache:"no-cache"}); if (!r.ok) return null; P[name] = await r.json();   /* revalidate: GitHub Pages caches files for 10 minutes */ return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "admin" || n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" || n === "morning" || n === "closing" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "admin" || n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" || n === "morning" || n === "opening" || n === "closing" || n === "briefs" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -1481,7 +1482,7 @@ function overview(){
       <div class="cats">${cat("insiders","בעלי עניין")}${cat("inst","מוסדיים")}${cat("options","אופציות")}${cat("fund","דוחות")}</div>
       <div class="repline"><span style="display:flex;gap:7px;align-items:center"><svg viewBox="0 0 24 24">${IC.cal}</svg>דוחות ב-14 יום</span><strong class="num">${ern.length}</strong></div>
       <div class="note">ספירת ההתראות החשובות היא ל-7 הימים האחרונים.</div></section>
-    <section class="sec" aria-label="מרכז התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.track}</svg>מרכז התראות</div>${pills([["imp","חשובות"],["high","גבוהות"],["all","הכול"]],"sev",sev)}
+    <section class="sec" aria-label="מרכז התראות"><div class="sech"><svg viewBox="0 0 24 24">${IC.track}</svg>מרכז התראות</div><div class="pins">${pinRows()}</div>${pills([["imp","חשובות"],["high","גבוהות"],["all","הכול"]],"sev",sev)}
       <div class="list cap8" data-cap="8">${feed||'<div class="empty">אין התראות בסינון הזה</div>'}${A.length>(more.feed||25)?`<button class="more" data-more="feed">עוד התראות ▾</button>`:""}</div></section>
     <div class="cols two">
       <section class="sec"><div class="sech">הכי חיוביים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(0,8).map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
@@ -2065,15 +2066,21 @@ document.addEventListener("click", async e => {
 /* ---------- סיכום הבוקר ----------
    Until the owner switches it on in his panel only the owner's account has it. The list "על מה לעקוב היום" takes
    each figure from the economic calendar by the event's id, so it fills up during the day on its own. */
-const mbOn = () => EMBED ? !!(EMBED.morning || EMBED.closing) : MEMBERS && (OWNER || (D.morning_live && LEVEL >= 1));
-function mbGet(){
-  if (!mbOn()) return null;
-  const get = n => EMBED ? EMBED[n] : lazyPart(n), m = get("morning"), c = get("closing");
-  const day = new Date(ecoNow()).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"});
-  const ok = [m && m.d === day ? m : null, c && c.session && ecoNow() < nextOpen(c.session, true) ? c : null].filter(Boolean);      // yesterday's brief is not shown
-  return ok.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] || null;                      // the later of the two: closing report at night, brief in the morning
+const mbOn = () => EMBED ? !!(EMBED.morning || EMBED.opening || EMBED.closing) : MEMBERS && (OWNER || (D.morning_live && LEVEL >= 1));
+const mbKey = b => (b.ed || "morning") + "|" + (b.session || b.d);
+function mbAll(){                                // the editions of now, the newest first: morning until the bell, opening until the close, closing until the next morning's
+  if (!mbOn()) return [];
+  const get = n => EMBED ? EMBED[n] : lazyPart(n), m = get("morning"), o = get("opening"), c = get("closing");
+  const day = new Date(ecoNow()).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}), on = c && c.session && ecoNow() < nextOpen(c.session, true), same = b => b && (b.d === day || (on && (b.session || b.d) === c.session));      // yesterday's brief is not shown
+  return [same(m) ? m : null, same(o) ? o : null, on ? c : null].filter(Boolean).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
-const mbName = b => b.ed === "closing" ? "סיום המסחר" : "סיכום הבוקר";
+const mbGet = () => mbAll()[0] || null;
+const mbPins = () => mbAll().slice(1).filter(b => !b.stub);      // left the top: pinned over the alerts and the news
+const pinRows = () => mbPins().map(b => `<button class="nrow pin" data-brief="${esc(mbKey(b))}"><span class="nt">נעוץ</span><span class="nb"><b>${esc(b.h)}</b><small>${mbName(b)} · ${newsTime(b.at)}</small></span></button>`).join("");
+const mbName = b => ({closing:"סיום המסחר", opening:"פתיחת המסחר"})[b.ed] || "סיכום הבוקר";
+let mbSel = null;                                // which edition is open: its key, or null for the one at the top
+const mbFind = k => mbAll().concat(((EMBED ? EMBED.briefs : P.briefs) || {}).list || []).find(b => mbKey(b) === k) || null;
+const mbCur = () => mbSel ? mbFind(mbSel) : mbGet();
 const mbHm = t => hhmm(new Date(t), "Asia/Jerusalem");
 function mbRows(b){
   const by = {}; for (const e of ((D && D.econ) || {}).events || []) by[e.id] = e;
@@ -2087,39 +2094,48 @@ function mbNext(b){                              // the card's last line: the la
   return next ? `<b class="num">${mbHm(next.t)}</b><span>${esc(next.q)}</span>` : "";
 }
 const factBtn = () => (OWNER && MEMBERS) || (EMBED && EMBED.facts) ? `<button class="fxgo" data-goto="facts">+ עובדה או דעה</button>` : "";
+const mbStamp = b => { const a = (b.upd || [])[0]; return a && a.at > b.at ? a.at : b.at; };
+function mbFig(b){
+  const f = b.fig || {}, R = b.ed === "closing" || (b.ed === "opening" && !b.stub) ? f.idx : f.fut, at = f.at || b.at;
+  return (R || []).length ? `<div class="mbf" role="group" aria-label="${b.ed === "closing" ? "הסגירה בוול סטריט" : b.ed === "opening" && !b.stub ? "המדדים" : "החוזים העתידיים"}">${R.map(x => `<div><small>${esc(x.n)}</small><b>${mbPc(x.pc)}</b></div>`).join("")}</div>
+      <p class="mbs">${b.ed === "closing" ? "השינוי ביום המסחר, לפי מחירי הסגירה." : b.stub ? "החוזים העתידיים, לפני הפתיחה." : `${b.ed === "opening" ? "השינוי מהסגירה הקודמת" : "החוזים העתידיים"}, נכון ל-${mbHm(at)}. ייתכן עיכוב של כ-15 דקות.`}</p>` : "";
+}
+const mbUpd = b => (b.upd || []).length ? `<section class="abox"><h2>עדכונים</h2>${b.upd.map(u => `<div class="mbu"><span class="tm num">${mbHm(u.at)}</span><div>${u.x ? `<p>${esc(u.x)}</p>` : ""}<span class="res">${(u.f || []).map(x => `<span>${esc(x.n)} ${mbPc(x.pc)}</span>`).join("")}</span></div></div>`).join("")}</section>` : "";
+function mbMoves(b){
+  const f = b.fig || {}, tk = s => `<button class="ntk" data-full="${esc(s)}">${esc(s)}</button>`, L = (A, k) => (A || []).map(x => `<span class="i"><bdi>${esc(x[k])}</bdi>${mbPc(x.pc)}</span>`).join(""), T = A => (A || []).map(x => `<span class="i">${tk(x.s)}${mbPc(x.pc)}</span>`).join("");
+  return [["סגירה", b.ed === "closing" || b.ed === "opening" ? "" : L(f.idx, "n")], [b.ed === "opening" ? "עולות" : "עלו", T(f.up)], [b.ed === "opening" ? "יורדות" : "ירדו", T(f.dn)], ["סקטורים", L(f.sec, "n")]].filter(r => r[1]).map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("");
+}
 function morningCard(){
   const b = mbGet(); if (!b) return factBtn();
   const n = mbNext(b);
-  return `<button class="mbc" data-morning="1"><span class="mbk"><span>${mbName(b)}</span><span>אורי, כתב AI · <span class="num">${mbHm(b.at)}</span></span></span>
-    <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">${b.ed === "closing" ? "לכתבה המלאה" : "לסיכום המלא"} ←</span></button>${factBtn()}`;
+  return `<button class="mbc" data-morning="1"><span class="mbk"><span>${mbName(b)}</span><span>${b.stub ? "" : "אורי, כתב AI · "}<span class="num">${mbHm(mbStamp(b))}</span></span></span>
+    <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">${b.stub ? "למה שמחכה היום" : b.ed ? b.ed === "morning" ? "לסיכום המלא" : "לכתבה המלאה" : "לסיכום המלא"} ←</span></button>${factBtn()}`;
 }
 const mbList = b => mbRows(b).map(r => `<div class="mbw${r.out ? " out" : ""}"><span class="tm num">${mbHm(r.t)}</span><span class="ev">${impBars(r.imp)}${esc(r.he)}</span><span class="qq">${esc(r.q)}</span>
     <span class="res">${r.a ? `<span>יצא <b>${mbLtr(r.a)}</b></span>` : `<span class="w">${r.out ? "ממתין לנתון" : "עוד לא פורסם"}</span>`}${r.p ? `<span class="w">קודם ${mbLtr(r.p)}</span>` : ""}</span>${r.x ? `<span class="orx"><b>אורי:</b> ${esc(r.x)}</span>` : ""}</div>`).join("");
 let mbBack = null;                               // the place in the brief to return to when a company opened from it is closed
 function morningSheet(){
-  const b = mbGet(); if (!b) return;
+  const b = mbCur(); if (!b) return;
   DRSYM = null;
-  const f = b.fig || {}, L = (A, k) => (A || []).map(x => `<span class="i"><bdi>${esc(x[k])}</bdi>${mbPc(x.pc)}</span>`).join("");
-  const tk = s => `<button class="ntk" data-full="${esc(s)}">${esc(s)}</button>`, nm = s => esc(((D.companies || {})[s] || {}).title || "");
-  const T = A => (A || []).map(x => `<span class="i">${tk(x.s)}${mbPc(x.pc)}</span>`).join("");          // each symbol opens the company's page
+  const f = b.fig || {}, op = b.ed === "opening";
+  const tk = s => `<button class="ntk" data-full="${esc(s)}">${esc(s)}</button>`, nm = s => esc(((D.companies || {})[s] || {}).title || "");      // each symbol opens the company's page
   const ln = x => x && x.url && webUrl(x.url) !== "#" ? `<a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)} ↗</a>` : esc((x && x.src) || "");
-  const dl = [["סגירה", b.ed === "closing" ? "" : L(f.idx, "n")], ["עלו", T(f.up)], ["ירדו", T(f.dn)], ["סקטורים", L(f.sec, "n")]].filter(r => r[1]);
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2 style="direction:rtl">${mbName(b)}</h2><div class="sub" style="font-size:13px"><span class="num">${dm(b.d)} ${mbHm(b.at)}</span></div></div></div>
-    <article class="artp mbrief"><h1>${esc(b.h)}</h1><span class="aby"><b>אורי</b><i>כתב AI</i><span>מאקרו וריבית</span></span>
-      <div class="mbf" role="group" aria-label="${b.ed === "closing" ? "הסגירה בוול סטריט" : "החוזים בזמן כתיבת הסיכום"}">${((b.ed === "closing" ? f.idx : f.fut) || []).map(x => `<div><small>${esc(x.n)}</small><b>${mbPc(x.pc)}</b></div>`).join("")}</div>
-      <p class="mbs">${b.ed === "closing" ? "השינוי ביום המסחר, לפי מחירי הסגירה." : `החוזים העתידיים נכון ל-${mbHm(b.at)}. המחיר העדכני במסך הבית.`}</p>
-      <section class="abox"><h2>מה קרה ${esc(f.word || "אתמול")}</h2><dl class="mbm">${dl.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("")}</dl><p>${esc(b.y)}</p>
+    <article class="artp mbrief" data-k="${esc(mbKey(b) + !!b.stub)}"><h1 id="mbh">${esc(b.h)}</h1>${b.stub ? "" : `<span class="aby"><b>אורי</b><i>כתב AI</i><span>מאקרו וריבית</span></span>`}
+      <div id="mbfig">${mbFig(b)}</div>
+      ${b.stub ? `<section class="abox"><p>המחירים הראשונים מהבורסה מגיעים בעיכוב של כ-15 דקות, ואז עולה כאן הכתבה המלאה.</p></section>` : ""}<div id="mbupd">${mbUpd(b)}</div>
+      ${b.stub ? "" : `      <section class="abox"><h2>${op ? "מה קורה" : "מה קרה"} ${esc(f.word || "אתמול")}</h2><dl class="mbm" id="mbmv">${mbMoves(b)}</dl><p>${esc(b.y)}</p>
         <p class="mbs">${b.cause ? (b.cause.src ? "המקור: " + ln(b.cause) : "") : "במקורות שלנו לא מצאנו סיבה ברורה לתנועה."}</p></section>
       <section class="abox ang"><small>הזווית של אורי</small><h2>${esc(b.ori.t)}</h2><p>${esc(b.ori.x)}</p></section>
       <section class="abox"><p class="mbs" style="margin:0 0 3px">הזווית של ${esc(b.desk.w)}, כתב AI · ${esc(b.desk.b)}</p><h2>${esc(b.desk.t)}</h2><p>${esc(b.desk.x)}</p></section>
-      <section class="abox"><h2>צוואר הבקבוק ${tk(b.bw.s)}</h2><p>${esc(b.bw.x)}</p>${b.bw.num ? `<p class="mbs">${esc(b.bw.num)}. מתוך הדיווח ל-SEC.</p>` : ""}</section>
+      <section class="abox"><h2>צוואר הבקבוק ${tk(b.bw.s)}</h2><p>${esc(b.bw.x)}</p>${b.bw.num ? `<p class="mbs">${esc(b.bw.num)}. מתוך הדיווח ל-SEC.</p>` : ""}</section>`}
       ${(b.focus || []).length ? `<section class="abox"><h2>חברות במוקד</h2>${b.focus.map(x => `<div class="mbx"><div class="an">${tk(x.s)}<span>${nm(x.s)}</span>${x.pc != null ? `<span style="font-size:13px">${esc(f.word || "")} ${mbPc(x.pc)}</span>` : ""}</div><p>${esc(x.why)}</p>
         <p class="mbs">${[x.num ? esc(x.num) : "", x.src ? "מקור: " + ln(x) : ""].filter(Boolean).join(" · ")}</p></div>`).join("")}</section>` : ""}
       ${(b.watch || []).length ? `<section class="abox"><h2>⏰ על מה לעקוב ${esc(b.next || "היום")}</h2><p class="mbs" style="margin-bottom:6px">שעון ישראל. כשהנתון יוצא, הוא מופיע כאן ליד השאלה.</p><div id="mblist">${mbList(b)}</div></section>` : ""}
-      <section class="abox"><h2>${b.ed === "closing" ? "השאלה הפתוחה" : "השאלה של היום"}</h2><p class="mbq">${esc(b.q)}</p></section>
-      <section class="abox"><h2>מה יוכיח שטעינו</h2><p>${esc(b.wrong)}</p></section>
+      ${b.stub ? "" : `<section class="abox"><h2>${b.ed === "closing" || op ? "השאלה הפתוחה" : "השאלה של היום"}</h2><p class="mbq">${esc(b.q)}</p></section>
+      <section class="abox"><h2>מה יוכיח שטעינו</h2><p>${esc(b.wrong)}</p></section>`}
       <p class="cred">נכתב ב-AI. דעה ופרשנות בלבד, לא ייעוץ השקעות ולא המלצה לקנות או למכור. ייתכנו טעויות.</p>
     </article><div style="height:40px"></div>`;
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"morning"}, ""); }
@@ -2127,8 +2143,10 @@ function morningSheet(){
 }
 /* a figure came out: fill it in where the reader is, without moving the page */
 function mbLive(){
-  if (!D || (!EMBED && !P.morning && !P.closing)) return; const b = mbGet(); if (!b) return;
-  const l = $("#mblist"); if (l) { const h = mbList(b); if (l.dataset.h !== h) { l.innerHTML = h; l.dataset.h = h; } }
+  if (!D || (!EMBED && !P.morning && !P.opening && !P.closing)) return; const b = mbCur(); if (!b) return;
+  const put = (id, h) => { const l = $("#" + id); if (l && l.dataset.h !== h) { l.innerHTML = h; l.dataset.h = h; } };
+  if ($("#mbupd") && $(".mbrief").dataset.k === mbKey(b) + !!b.stub) { put("mblist", mbList(b)); put("mbfig", mbFig(b)); put("mbupd", mbUpd(b)); put("mbmv", mbMoves(b)); put("mbh", esc(b.h)); }
+  const pn = document.querySelectorAll(".pins"); pn.forEach(x => { const h = pinRows(); if (x.innerHTML !== h) x.innerHTML = h; });
   const c = document.querySelector(".mbc"); if (c) { const g = document.querySelector(".fxgo"); if (g) g.remove(); c.outerHTML = morningCard(); }
 }
 function newsFeed(){
@@ -2138,12 +2156,12 @@ function newsFeed(){
     return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${H.map(x => `<button class="nrow tease" data-teaser="${esc(x.id || "")}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.h)}</b></span></button>`).join("")}</div>
       ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בזמן אמת, בעברית")}</section>`;
   }
-  const p = lazyPart("news"), N = (p && p.news) || [];
+  const p = lazyPart("news"), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(Boolean), N = hot.concat(((p && p.news) || []).filter(x => !hot.includes(x)));      // the most talked-about first
   const body = !p ? '<div class="empty">טוען…</div>' : !N.length ? '<div class="empty">אין ידיעות עדיין</div>' :
-    N.slice(0, 8).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
+    N.slice(0, 8 + hot.length).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
       const tk = (x.tk||[]).slice(0,3), mine = tk.some(t => D.companies && D.companies[t]);
-      return `<button class="nrow${mine?" mine":""}" ${x.art?`data-art="${esc(x.id)}"`:'data-tab="news"'}><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${fresh?'<span class="nnew">חדש</span>':""}${x.art && x.art.op ? '<span class="otag">דעה</span>' : ""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
-  return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${body}</div><button class="more" data-tab="news">לכל החדשות ←</button></section>`;
+      return `<button class="nrow${mine?" mine":""}" ${x.art?`data-art="${esc(x.id)}"`:'data-tab="news"'}><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${hot.includes(x)?'<span class="nhot">חם</span>':fresh?'<span class="nnew">חדש</span>':""}${x.art && x.art.op ? '<span class="otag">דעה</span>' : ""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
+  return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist"><div class="pins">${pinRows()}</div>${body}</div><button class="more" data-tab="news">לכל החדשות ←</button></section>`;
 }
 /* sections stay fresh while the app is open. load() refreshes the base data every 2 minutes and on return from the
    background, but a section's file stayed in memory (P) until the app was restarted: the news never moved.
@@ -2163,17 +2181,17 @@ async function freshParts(names){
     P[n] = j; changed = true;
   }
   if (!changed) return;
-  if (names.length === 1 && (names[0] === "morning" || names[0] === "closing")) { if (document.querySelector(".mbc")) mbLive(); else if (tab === "overview" && !$("#drawer").classList.contains("open")) view(); return; }
+  if (names.length === 1 && ["morning","opening","closing"].includes(names[0])) { if (document.querySelector(".mbc")) mbLive(); else if (tab === "overview" && !$("#drawer").classList.contains("open")) view(); return; }
   if ($("#drawer").classList.contains("open") || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) return;
   if (tab === "overview" && names.length === 1 && names[0] === "news") { const s = document.querySelector(".nfeed"); if (s) { s.outerHTML = newsFeed(); return; } }
   view();
 }
 function freshTick(){
   if (document.hidden) return;
-  const old = Object.keys(P).filter(n => { if (n === "news" || n === "morning" || n === "closing" || n.startsWith("px/") || n === "search" || n === "course") return false;
+  const old = Object.keys(P).filter(n => { if (n === "news" || n === "morning" || n === "opening" || n === "closing" || n.startsWith("px/") || n === "search" || n === "course") return false;
     if (!partAt[n]) { partAt[n] = Date.now(); return false; }                  // just loaded: its 10 minutes start now
     return Date.now() - partAt[n] > 10 * 60000; });
-  freshParts(["news"]).then(() => freshParts(["morning"])).then(() => freshParts(["closing"])).then(() => { mbLive(); return old.length && freshParts(old); });
+  freshParts(["news"]).then(() => freshParts(["morning"])).then(() => freshParts(["opening"])).then(() => freshParts(["closing"])).then(() => { mbLive(); return old.length && freshParts(old); });
 }
 setInterval(freshTick, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) freshTick(); });
@@ -2931,9 +2949,11 @@ async function opinionsView(){
     ${L.slice(0, 40).map(x => `<button class="opn" data-art="${esc(x.id)}"><small class="num">${newsTime(x.ts)}</small><b>${esc(x.art.h)}</b><span>${esc(x.art.lead || "")}</span><em>${esc(x.art.w)}: ${esc(x.art.at)}</em></button>`).join("")}
     <div class="note">דעות ופרשנות בלבד, לא ייעוץ השקעות ולא המלצה לקנות או למכור.</div></section>`;
 }
+const newsZ = t => !t ? "1970-01-01T00:00:00Z" : t.endsWith("Z") || t.includes("+") ? t : t + "Z";
 async function news(){
-  const [p] = await need("news");
-  const N = ((p && p.news) || []).filter(x => !(x.art && x.art.op)), src = (p && p.source) || "אינטראקטיב ישראל";      // opinions have a section of their own
+  const [p, old] = await need("news", ...(mbOn() ? ["briefs"] : []));
+  const top = mbGet(), BR = ((old && old.list) || []).filter(b => !top || mbKey(b) !== mbKey(top)).map(b => ({ts:b.at, h:b.h, s:b.y, br:b}));      // editions that left the top of the home screen
+  const N = ((p && p.news) || []).filter(x => !(x.art && x.art.op)).concat(BR).sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts))), src = (p && p.source) || "אינטראקטיב ישראל";      // opinions have a section of their own
   if (!N.length) return `<div class="wall"><div class="ic">📰</div><h2>חדשות – בקרוב</h2><p>מדור החדשות נבנה עכשיו ויופיע כאן אוטומטית.</p></div>`;
   const tracked = s => !!(D && D.companies && D.companies[s]);
   const hm = ts => { const d = new Date(ts.endsWith("Z")||ts.includes("+")?ts:ts+"Z"); return isNaN(d) ? "" : d.toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jerusalem"}); };
@@ -2953,12 +2973,12 @@ async function news(){
     <div class="ngrid">${N.slice(0,n).map(x=>{ const f = (x.f||[]).filter(f=>f.v), tone = (f.find(f=>f.d)||{}).d || "";
       return `<article class="ncard ${tone?"t-"+tone:""}">
         <div class="ntop"><span class="nbrand">LORD'S ALERTS · חדשות</span><span class="ntm num">${hm(x.ts)}</span></div>
-        ${x.art?`<button class="aopen" data-art="${esc(x.id)}">${artPic(x.art)}<h3 class="nh">${esc(x.h)}</h3>${artBy(x.art)}<span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:`<h3 class="nh">${esc(x.h)}</h3>`}
+        ${x.br?`<button class="aopen" data-brief="${esc(mbKey(x.br))}"><span class="mbtag">${mbName(x.br)}</span><h3 class="nh">${esc(x.h)}</h3><span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:x.art?`<button class="aopen" data-art="${esc(x.id)}">${artPic(x.art)}<h3 class="nh">${esc(x.h)}</h3>${artBy(x.art)}<span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:`<h3 class="nh">${esc(x.h)}</h3>`}
         ${f.length?`<div class="nfig">${f.map(v=>`<div class="nf ${v.d?"t-"+v.d:""}"><b class="num" dir="ltr">${esc(v.v)}</b>${v.l?`<span>${esc(v.l)}</span>`:""}</div>`).join("")}</div>`:""}
-        ${x.s && !x.art?`<p class="ns">${esc(x.s)}</p>`:""}
+        ${x.s && !x.art && !x.br?`<p class="ns">${esc(x.s)}</p>`:""}
         ${ecal(x)}
         <div class="nfoot">${(x.tk||[]).map(t=>`<button class="ntk" ${tracked(t)?`data-full="${esc(t)}"`:`data-wlite="${esc(t)}"`}>${esc(t)}</button>`).join("")}
-          ${(x.ai && !x.art) || !x.url ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(x.src||src)} ↗</a>`}</div>
+          ${x.br || (x.ai && !x.art) || !x.url ? "" : `<a class="nsrc" href="${esc(x.url)}" target="_blank" rel="noopener">מקור: ${esc(x.src||src)} ↗</a>`}</div>
       </article>`; }).join("")}</div>
     ${N.length > n ? `<button class="more" data-more="news">עוד ידיעות ▾</button>` : ""}</section>`;
 }
@@ -4247,7 +4267,7 @@ async function drawer(sym, ctx){
   return stockPage(sym);
 }
 function closeDrawer(fromPop){ const dr=$("#drawer"); if (!dr.classList.contains("open")) return;
-  if (mbBack != null) { const y = mbBack; mbBack = null; if (mbGet()) { if (fromPop) history.pushState({drawer:"morning"}, ""); morningSheet(); dr.scrollTop = y; return; } }
+  if (mbBack != null) { const y = mbBack; mbBack = null; if (mbCur()) { if (fromPop) history.pushState({drawer:"morning"}, ""); morningSheet(); dr.scrollTop = y; return; } }
   dr.classList.remove("open"); dr.querySelectorAll("iframe").forEach(f=>f.remove()); /* stop a playing video */ if (!fromPop && history.state && history.state.drawer) history.back(); }
 window.addEventListener("popstate", ()=>closeDrawer(true));        // Android back button closes the company page
 
@@ -4260,11 +4280,12 @@ document.addEventListener("click", e=>{
   const th = e.target.closest("th[data-col]");
   if (th) { const id = th.closest("table").dataset.tid; const i = +th.dataset.col; const st = sortState[id] || {i:-1};
     sortState[id] = {i, asc: st.i===i ? !st.asc : false}; view(); return; }
-  const t = e.target.closest("[data-art],[data-morning],[data-vfs],[data-ecr],[data-eimp],[data-eco],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard],[data-fgmore]"); if(!t) return;
+  const t = e.target.closest("[data-art],[data-brief],[data-morning],[data-vfs],[data-ecr],[data-eimp],[data-eco],[data-ewk],[data-erd],[data-eopen],[data-les],[data-wstar],[data-vid],[data-wlite],[data-wsearch],[data-wctx],[data-wfull],[data-tab],[data-sec],[data-heat],[data-alert],[data-arec],[data-full],[data-sym],[data-ins],[data-inst],[data-fk],[data-sev],[data-more],[data-sortdir],[data-idxk],[data-goto],[data-av],[data-period],[data-buy],[data-icard],[data-fgmore]"); if(!t) return;
   if (t.dataset.tab || t.dataset.goto) mbBack = null;
   else if (t.dataset.full && t.closest(".mbrief")) mbBack = $("#drawer").scrollTop;
   if (t.dataset.art){ articleSheet(t.dataset.art); }
-  else if (t.dataset.morning){ morningSheet(); }
+  else if (t.dataset.brief){ mbSel = t.dataset.brief; morningSheet(); }
+  else if (t.dataset.morning){ const b = mbGet(); mbSel = b ? mbKey(b) : null; morningSheet(); }
   else if (t.dataset.tab){ tab=t.dataset.tab; authMsg=null; rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.goto){ tab=t.dataset.goto; a11yPanel(false); rail(); tabs(); mkt(); closeDrawer(); window.scrollTo(0,0); view(); }
   else if (t.dataset.av){ authView=t.dataset.av; authMsg=null; view(); }

@@ -54,6 +54,11 @@ def load(cfg, store, rest=None) -> dict:
         store.kv_set("settings", clean(raw))
         store.kv_set("desks", raw.get("writers") if isinstance(raw.get("writers"), dict) else {})
         store.kv_set("hidden_articles", [r["key"] for r in rest(cfg.url, cfg.service_key, "hidden_articles?select=key&limit=2000") or []])
+        day = (datetime.now(timezone.utc).astimezone(CM.IL).date() - timedelta(days=1)).isoformat()
+        n: dict[str, int] = {}
+        for r in rest(cfg.url, cfg.service_key, f"app_counts?select=key,n&kind=in.(read,tap)&day=gte.{day}&limit=1000") or []:
+            n[r["key"]] = n.get(r["key"], 0) + r["n"]
+        store.kv_set("reads", n)                        # how many read each article: helps to choose the top stories
     except urllib.error.HTTPError as exc:
         if exc.code != 404:
             raise
@@ -369,7 +374,7 @@ def panel(store, now: datetime | None = None) -> dict:
     except Exception:  # noqa: BLE001  (no events yet)
         ev = 0
     cost = store.kv_get("ai_cost", {}) or {}
-    names = {"morning": "סיכום הבוקר", "closing": "סיום המסחר"}
+    names = {"morning": "סיכום הבוקר", "opening": "פתיחת המסחר", "closing": "סיום המסחר"}
     return {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "settings": {**DEFAULTS, **(store.kv_get("settings", {}) or {})}, "arts": arts, "today": n, "events_wait": ev,
             "cost": [[d, round(cost.get(d, 0), 2)] for d in ((il - timedelta(days=i)).isoformat() for i in range(13, -1, -1))],
             "cost_since": min(cost, default=""), "month": round(sum(v for d, v in cost.items() if d[:7] == il.isoformat()[:7]), 2),

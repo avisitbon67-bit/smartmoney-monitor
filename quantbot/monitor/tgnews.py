@@ -355,4 +355,5 @@ def build_news_part(store: MonitorStore) -> dict:
                         "tk": list(dict.fromkeys(s["t"] for s in a["art"]["st"] if s["t"])), "ai": True, "src": a["src"], "art": a["art"]})
     out.sort(key=lambda x: x["ts"] or "", reverse=True)
     from .admin import pictures
-    return {"source": SOURCE, "news": out[:150], **({"desks": d} if (d := pictures(store)) else {})}
+    from .writers import hot
+    return {"source": SOURCE, "news": out[:150], "hot": hot(arts, store.kv_get("reads", {}) or {}), **({"desks": d} if (d := pictures(store)) else {})}

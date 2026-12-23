@@ -155,11 +155,77 @@ class TestMorning(unittest.TestCase):
         self.assertEqual(asked, [])                                                                # two tries, then only the figure
         self.assertNotIn("x", other.kv_get("morning")["follow"]["pce"])
 
+    def test_the_morning_follows_the_futures_until_the_bell(self):
+        store, core = run(GOOD)[1], copy.deepcopy(CORE)
+        core["indices"]["fut"][0]["pc"] = 0.004
+        def at(h, m, answer=None):
+            core["jobs"][0]["finished"] = f"2026-12-23T{h:02d}:{m:02d}:00Z"
+            return run(answer, now=datetime(2026, 12, 23, h, m, tzinfo=U), core=core, store=store)
+        msg, _, asked = at(6, 10)
+        b = store.kv_get("morning")
+        self.assertIn("figures refreshed", msg)
+        self.assertEqual((asked, b["upd"], b["h"]), ([], [], "החוזים בוול סטריט במגמה מעורבת: נאסד״ק \u200e+0.4%, השבבים שוב במרכז"))
+        msg, _, asked = at(6, 50)
+        u = store.kv_get("morning")["upd"]
+        self.assertEqual((asked, len(u), u[0]["f"][0]["pc"], "x" in u[0]), ([], 1, 0.004, False))      # nothing new came out: figures only, no words made up
+        self.assertEqual(at(7, 30)[2], [])
+        core["econ"]["events"][0]["a"] = "3.7%"
+        store.kv_get("morning")
+        msg, _, asked = at(13, 45, {"text": "מדד המחירים יצא 3.7%, מעל הנתון הקודם."})
+        self.assertIn("with a sentence", msg)
+        self.assertIn("\u200e+0.4%", asked[-2][1])
+        self.assertEqual([len(store.kv_get("morning")["upd"]), store.kv_get("morning")["upd"][0]["x"][:4]], [2, "מדד "])
+        n = len(store.kv_get("morning")["upd"])
+        self.assertNotIn("update", at(14, 45)[0])                                                  # after the bell the morning stands still
+        self.assertEqual(len(store.kv_get("morning")["upd"]), n)
+
+    def test_an_update_that_invents_is_dropped(self):
+        for text in ("המניה תזנק ב-9%.", "כדאי לקנות שבבים.", "השוק ירד בגלל הפד."):
+            store, core = run(GOOD)[1], copy.deepcopy(CORE)
+            core["jobs"][0]["finished"], core["econ"]["events"][0]["a"] = "2026-12-23T13:45:00Z", "3.7%"
+            run({"text": text}, now=datetime(2026, 12, 23, 13, 45, tzinfo=U), core=core, store=store)
+            self.assertNotIn("x", store.kv_get("morning")["upd"][0])
+
+    def test_the_opening_report(self):
+        store, core = run(GOOD)[1], copy.deepcopy(CORE)
+        def at(h, m, answer=GOOD):
+            core["jobs"][0]["finished"] = f"2026-12-23T{h:02d}:{m:02d}:00Z"
+            with mock.patch.object(M, "OFFICIAL", FEED), mock.patch.object(M.official, "__defaults__", (M.WR._http, FEED)):
+                asked = []
+                return M.run_morning(store, core, EVENTS, call=lambda p, tool, *a: asked.append(p) or ({"bad": []} if tool["name"] == "check" else answer), http=http,
+                                     now=datetime(2026, 12, 23, h, m, tzinfo=U), key="k", ed="opening"), asked
+        self.assertEqual(at(14, 25)[0], "not the hour")
+        self.assertIn("short card", at(14, 31)[0])
+        b = store.kv_get("opening")
+        self.assertEqual((b["stub"], [f["pc"] for f in b["fig"]["fut"]][0], [w["id"] for w in b["watch"]]), (True, -0.0061, ["pce", "homes"]))
+        self.assertIn("waiting for the first prices", at(14, 40)[0])
+        self.assertIn("waiting", at(14, 55)[0])                                                    # yesterday's closes are not the opening
+        for r in core["indices"]["idx"]:
+            r.update(d="2026-12-23", pc=0.007)
+        core["quotes"] = {s: {"p": 1, "c": c, "ts": "2026-12-23T14:40:00+00:00"} for s, c in (("NVDA", 0.03), ("LRCX", -0.02), ("TGT", 0.001), ("RBLX", 0.05), ("XLK", 0.01))}
+        core["quotes"]["OLD"] = {"p": 1, "c": 0.5, "ts": "2026-12-23T14:20:00+00:00"}
+        core["market"]["sectors"][0]["etf"] = "XLK"
+        only = {**GOOD, "watch": GOOD["watch"][1:], "focus": GOOD["focus"]}
+        msg, asked = at(14, 56, only)
+        self.assertTrue(msg.startswith("written"), msg)
+        b = store.kv_get("opening")
+        self.assertEqual((b["h"], "stub" in b), ("וול סטריט בעלייה: נאסד״ק \u200e+0.7%, השבבים שוב במרכז", False))
+        self.assertEqual(([x["s"] for x in b["fig"]["up"]], [x["s"] for x in b["fig"]["dn"]], b["fig"]["sec"]), (["RBLX", "NVDA"], ["LRCX"], [{"n": "טכנולוגיה", "pc": 0.01}]))
+        self.assertEqual({f["s"]: f["pc"] for f in b["focus"]}["NVDA"], 0.03)
+        self.assertIn("מה שכבר נכתב בסיכום הבוקר", asked[0]); self.assertIn("הוא עדיין פתוח", asked[0])
+        core["indices"]["idx"][0]["pc"] = -0.002
+        self.assertIn("an update was added", at(16, 0, {"text": ""})[0])
+        self.assertIn("במגמה מעורבת", store.kv_get("opening")["h"])
+        self.assertIn("refreshed", at(16, 30)[0])
+        self.assertNotIn("refreshed", at(21, 10)[0])                                               # closed
+        M.files(store)
+        self.assertEqual([x["ed"] for x in store.kv_get("briefs_old")], ["opening", "morning"])
+
     def test_who_gets_it(self):
         store = run(GOOD)[1]
-        self.assertEqual(list(M.files(store)), ["owner/morning.json"])
+        self.assertEqual(list(M.files(store)), ["owner/briefs.json", "owner/morning.json"])
         store.kv_set("settings", {"briefs_live": True})
-        self.assertEqual(sorted(M.files(store)), ["news/morning.json", "owner/morning.json"])
+        self.assertEqual(sorted(M.files(store)), ["news/briefs.json", "news/morning.json", "owner/briefs.json", "owner/morning.json"])
         self.assertEqual(M.files(MonitorStore(":memory:")), {})
         self.assertIn("morning_live", BASE_KEYS)
         html = (Path(M.__file__).with_name("dashboard.html")).read_text(encoding="utf-8")
