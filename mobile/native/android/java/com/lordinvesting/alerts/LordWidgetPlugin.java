@@ -17,7 +17,7 @@ public class LordWidgetPlugin extends Plugin {
         if (json == null || json.length() > 60000) { call.reject("json"); return; }
         WidgetData.savePortfolio(getContext(), json);
         WidgetRender.updateAll(getContext());
-        RefreshJob.now(getContext());
+        WidgetData.fetchInApp(getContext(), 0);
         call.resolve();
     }
 
