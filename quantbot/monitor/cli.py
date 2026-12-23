@@ -143,7 +143,7 @@ def cmd_export(args) -> int:
 JOURNAL = Path(__file__).with_name("journal")
 
 
-def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=None) -> Path:
+def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=None, private_analyses: bool = False) -> Path:
     """Static, installable copy of the panel for any static host (GitHub Pages).
 
     Public mode: index.html + data.json (core) + insiders/inst/reports.json + px/<SYMBOL>.json.
@@ -196,7 +196,7 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
                 text = text.replace("/*__AUTH__*/null", json.dumps(members.public()))
             (out / "journal" / f.name).write_text(text, encoding="utf-8")
     from .payload import ANALYSES_DIR                   # the owner's analysis images
-    if ANALYSES_DIR.is_dir():
+    if ANALYSES_DIR.is_dir() and not private_analyses:   # in members mode they are private, in Supabase
         (out / "analyses").mkdir(parents=True, exist_ok=True)
         for f in ANALYSES_DIR.iterdir():
             if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
@@ -247,6 +247,10 @@ def cmd_cloud_run(args) -> int:
         sb = supabase_from_env()
         if sb.enabled:
             parts = build_parts(store, cfg)
+            from . import payload as pl                 # the owner's analyses: from the private storage
+            from .analyses import members_list
+            anl, private = members_list(sb, store, pl.load_analyses()["analyses"], pl.ANALYSES_DIR)
+            parts["analyses"] = {"analyses": anl}
             today = str(parts["core"].get("today") or "")[:10]        # every price file is sent again once a day, whatever was sent before
             sent = store.kv_get("uploaded", {}) or {}
             seen = sent.get("px", {}) if sent.get("day") == today else {}
@@ -254,12 +258,11 @@ def cmd_cloud_run(args) -> int:
                 n = upload(sb, tier_files(parts, store.kv_get("cloud_next_run", {})), seen=seen)
             finally:
                 store.kv_set("uploaded", {"day": today, "px": seen})
-            export_site(store, cfg, args.out, members=sb)
+            export_site(store, cfg, args.out, members=sb, private_analyses=private)
             print(f"members mode: {n} files uploaded to private storage; public site = app shell only")
             try:                                 # push notifications for what this run found
                 from .push import run_push
-                from .payload import load_analyses
-                print(f"push: {run_push(store, sb, load_analyses()['analyses'])} notifications sent")
+                print(f"push: {run_push(store, sb, anl)} notifications sent")
             except Exception as exc:  # noqa: BLE001  (never fail the run over notifications)
                 print(f"push: failed ({type(exc).__name__})")
             try:                                 # the members' own price alerts
