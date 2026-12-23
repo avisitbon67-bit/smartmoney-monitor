@@ -122,6 +122,25 @@ class TestJob(unittest.TestCase):
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-secret"}):
             return W.job_writers(self.st, http=self.http, call=self.call, now=now, feeds=feeds, sites=sites)
 
+    def test_the_daily_limit(self):
+        n = {"early": 0, "late": 0}
+        for hour, k in ((8, "early"), (17, "late")):                     # 10:00 and 19:00 in Israel
+            for m in range(0, 60, 10):
+                now = datetime(2026, 12, 21, hour, m, tzinfo=timezone.utc)
+                self.st.upsert("articles", ["key", "created", "day", "web", "tries", "body"], [
+                    {"key": f"{k}{m}{x}", "created": now.isoformat(), "day": "2026-12-21", "web": 0, "tries": 0, "body": "{}"} for x in range(self.room(now))])
+            n[k] = self.st.db.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+        self.assertEqual(n, {"early": 12, "late": 20})
+
+    def room(self, now):
+        """How many articles the job lets itself write now."""
+        seen = []
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}), mock.patch.object(W, "redo_list", lambda st: []), \
+                mock.patch.object(W, "min", lambda *a: seen.append(min(*a)) or min(*a), create=True):
+            W.ensure_schema(self.st)
+            W.job_writers(self.st, call=lambda *a: None, now=now, sites=False)
+        return max(0, seen[0])
+
     def test_before_six_only_telegram_then_the_sites(self):
         self.assertEqual(self.run_at(AT6.replace(hour=2)), 1)                 # 04:01: the post only
         self.assertEqual(self.run_at(AT6), 1)                                 # 06:01: the one story worth it, no duplicates
