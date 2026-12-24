@@ -1714,8 +1714,16 @@ async function fxLoad(){
   if (EMBED) { FX.list = EMBED.facts || []; return; }
   const {data, error} = await sb.from("owner_facts").select("*").order("id", {ascending:false}).limit(80);
   if (error) { FX.msg = /find the table|does not exist|schema cache/.test(error.message || "") ? "הטבלה עוד לא נוצרה ב-Supabase." : "הרשימה לא נטענה."; FX.list = FX.list || []; return; }
-  FX.list = data || [];
+  FX.list = fxWhole(data || []);
 }
+/* the table takes 3,000 characters in a row: a longer note is kept in several rows, sent together, and is one note here and for the bot */
+function fxSplit(body){ const c = Array.from(body); if (c.length <= 3000) return [body];
+  const n = Math.ceil(c.length / 2900), s = Math.ceil(c.length / n); return Array.from({length:n}, (_, i) => `⟦${i+1}/${n}⟧` + c.slice(i*s, (i+1)*s).join("")); }
+function fxWhole(rows){ const out = []; let head = null;
+  for (const r of rows.slice().sort((a, b) => a.id - b.id)) { const m = r.body.match(/^⟦(\d+)\/(\d+)⟧/); if (!m) { out.push(r); head = null; continue; }
+    const t = r.body.slice(m[0].length);
+    if (m[1] === "1") out.push(head = {...r, body:t, ids:[r.id]}); else if (head && head.created_at === r.created_at) { head.body += t; head.ids.push(r.id); } }
+  return out.reverse(); }
 const ask0 = f => f.state === "ask" && !f.answer;
 const fxDay = t => new Date(t).toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"});
 function fxRows(){
@@ -1725,7 +1733,7 @@ function fxRows(){
   return L.map(f => { const d = fxDay(f.created_at), h = d !== last ? `<div class="fxd">${d === today ? "היום" : dm(d)}</div>` : "", A = f.arts || []; last = d;
     const st = ask0(f) ? '<span class="fxs ask">יש לנו שאלה</span>' : f.state === "fail" ? '<span class="fxs bad">לא יצאה מזה כתבה</span>' : f.state === "done" ? `<span class="fxs ok">${A.length > 1 ? A.length + " כתבות" : "כתבה אחת"}</span>` : `<span class="fxs">${A.length ? "עוד כותבים…" : f.send_at && Date.parse(f.send_at) > ecoNow() ? "ייכתב ב-" + newsTime(f.send_at) : "מחכה לכתבים"}</span>`;
     const ask = f.state === "ask" && !f.answer ? `<div class="fxq"><b>${esc(f.q)}</b><input data-fxa="${f.id}" maxlength="500" value="${esc(FX.ans[f.id] || "")}" aria-label="תשובה לשאלה" placeholder="התשובה שלך"><div><button class="fxb" data-fxans="${f.id}">שליחה</button><button class="fxb g" data-fxans="${f.id}" data-dk="1">${f.kind === "opinion" ? "לוותר" : "לא יודע"}</button></div></div>` : "";
-    return `${h}<div class="fxr"><p>${esc(f.body)}</p>${ask}${A.map(a => `<button class="fxa" data-art="${esc(a.k)}">${esc(a.h)} ←</button>`).join("")}<div class="fxm"><span class="num">${mbHm(f.created_at)}</span>${f.kind === "opinion" ? "<span>דעה</span>" : ""}${st}<button class="fxx" data-fxdel="${f.id}">מחיקה</button></div></div>`; }).join("");
+    return `${h}<div class="fxr"><p>${esc(f.body.length > 600 ? f.body.slice(0, 500) + "…" : f.body)}</p>${ask}${A.map(a => `<button class="fxa" data-art="${esc(a.k)}">${esc(a.h)} ←</button>`).join("")}<div class="fxm"><span class="num">${mbHm(f.created_at)}</span>${f.kind === "opinion" ? "<span>דעה</span>" : ""}${st}<button class="fxx" data-fxdel="${f.id}">מחיקה</button></div></div>`; }).join("");
 }
 async function factsView(){
   if (!((OWNER && MEMBERS) || (EMBED && EMBED.facts))) return `<section class="sec"><div class="empty">המסך פתוח רק לבעלי האפליקציה.</div></section>`;
@@ -1733,10 +1741,10 @@ async function factsView(){
   return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות ודעות לכתבים</div>
     <form id="fxform" onsubmit="return false">
       <div class="fxw" role="group" aria-label="סוג ההודעה">${[["fact","עובדה"],["opinion","דעה"]].map(([k,l]) => `<button type="button" class="${FX.kind===k?"on":""}" aria-pressed="${FX.kind===k}" data-fxk="${k}">${l}</button>`).join("")}</div>
-      <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="3000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי, דבר אחד או כמה ביחד. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;קיידנס נפלה כמעט 14 אחוז"}">${esc(FX.body)}</textarea></label>
+      <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="40000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי, דבר אחד או כמה ביחד. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;קיידנס נפלה כמעט 14 אחוז"}">${esc(FX.body)}</textarea></label>
       ${FX.at || FX.later ? `<label class="fxl">מתי לפרסם?<input type="datetime-local" data-fx="at" value="${esc(FX.at)}"></label>` : '<button type="button" class="adx fxlt" data-fxlater="1">לתזמן למועד אחר</button>'}
       <button type="button" class="btn lbtn" id="fxsend" ${FX.busy ? "disabled" : ""}>שליחה לכתבים</button><div class="edmsg" id="fxmsg" role="status">${esc(FX.msg)}</div>
-      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, במדור דעות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
+      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, במדור דעות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. ציוץ או פוסט שמדביקים בשלמותו, גם ארוך, הופך לכתבה אחת. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
     </form></section>
     <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">העובדות נכנסות גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
 }
@@ -1749,7 +1757,7 @@ async function fxSend(){
   FX.busy = true; say("שולח…");
   try {
     if (EMBED) EMBED.facts.unshift({kind:FX.kind, body, send_at, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", arts:[]});
-    else { const {error} = await sb.from("owner_facts").insert({kind:FX.kind, body, ...(send_at ? {send_at} : {})}); if (error) throw error; }
+    else { const {error} = await sb.from("owner_facts").insert(fxSplit(body).map(b => ({kind:FX.kind, body:b, ...(send_at ? {send_at} : {})}))); if (error) throw error; }
     FX.body = FX.at = ""; FX.later = false; FX.msg = send_at ? "תוזמן. הכתבות ייכתבו במועד שבחרת." : "נשלח. הכתבות יעלו תוך כמה דקות."; await fxLoad();
   } catch(e) { FX.msg = "השליחה נכשלה. הטקסט נשאר כאן, אפשר לנסות שוב."; }
   FX.busy = false; if (tab === "facts") view();
@@ -1766,7 +1774,7 @@ async function fxDel(b){
   if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק גם את הכתבות?"; return; }
   const id = +b.dataset.fxdel;
   if (EMBED) EMBED.facts = EMBED.facts.filter(f => f.id !== id);
-  else { const {error} = await sb.from("owner_facts").delete().eq("id", id); if (error) { FX.msg = "המחיקה נכשלה."; view(); return; } }
+  else { const {error} = await sb.from("owner_facts").delete().in("id", ((FX.list || []).find(f => f.id === id) || {}).ids || [id]); if (error) { FX.msg = "המחיקה נכשלה."; view(); return; } }
   await fxLoad(); view();
 }
 document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.fx; if (k) FX[k] = e.target.value; const q = e.target.dataset && e.target.dataset.fxa; if (q) FX.ans[q] = e.target.value; });
