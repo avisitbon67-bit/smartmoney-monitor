@@ -2098,13 +2098,13 @@ function mbAll(){                                // the editions of now, the new
   return [same(m) ? m : null, same(o) ? o : null, on ? c : null].filter(Boolean).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 const mbGet = () => mbAll()[0] || null;
-/* between the briefs: a brief holds the top for a few hours (the owner's number), then the strongest story of the moment does, until the
-   next brief. The closing report holds the night, until 10:00 in Israel. No strong story: the brief stays */
+/* between the briefs: a brief holds the top for a few hours (the owner's number), then a story does, another one every hour (the bot
+   picks it: writers.lead), until the next brief. The closing report holds the night, until 10:00 in Israel. No story of the last hours: the brief stays */
 function topStory(){
   const b = mbGet(); if (!b || b.stub || (GATE && LEVEL < 1)) return null;
   const at = Date.parse(b.at), now = ecoNow(), h = +(D.brief_hours || 2);
   if (b.ed === "closing" ? now - at < 9*36e5 || +new Date(now).toLocaleString("en-GB",{timeZone:"Asia/Jerusalem", hour:"2-digit", hour12:false}) < 10 : now - at < h*36e5) return null;
-  const p = lazyPart("news"), k = ((p && p.hot) || [])[0]; return (k && p.news.find(x => x.id === k && x.art)) || null;
+  const p = lazyPart("news"), k = p && (p.lead ?? (p.hot || [])[0]); return (k && p.news.find(x => x.id === k && x.art)) || null;
 }
 const mbPins = () => mbAll().slice(topStory() ? 0 : 1).filter(b => !b.stub);      // left the top: among the news by their hour, and pinned over the alerts
 const pinRows = () => mbPins().map(b => `<button class="nrow pin" data-brief="${esc(mbKey(b))}"><span class="nt">נעוץ</span><span class="nb"><b>${esc(b.h)}</b><small>${mbName(b)} · ${newsTime(b.at)}</small></span></button>`).join("");
