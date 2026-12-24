@@ -163,8 +163,8 @@ def choose(G: list[dict], off: list[dict], known: list[str], key: str, call) -> 
     return sorted((t for t in out if t["hot"] >= LEAST_HOT), key=lambda t: (-t["hot"], -G[t["g"]]["sites"]))
 
 
-def run(store: MonitorStore, http=None, call=None, key: str | None = None, now: datetime | None = None) -> list[dict]:
-    """The new requests to the owner. Everything is kept in one row of the bot's database."""
+def run(store: MonitorStore, http=None, call=None, key: str | None = None, now: datetime | None = None, force: bool = False) -> list[dict]:
+    """The new requests to the owner (force: now, whatever the hour). Everything is kept in one row of the bot's database."""
     from . import facts, writers as WR
     http, call = http or WR._http, call or WR.ask
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip() if key is None else key
@@ -172,7 +172,7 @@ def run(store: MonitorStore, http=None, call=None, key: str | None = None, now: 
     il = now.astimezone(CM.IL)
     st = store.kv_get("radar", {}) or {}
     hour, day = il.strftime("%Y-%m-%dT%H"), il.date().isoformat()
-    if not key or not FROM <= il.hour < UNTIL or st.get("hour") == hour:
+    if not key or not (force or (FROM <= il.hour < UNTIL and st.get("hour") != hour)):
         return []
     files, new = fetch(now, http)
     if not files:

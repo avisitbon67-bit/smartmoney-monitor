@@ -76,6 +76,7 @@ class TestRadar(unittest.TestCase):
         go(st, desk({"g": "NVDA"}))
         self.assertEqual(go(st, no, NOW + timedelta(minutes=50)), [])
         self.assertEqual(go(st, no, NOW.replace(hour=22)), [])                                  # midnight in Israel
+        self.assertEqual(len(R.run(store(), web([packed(HEADS)]), desk({"g": "NVDA"}), "k", NOW.replace(hour=22), force=True)), 1)      # started by hand
         seen = []
         go(st, desk(seen=seen), NOW + timedelta(hours=1))
         self.assertIn("נושא", seen[0].split("כבר טופל:")[1])                                      # what was asked is not asked again

@@ -263,7 +263,7 @@ def cmd_cloud_run(args) -> int:
         try:                                     # what the finance sites talk about now: written from an official source, or asked of the owner
             from . import admin, radar
             if own.enabled and not admin.paused(store):
-                asks = radar.run(store)
+                asks = radar.run(store, force="radar" in force)
         except Exception as exc:  # noqa: BLE001
             print(f"radar: failed ({type(exc).__name__})")
         ran = cloud_run(cfg, store, Scheduler(cfg), force=force)
