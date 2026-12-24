@@ -1,7 +1,8 @@
 """סיכום הבוקר: one brief every trading morning, from the bot's own figures and from official sources only.
 
 The same machine writes two more: the opening report (ed="opening"), first a short card with the bell and the whole text when the first
-prices of the session are in, and the closing report (ed="closing") half an hour after Wall Street closes.
+prices of the session are in, and the closing report (ed="closing") half an hour after Wall Street closes,
+also on days that close at 13:00. From the closing bell until it is written, a short card with the indices holds the top.
 
 While an edition is at the top of the app its figures follow the market on every run, and once an hour a line is added to "עדכונים"
 (refresh): the figures by code, and a sentence only when something official, or a fact of the owner, came out since the last line.
@@ -36,7 +37,7 @@ from .events import unknown_numbers
 
 IL, NY = CM.IL, CM.NY
 FROM, UNTIL = time(7, 45), time(14, 30)                  # Israel time: written once in this window
-CLOSE_FROM, CLOSE_UNTIL = time(16, 35), time(21, 0)       # New York time, for the closing report
+CLOSE_AFTER, CLOSE_UNTIL = timedelta(minutes=35), time(21, 0)      # the closing report: from this long after the close (whatever its hour), until this hour in New York
 BELL, OPEN_FROM, OPEN_LATE, OPEN_UNTIL = time(9, 30), time(9, 50), time(10, 15), time(12, 0)      # New York time: the short card; the text once the companies' prices are in (they come ~15 minutes late), or without them
 EVERY = timedelta(minutes=55)                             # between two lines of updates: "about every hour" on a bot that runs every 5 minutes
 KEEP_DAYS = 14
@@ -515,6 +516,21 @@ def bell(store, core: dict, now: datetime, today: date) -> str:
     return "the bell: the short card is up"
 
 
+def closed(store, core: dict, now: datetime, today: date) -> None:
+    """The card of the closing bell: up at once and refreshed until the report takes its place. Its figures may still be late, and the app says so."""
+    b = store.kv_get("closing", {}) or {}
+    if b.get("session") != today.isoformat():
+        b = {"d": now.astimezone(IL).date().isoformat(), "session": today.isoformat(), "ed": "closing", "stub": True, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "h": "המסחר בוול סטריט נסגר",
+             "next": "", "fig": {"dir": "", "fut": [], "idx": [], "up": [], "dn": [], "sec": [], "word": "היום", "prev": today.isoformat(), "at": ""}, "watch": [], "follow": {}, "upd": []}
+    rows = {r.get("s"): r for g in (core.get("indices") or {}).values() if isinstance(g, list) for r in g if isinstance(r, dict)}
+    idx = [{"s": s, "n": n, "pc": rows[s]["pc"]} for s, n in IDX if (rows.get(s) or {}).get("pc") is not None and rows[s].get("d") == today.isoformat()]
+    if idx and read_at(core):
+        b["fig"].update(idx=idx, at=read_at(core))
+    n = store.kv_get("closing_tries", {}) or {}
+    b["late"] = now.astimezone(NY).time() >= CLOSE_UNTIL or (n.get("d") == today.isoformat() and n.get("n", 0) >= TRIES)      # the report will not come tonight
+    store.kv_set("closing", b)
+
+
 def keep(store) -> None:
     """Editions stay among the articles after they leave the top of the app."""
     old = {(b["ed"], b.get("session") or b["d"]): b for b in store.kv_get("briefs_old", []) or []}
@@ -539,7 +555,11 @@ def run_morning(store, core: dict, events: dict, call=WR.ask, http=WR._http, now
         return f"already written, {n} new lines beside figures{more}"
     if not key or not CM.trading_day(today):
         return "nothing due"
-    a, z = {"closing": (CLOSE_FROM, CLOSE_UNTIL), "opening": (BELL, OPEN_UNTIL)}.get(ed) or (FROM, UNTIL)
+    if ed == "closing" and now >= close_of(today):
+        closed(store, core, now, today)
+        if now < close_of(today) + CLOSE_AFTER:
+            return "the bell: the short card is up, the report follows"
+    a, z = {"closing": ((close_of(today) + CLOSE_AFTER).astimezone(NY).time(), CLOSE_UNTIL), "opening": (BELL, OPEN_UNTIL)}.get(ed) or (FROM, UNTIL)
     if not a <= here.time() < z:
         return "not the hour"
     if ed == "opening":
@@ -556,7 +576,7 @@ def run_morning(store, core: dict, events: dict, call=WR.ask, http=WR._http, now
         rows = {r.get("s"): r.get("d") for g in (core.get("indices") or {}).values() if isinstance(g, list) for r in g if isinstance(r, dict)}
         return f"waiting for fresh prices (read in the last hour: {fresh(core, now)}, need the prices of {prev_day(today) if ed == 'morning' else today}, have " + ", ".join(f"{s} {rows.get(s)}" for s, _ in IDX + FUT) + ")"
     prev = date.fromisoformat(fig["prev"])
-    close, since = now if ed == "opening" else close_of(prev), datetime.combine(prev_day(prev), time(16), NY).astimezone(timezone.utc)
+    close, since = now if ed == "opening" else close_of(prev), close_of(prev_day(prev))
     items = own_and_official(store, core, now, since, http)
     own = [i for i in items if i.get("own")]
     ahead = next_day(today) if ed == "closing" else today

@@ -206,12 +206,13 @@ def export_site(store, cfg, out: str | Path, parts: dict | None = None, members=
 
 
 def after_close(now, last) -> bool:
-    """The day's final prices are ready (16:31 New York) and were not read yet: the closing report waits for them."""
-    from datetime import datetime, time
+    """The day's final prices are ready (31 minutes after the close) and were not read yet: the closing report waits for them."""
+    from datetime import timedelta
     from .community import NY, trading_day
+    from .morning import close_of
 
     d = now.astimezone(NY).date()
-    ready = datetime.combine(d, time(16, 31), NY)
+    ready = close_of(d) + timedelta(minutes=31)
     return trading_day(d) and last < ready <= now
 
 
