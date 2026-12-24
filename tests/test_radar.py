@@ -97,6 +97,15 @@ class TestRadar(unittest.TestCase):
         st.db.execute("INSERT INTO articles (key, created, day, web, writer, importance, headline, tries, body) VALUES (?,?,?,1,'money',5,'x',0,'{}')", (w[0]["key"], NOW.isoformat(), "2026-12-28"))
         self.assertEqual(R.waiting(st, 5), [])
 
+    def test_the_second_address(self):
+        good = web([packed(HEADS)])
+
+        def http(url, *a):
+            if url.startswith("https://data."):
+                raise urllib.error.URLError("certificate")
+            return good(url.replace("storage.googleapis.com/data.gdeltproject", "gdelt"))
+        self.assertEqual(R.fetch(NOW, http, 5)[0], 1)
+
     def test_no_more_than_the_limit(self):
         st = store(); st.kv_set("radar", {"asks": [{"id": str(n), "at": NOW.isoformat(), "day": "2026-12-28", "title": "x"} for n in range(R.DAY)]})
         self.assertEqual(go(st, desk({"g": "NVDA"})), [])
