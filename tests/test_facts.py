@@ -100,6 +100,32 @@ class TestFacts(unittest.TestCase):
         self.assertEqual([(g["src"], json.loads(g["syms"])) for g in got], [("S&P", ["NVDA"]), ("", ["NVDA"])])      # nor a source, nor an unknown stock
         self.assertIn("אל תכתוב מי דיווח", self.job(st, article())[0][-1])
 
+    def test_a_long_post_is_one_article_and_stays_his_words(self):
+        post = "סם אלטמן צייץ ב-X:\n" + "We will spend $35 billion next year. " * 200
+        parts = [post[i:i + 2900] for i in range(0, len(post), 2900)]
+        rows = [{**ROW, "id": 7 + i, "body": f"⟦{i + 1}/{len(parts)}⟧{p}"} for i, p in enumerate(parts)]
+        self.assertGreater(len(parts), 2)
+        self.assertEqual([(r["id"], r["body"]) for r in F.whole(rows)], [(7, post)])
+        self.assertEqual(F.whole(rows[1:]), [])                                        # a tail without its beginning says nothing
+        seen, st = [], store()
+        text = "סם אלטמן כתב ב-X שהחברה תוציא 35 מיליארד דולר בשנה הבאה. " + "לדבריו, הביקוש גבוה מהצפוי. " * 30
+        fact = {**FACT, "text": text + "הוא טוען שיש 77 מפעלים.", "who": "סם אלטמן", "tickers": []}
+        put(st, Rest(rows), call=lambda prompt, *a: seen.append(prompt) or {"facts": [fact, fact]})
+        self.assertEqual(len(seen), 1)
+        self.assertIn(post, seen[0])
+        got = st.rows("SELECT id, body, src FROM my_facts")
+        self.assertEqual([(g["id"], g["src"]) for g in got], [("7.0", "סם אלטמן")])
+        self.assertNotIn("77", got[0]["body"])                                         # a number he did not write
+        self.assertIn("35 מיליארד", got[0]["body"])
+        self.assertTrue(F.waiting(st, NOW, 5)[0]["long"])
+        self.assertLessEqual(len(F.as_items(st, NOW.replace(day=20))[0]["title"]), 500)
+
+    def test_what_counts_as_a_post(self):
+        for s in ("סם אלטמן צייץ ב - X", "סם אלטמן כתב ב-X:", "ציוץ של מאסק", "טראמפ כתב בטרות סושיאל", "Musk tweeted"):
+            self.assertTrue(F.POST.search(s), s)
+        for s in (ROW["body"], "מאסק מכר מניות של X", "קיידנס נפלה כמעט 14 אחוז", "אקסון הודיעה על רכישה"):
+            self.assertFalse(F.POST.search(s), s)
+
     def test_unclear_asks_and_does_not_guess(self):
         st, rest = store(), Rest([ROW])
         put(st, rest, says({}, {"text": "הדירוג של חברה גדולה ירד.", "who": "", "tickers": [], "ask": "על איזו חברה מדובר?"}))
