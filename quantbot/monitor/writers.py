@@ -669,7 +669,7 @@ def articles_for_news(store: MonitorStore, limit: int = 60) -> list[dict]:
     return out
 
 
-HOT, HOT_HOURS, HOT_FROM = 3, 18, 12                    # stories at the top of the news: how many, how old at most, and the least score
+HOT, HOT_HOURS, HOT_FROM = 3, 6, 12                    # stories at the top of the news: how many, how old at most, and the least score
 
 
 def hot(arts: list[dict], reads: dict[str, int], now: datetime | None = None) -> list[str]:
@@ -680,7 +680,7 @@ def hot(arts: list[dict], reads: dict[str, int], now: datetime | None = None) ->
         age = (now - (t if t.tzinfo else t.replace(tzinfo=timezone.utc))).total_seconds() / 3600
         x = a["art"]
         imp, vi = x.get("imp") or 6, x.get("vi") or x.get("imp") or 6                  # an opinion has no market score of its own
-        score = imp + vi + (1 if a["web"] >= 2 else 0) + 4 * reads.get(a["key"], 0) / most - age / 4
+        score = imp + vi + (1 if a["web"] >= 2 else 0) + 4 * reads.get(a["key"], 0) / most - age / 2
         if 0 <= age <= HOT_HOURS and score >= HOT_FROM:
             L.append((score, a["key"], next((s["t"] for s in x.get("st") or [] if s["t"]), "")))
     out, seen = [], set()
@@ -690,6 +690,33 @@ def hot(arts: list[dict], reads: dict[str, int], now: datetime | None = None) ->
         seen.add(tk)
         out.append(k)
     return out[:HOT]
+
+
+LEAD_HOURS = 4                                          # the story at the top of the app is never older than this, by the hour the reader sees
+
+
+def lead(news: list[dict], arts: list[dict], reads: dict[str, int], state: dict, now: datetime | None = None) -> dict:
+    """The one story at the top of the app: another one every clock hour, each story once. Newness counts most, so the day's biggest
+    story does not hold the place for hours. Nothing new in this hour: the last one stays until it is LEAD_HOURS old, then none (key "").
+    state is what the last call returned: {"hour", "key", "used"}."""
+    now, most, web = now or datetime.now(timezone.utc), max([*reads.values(), 10]), {a["key"]: a["web"] for a in arts}
+    hour, used, L = now.astimezone(IL).strftime("%Y-%m-%dT%H"), list(state.get("used") or []), {}
+    for n in news:
+        if not n.get("art") or not n.get("ts"):
+            continue
+        t = datetime.fromisoformat(n["ts"].replace("Z", "+00:00"))
+        age = (now - (t if t.tzinfo else t.replace(tzinfo=timezone.utc))).total_seconds() / 3600
+        if age <= LEAD_HOURS:
+            imp = n["art"].get("imp") or 6
+            L[n["id"]] = imp + (n["art"].get("vi") or imp) + (1 if web.get(n["id"], 0) >= 2 else 0) + 4 * reads.get(n["id"], 0) / most - 2 * max(age, 0)
+    cur = state.get("key") if state.get("key") in L else ""
+    if cur and state.get("hour") == hour:
+        return state
+    new = [k for k in L if k not in used]
+    if not new:
+        return {"hour": state.get("hour") or "", "key": cur, "used": used}      # the hour is not marked: the next story that arrives goes up at once
+    k = max(new, key=lambda x: (L[x], x))
+    return {"hour": hour, "key": k, "used": [*used, k][-60:]}
 
 
 def push_items(store: MonitorStore, since: str) -> list[tuple]:

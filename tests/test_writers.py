@@ -204,6 +204,23 @@ class TestHot(unittest.TestCase):
         self.assertEqual(W.hot(L, {"read": 90}, now)[:3], ["big", "read", "mine"])
         self.assertEqual(W.hot([], {}, now), [])
 
+    def test_another_story_at_the_top_every_hour(self):
+        from datetime import datetime, timedelta, timezone
+        at = lambda h, m=0: datetime(2026, 12, 24, h, m, tzinfo=timezone.utc)  # noqa: E731
+        n = lambda k, h, m, imp, vi: {"id": k, "ts": at(h, m).strftime("%Y-%m-%dT%H:%M:%S"), "art": {"imp": imp, "vi": vi}}  # noqa: E731
+        L = [n("four", 14, 30, 9, 9), n("netflix", 17, 40, 7, 8), n("altman", 18, 20, 7, 8), n("palantir", 18, 35, 6, 7), {"id": "post", "ts": "2026-12-24T18:50:00"}]
+        go = lambda st, now, L=L: W.lead(L, [], {}, st, now)  # noqa: E731
+        s = go({}, at(15)); self.assertEqual(s["key"], "four")
+        a = go(s, at(19, 1)); self.assertEqual(a["key"], "altman")                  # four hours old: gone, however big it was
+        self.assertEqual(go(a, at(19, 55), L + [n("later", 19, 50, 10, 10)]), a)    # the same one for the whole hour
+        b = go(a, at(20, 1)); self.assertEqual(b["key"], "netflix")                 # a stronger story, though an hour older
+        c = go(b, at(21, 1)); self.assertEqual(c["key"], "palantir")
+        d = go(c, at(22, 1)); self.assertEqual(d["key"], "palantir")                 # nothing new: the last one stays
+        self.assertEqual(go(d, at(22, 20), L + [n("x", 22, 15, 5, 5)])["key"], "x")  # and leaves as soon as a story arrives
+        self.assertEqual(go(d, at(23, 1))["key"], "")                                # it is old too: none, the day's report takes the place
+        self.assertEqual(go(a, at(19, 30), [x for x in L if x["id"] != "altman"])["key"], "netflix")       # the owner hid it
+        self.assertEqual(go({}, at(19), [])["key"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

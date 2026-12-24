@@ -355,5 +355,10 @@ def build_news_part(store: MonitorStore) -> dict:
                         "tk": list(dict.fromkeys(s["t"] for s in a["art"]["st"] if s["t"])), "ai": True, "src": a["src"], "art": a["art"]})
     out.sort(key=lambda x: x["ts"] or "", reverse=True)
     from .admin import pictures
-    from .writers import hot
-    return {"source": SOURCE, "news": out[:150], "hot": hot(arts, store.kv_get("reads", {}) or {}), **({"desks": d} if (d := pictures(store)) else {})}
+    from .writers import hot, lead
+    reads, was = store.kv_get("reads", {}) or {}, store.kv_get("news_lead", {}) or {}
+    top = lead(out[:150], arts, reads, was)           # the story at the top of the app, another one every hour
+    if top != was:
+        store.kv_set("news_lead", top)
+        print(f"news: at the top now: {top['key'] or 'none new enough'}", flush=True)
+    return {"source": SOURCE, "news": out[:150], "hot": hot(arts, reads), "lead": top["key"], **({"desks": d} if (d := pictures(store)) else {})}
