@@ -120,6 +120,17 @@ class TestFacts(unittest.TestCase):
         self.assertTrue(F.waiting(st, NOW, 5)[0]["long"])
         self.assertLessEqual(len(F.as_items(st, NOW.replace(day=20))[0]["title"]), 500)
 
+    def test_a_post_that_became_many_articles_is_written_again_as_one(self):
+        st, asked, row = store(), [], {**ROW, "body": "סם אלטמן צייץ ב-X: " + "We want one federal rule for AI. " * 9}
+        with mock.patch.object(F, "POST", re.compile("(?!)")):                          # as it was before
+            put(st, Rest([row]), call=says({}, {"text": "סם אלטמן מציע להקים סוכנות פדרלית."}))
+        st.upsert("articles", ["key", "created", "day", "tries", "headline"], [{"key": f"fact/7.{k}", "created": NOW.isoformat(), "day": "2026-12-22", "tries": 0, "headline": "x"} for k in (0, 1)])
+        self.assertEqual(st.db.execute("SELECT COUNT(*) FROM my_facts").fetchone()[0], 2)
+        one = lambda p, *a: asked.append(1) or {"facts": [{**FACT, "text": "סם אלטמן כתב ב-X שהוא רוצה כלל פדרלי אחד.", "who": "סם אלטמן", "tickers": []}]}  # noqa: E731
+        for _ in range(3):
+            put(st, Rest([row]), call=one)
+        self.assertEqual((len(asked), [r["id"] for r in st.rows("SELECT id FROM my_facts")], st.rows("SELECT key FROM articles")), (1, ["7.0"], []))
+
     def test_what_counts_as_a_post(self):
         for s in ("סם אלטמן צייץ ב - X", "סם אלטמן כתב ב-X:", "ציוץ של מאסק", "טראמפ כתב בטרות סושיאל", "Musk tweeted"):
             self.assertTrue(F.POST.search(s), s)
