@@ -168,7 +168,9 @@ def sync(cfg, store: MonitorStore, rest=None, now: datetime | None = None, call=
                 store.db.execute("UPDATE my_notes SET body=?, q='', answered=? WHERE id=?", ("" if answer == DONT_KNOW else answer, answer, r["id"]))
             continue
         body, reply, first = str(r["body"]), None, 0
-        if r["id"] in have:                               # a note with a question: his answer, or no answer for hours
+        # a post that was taken apart into many articles before this rule: once more, as one
+        redo = r["id"] in have and bool(POST.search(body[:300])) and store.db.execute("SELECT COUNT(*) FROM my_facts WHERE note=?", (r["id"],)).fetchone()[0] > 1
+        if r["id"] in have and not redo:                               # a note with a question: his answer, or no answer for hours
             open_ = store.rows("SELECT * FROM my_facts WHERE note=? AND ask<>'' ORDER BY id", (r["id"],))
             answer = str(r.get("answer") or "").strip() or (DONT_KNOW if clock - _t(r["created_at"]) > timedelta(hours=ASK_HOURS) else "")
             if not open_ or not answer:
@@ -179,6 +181,12 @@ def sync(cfg, store: MonitorStore, rest=None, now: datetime | None = None, call=
             print("facts: the AI service did not answer, the note waits for the next run", flush=True)
             break
         created = _t(r["created_at"])
+        if redo:
+            if not got:
+                continue
+            gone = store.db.execute("DELETE FROM articles WHERE key IN (SELECT 'fact/' || id FROM my_facts WHERE note=?)", (r["id"],)).rowcount
+            store.db.execute("DELETE FROM my_facts WHERE note=?", (r["id"],))
+            print(f"facts: post {r['id']} was {gone} articles, written again as one", flush=True)
         store.db.execute("DELETE FROM my_facts WHERE note=? AND ask<>''", (r["id"],))
         for k, f in enumerate(got, first):
             store.db.execute("INSERT OR REPLACE INTO my_facts VALUES (?,?,?,?,?,?,?,?)", (f"{r['id']}.{k}", r["id"], created.isoformat(),
