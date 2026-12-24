@@ -750,7 +750,6 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .otag{display:inline-block;font-size:11px;font-weight:800;color:#6b2a00;background:#ffe6cf;border-radius:6px;padding:1px 7px;margin-inline-end:6px;vertical-align:1px}
 .fxs.ok{background:#e3f6ec;color:#0b6b43}.fxs.bad{background:#fde9ec;color:#a8203a}
 .fxx{all:unset;cursor:pointer;margin-inline-start:auto;min-height:36px;display:inline-flex;align-items:center;font-weight:700;color:var(--sub);text-decoration:underline}.fxx.sure{color:#a8203a}
-.opn{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:5px;width:100%;padding:14px 2px;border-bottom:1px solid #bacbe16e}.opn:focus-visible{outline:3px solid #0959e8}.opn small{font-size:12px;color:var(--sub);font-weight:700}.opn b{font-size:17px;line-height:1.4;font-weight:800;color:var(--ink)}.opn span{font-size:14.5px;line-height:1.55;color:var(--text)}.opn em{font-style:normal;font-size:13.5px;font-weight:700;color:#0549de}
 .adm button:focus-visible,.adm input:focus-visible,.adm select:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
 .adh{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:800;margin:20px 0 8px;color:var(--ink)}
 .adg{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px}.adt{border-radius:14px;padding:12px;background:#ffffffb8;border:1px solid #fff}.adt b{display:block;font-size:24px;line-height:1.2;font-weight:800;color:var(--ink);text-align:start}.adt span{display:block;font-size:13px;font-weight:700;color:var(--text)}.adt small{display:block;font-size:12px;color:var(--sub);font-weight:600;margin-top:2px}
@@ -1108,7 +1107,7 @@ const isOwnerAcct = s => !!(s && s.user && s.user.app_metadata && s.user.app_met
 let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
-const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, facts:0, admin:0, help:0, journal:0, opinions:1, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
+const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, facts:0, admin:0, help:0, journal:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
 const hashOk = h => h === "admin" || h === "journal" || h === "help" || SECTIONS.some(([k]) => k === h);      // notifications open these
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
@@ -1141,7 +1140,7 @@ const IC = {
   calc:'<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4"/>',
   course:'<path d="M3 8.5 12 4l9 4.5-9 4.5z"/><path d="M7 10.5V15c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.5M21 8.5V14"/>',
   account:'<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/><circle cx="12" cy="12" r="10"/>'};
-const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["ai","ה-AI קונה"],["news","חדשות"],["videos","סרטונים"],["opinions","דעות"],["econ","יומן כלכלי"],["calc","מחשבונים"],["analyses","ניתוחים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["earn","דוחות"],["track","ביצועים"],["course","הקורס"]]
+const SECTIONS = [["overview","סקירה"],["watch","התיק שלי"],["ai","ה-AI קונה"],["news","חדשות"],["videos","סרטונים"],["econ","יומן כלכלי"],["calc","מחשבונים"],["analyses","ניתוחים"],["insiders","בעלי עניין"],["inst","מוסדיים"],["options","אופציות"],["tech","טכני"],["fund","פונדמנטלי"],["earn","דוחות"],["track","ביצועים"],["course","הקורס"]]
   .concat(MEMBERS ? [["account","חשבון"]] : []).concat([["more","עוד"]]);
 const JOBNAME = {prices:"מחירים",insiders:"בעלי עניין",holders:"13D/G",funds_13f:"13F",options:"אופציות",reports:"דוחות"};
 const TYPE_HE = {insider_buy:"קנייה של בעל עניין",insider_sell:"מכירה גדולה (לא בתוכנית)",insider_cluster:"קנייה מקובצת",holder_13d:"13D אקטיביסט",
@@ -1353,7 +1352,7 @@ function moreSheet(lock){
   const row = k => { used.add(k); return `<button data-tab="${k}" role="menuitem" class="${k===tab?"on":""}">${ic(k==="more"?MX_IC.bot:IC[k])}<span class="lb">${label(k)}</span>${lock(k)}${cv}</button>`; };
   const pick = ks => ks.filter(k => have.has(k));
   const quick = pick(["ai","econ","calc","course"]);
-  const groups = [["עדכונים",["news","opinions","videos","analyses","earn"]],["הכסף החכם",["insiders","inst","options"]],["ניתוח מניות",["tech","fund","track"]]]
+  const groups = [["עדכונים",["news","videos","analyses","earn"]],["הכסף החכם",["insiders","inst","options"]],["ניתוח מניות",["tech","fund","track"]]]
     .map(([t,ks]) => [t, pick(ks)]);
   quick.forEach(k => used.add(k)); groups.forEach(([,ks]) => ks.forEach(k => used.add(k)));
   const rest = SECTIONS.map(([k]) => k).filter(k => !used.has(k) && k !== "account" && k !== "more");   // a new section never gets lost
@@ -1384,7 +1383,7 @@ const SOC_IC = {
   tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'};
 function tabs(){
   const el = $("#tabs");
-  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai" || tab === "facts" || tab === "admin" || tab === "help" || tab === "journal" || tab === "opinions") { el.hidden = true; return; }   // legal pages: no chips
+  if (tab === "terms" || tab === "a11ystmt" || tab === "aedit" || tab === "econ" || tab === "calc" || tab === "earn" || tab === "ai" || tab === "facts" || tab === "admin" || tab === "help" || tab === "journal") { el.hidden = true; return; }   // legal pages: no chips
   if (tab === "videos") {        // the videos section: the owner's social profiles instead of the sector chips
     const so = (D && D.social) || {};
     const links = [["instagram","Instagram", so.instagram && `https://www.instagram.com/${so.instagram}/`],
@@ -1422,7 +1421,7 @@ async function view(){
   if (tab === "journal" && $("#jrnl")) return;                  // the journal keeps its own state; a refresh of the data does not touch it
   const t = tab;
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
-              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView, facts:factsView, opinions:opinionsView, admin:adminView, help:helpView, journal:journalView}[tab];
+              terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView, facts:factsView, admin:adminView, help:helpView, journal:journalView}[tab];
   let html;
   try { html = (GATE && LEVEL < (NEED[tab]||0)) ? paywall(NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
@@ -1748,12 +1747,13 @@ async function factsView(){
   if (!((OWNER && MEMBERS) || (EMBED && EMBED.facts))) return `<section class="sec"><div class="empty">המסך פתוח רק לבעלי האפליקציה.</div></section>`;
   if (!FX.list) await fxLoad();
   return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות ודעות לכתבים</div>
+    <p class="mbs">המסך הזה פתוח רק לך. הקהל רואה רק את הכתבות שיוצאות ממנו, בחדשות.</p>
     <form id="fxform" onsubmit="return false">
       <div class="fxw" role="group" aria-label="סוג ההודעה">${[["fact","עובדה"],["opinion","דעה"]].map(([k,l]) => `<button type="button" class="${FX.kind===k?"on":""}" aria-pressed="${FX.kind===k}" data-fxk="${k}">${l}</button>`).join("")}</div>
       <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="40000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי, דבר אחד או כמה ביחד. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;קיידנס נפלה כמעט 14 אחוז"}">${esc(FX.body)}</textarea></label>
       ${FX.at || FX.later ? `<label class="fxl">מתי לפרסם?<input type="datetime-local" data-fx="at" value="${esc(FX.at)}"></label>` : '<button type="button" class="adx fxlt" data-fxlater="1">לתזמן למועד אחר</button>'}
       <button type="button" class="btn lbtn" id="fxsend" ${FX.busy ? "disabled" : ""}>שליחה לכתבים</button><div class="edmsg" id="fxmsg" role="status">${esc(FX.msg)}</div>
-      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, במדור דעות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. ציוץ או פוסט שמדביקים בשלמותו, גם ארוך, הופך לכתבה אחת. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
+      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, והיא עולה בחדשות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. ציוץ או פוסט שמדביקים בשלמותו, גם ארוך, הופך לכתבה אחת. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
     </form></section>
     <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">העובדות נכנסות גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
 }
@@ -2978,19 +2978,11 @@ async function articleSheet(id){
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"article"}, ""); }
   dr.scrollTop = 0;
 }
-/* דעות: the owner's opinions, each with a desk's addition; they arrive with the news file */
-async function opinionsView(){
-  const [p] = await need("news"), L = ((p && p.news) || []).filter(x => x.art && x.art.op);
-  if (!L.length) return `<div class="wall"><div class="ic">💬</div><h2>דעות – בקרוב</h2><p>כאן יופיעו הפרשנויות של הכתבים על השוק.</p></div>`;
-  return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.opinions}</svg>דעות<span class="r">פרשנות</span></div>
-    ${L.slice(0, 40).map(x => `<button class="opn" data-art="${esc(x.id)}"><small class="num">${newsTime(x.ts)}</small><b>${esc(x.art.h)}</b><span>${esc(x.art.lead || "")}</span><em>${esc(x.art.w)}: ${esc(x.art.at)}</em></button>`).join("")}
-    <div class="note">דעות ופרשנות בלבד, לא ייעוץ השקעות ולא המלצה לקנות או למכור.</div></section>`;
-}
 const newsZ = t => !t ? "1970-01-01T00:00:00Z" : t.endsWith("Z") || t.includes("+") ? t : t + "Z";
 async function news(){
   const [p, old] = await need("news", ...(mbOn() ? ["briefs"] : []));
   const top = mbGet(), BR = ((old && old.list) || []).filter(b => !top || mbKey(b) !== mbKey(top)).map(b => ({ts:b.at, h:b.h, s:b.y, br:b}));      // editions that left the top of the home screen
-  const N = ((p && p.news) || []).filter(x => !(x.art && x.art.op)).concat(BR).sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts))), src = (p && p.source) || "אינטראקטיב ישראל";      // opinions have a section of their own
+  const N = ((p && p.news) || []).concat(BR).sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts))), src = (p && p.source) || "אינטראקטיב ישראל";
   if (!N.length) return `<div class="wall"><div class="ic">📰</div><h2>חדשות – בקרוב</h2><p>מדור החדשות נבנה עכשיו ויופיע כאן אוטומטית.</p></div>`;
   const tracked = s => !!(D && D.companies && D.companies[s]);
   const hm = ts => { const d = new Date(ts.endsWith("Z")||ts.includes("+")?ts:ts+"Z"); return isNaN(d) ? "" : d.toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jerusalem"}); };
@@ -3010,7 +3002,7 @@ async function news(){
     <div class="ngrid">${N.slice(0,n).map(x=>{ const f = (x.f||[]).filter(f=>f.v), tone = (f.find(f=>f.d)||{}).d || "";
       return `<article class="ncard ${x.br?mbEd(x.br):tone?"t-"+tone:""}">
         <div class="ntop"><span class="nbrand">LORD'S ALERTS · חדשות</span><span class="ntm num">${hm(x.ts)}</span></div>
-        ${x.br?`<button class="aopen" data-brief="${esc(mbKey(x.br))}"><span class="mbtag">${mbName(x.br)}</span><h3 class="nh">${esc(x.h)}</h3><span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:x.art?`<button class="aopen" data-art="${esc(x.id)}">${artPic(x.art)}<h3 class="nh">${esc(x.h)}</h3>${artBy(x.art)}<span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:`<h3 class="nh">${esc(x.h)}</h3>`}
+        ${x.br?`<button class="aopen" data-brief="${esc(mbKey(x.br))}"><span class="mbtag">${mbName(x.br)}</span><h3 class="nh">${esc(x.h)}</h3><span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:x.art?`<button class="aopen" data-art="${esc(x.id)}">${artPic(x.art)}<h3 class="nh">${x.art.op?'<span class="otag">דעה</span>':""}${esc(x.h)}</h3>${artBy(x.art)}<span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:`<h3 class="nh">${esc(x.h)}</h3>`}
         ${f.length?`<div class="nfig">${f.map(v=>`<div class="nf ${v.d?"t-"+v.d:""}"><b class="num" dir="ltr">${esc(v.v)}</b>${v.l?`<span>${esc(v.l)}</span>`:""}</div>`).join("")}</div>`:""}
         ${x.s && !x.art && !x.br?`<p class="ns">${esc(x.s)}</p>`:""}
         ${ecal(x)}

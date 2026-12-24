@@ -245,6 +245,12 @@ class TestFacts(unittest.TestCase):
         self.assertEqual(len(re.findall(r"public\.is_owner\(\)", sql)), 5)
         self.assertIn("revoke all on public.owner_facts from anon, authenticated", sql)
 
+    def test_opinions_have_no_section_and_go_up_with_the_news(self):
+        from quantbot.monitor import facts
+        html = Path(facts.__file__).with_name("dashboard.html").read_text(encoding="utf-8")
+        self.assertNotIn('"opinions","', html.replace(" ", "")); self.assertNotIn("opinionsView", html)
+        self.assertIn('x.art.op?\'<span class="otag">דעה</span>\'', html)
+
 
 if __name__ == "__main__":
     unittest.main()
