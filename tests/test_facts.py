@@ -100,6 +100,19 @@ class TestFacts(unittest.TestCase):
         self.assertEqual([(g["src"], json.loads(g["syms"])) for g in got], [("S&P", ["NVDA"]), ("", ["NVDA"])])      # nor a source, nor an unknown stock
         self.assertIn("אל תכתוב מי דיווח", self.job(st, article())[0][-1])
 
+    def test_a_post_from_a_screenshot_stays_the_words_of_its_writer(self):
+        body, seen = "Dana Example (@dana_example) כתב ברשת X:\nwe signed a $2.5 billion cloud deal with Nvidia", []
+        fact = {**FACT, "text": "Dana Example כתב ב-X שנחתם הסכם ענן של 2.5 מיליארד דולר עם אנבידיה.", "who": "Dana Example"}
+        st = store()
+        put(st, Rest([{**ROW, "body": body}]), call=lambda prompt, *a: seen.append(prompt) or {"facts": [fact]})
+        self.assertIn("ולא שזה נכון", seen[0])
+        r = st.rows("SELECT body, src FROM my_facts")[0]
+        self.assertEqual((r["body"], r["src"]), (fact["text"], "Dana Example"))
+        page = (Path(F.__file__).parent / "dashboard.html").read_text(encoding="utf-8")
+        read = page[page.index("async function fxPic("):page.index("async function fxSend(")]
+        self.assertNotIn("upload", read)                                               # the picture stays on the owner's device
+        self.assertNotIn("sb.", read)
+
     def test_unclear_asks_and_does_not_guess(self):
         st, rest = store(), Rest([ROW])
         put(st, rest, says({}, {"text": "הדירוג של חברה גדולה ירד.", "who": "", "tickers": [], "ask": "על איזו חברה מדובר?"}))
