@@ -34,6 +34,7 @@ WINDOW_H, BACK_MIN = 3, 80                                # headlines of the las
 SEND, DAY, OPEN_H = 4, 30, 14                             # requests at most in one search and in one day, and how long a request stays open
 LEAST_SITES, LEAST_HOT = 2, 6                             # a subject that one site carries, or that the desk finds dull, is not sent
 GROUPS, MAX_FILE = 28, 40_000_000
+HAND_H = 12                                               # a search started by hand looks this far back
 # the sites that count: known newsrooms that cover Wall Street. Pages that machines write by the thousand (holdings, "shares sold by") are not here
 SITES = ("reuters.com", "cnbc.com", "bloomberg.com", "wsj.com", "ft.com", "marketwatch.com", "barrons.com", "finance.yahoo.com", "apnews.com", "businessinsider.com",
          "investors.com", "forbes.com", "fortune.com", "nytimes.com", "washingtonpost.com", "axios.com", "politico.com", "thestreet.com", "benzinga.com", "investing.com",
@@ -164,7 +165,7 @@ def choose(G: list[dict], off: list[dict], known: list[str], key: str, call) -> 
 
 
 def run(store: MonitorStore, http=None, call=None, key: str | None = None, now: datetime | None = None, force: bool = False) -> list[dict]:
-    """The new requests to the owner (force: now, whatever the hour). Everything is kept in one row of the bot's database."""
+    """The new requests to the owner (force: now, whatever the hour, over the last HAND_H hours). Everything is kept in one row of the bot's database."""
     from . import facts, writers as WR
     http, call = http or WR._http, call or WR.ask
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip() if key is None else key
@@ -174,14 +175,15 @@ def run(store: MonitorStore, http=None, call=None, key: str | None = None, now: 
     hour, day = il.strftime("%Y-%m-%dT%H"), il.date().isoformat()
     if not key or not (force or (FROM <= il.hour < UNTIL and st.get("hour") != hour)):
         return []
-    files, new = fetch(now, http)
+    files, new = fetch(now, http, HAND_H * 60 if force else BACK_MIN)
     if not files:
         print("radar: no file could be read, trying again on the next run", flush=True)
         return []
-    since = (now - timedelta(hours=WINDOW_H)).isoformat()
+    since = (now - timedelta(hours=HAND_H if force else WINDOW_H)).isoformat()
     heads = list({h["u"]: h for h in [*new, *(st.get("heads") or [])] if h["at"] >= since}.values())[:4000]
     core = {"companies": {c["symbol"]: {"title": c.get("title") or ""} for c in store.companies()}}
     G = groups(heads, core)
+    print("radar: " + (", ".join(f"{g['k']} {g['sites']}" for g in G[:15]) or "no subject on two sites"), flush=True)
     WR.ensure_schema(store)
     asked = [t for t in st.get("asks") or [] if t["at"] > (now - timedelta(days=2)).isoformat()]
     write = [t for t in st.get("write") or [] if t["at"] > (now - timedelta(days=2)).isoformat()]
@@ -191,6 +193,7 @@ def run(store: MonitorStore, http=None, call=None, key: str | None = None, now: 
     if T is None:
         print("radar: the AI service did not answer, trying again on the next run", flush=True)
         return []
+    print(f"radar: the desk chose {len(T)} subjects" + "".join(f" | {t['hot']} {t['title']}" for t in T[:8]), flush=True)
     left, out = min(SEND, DAY - sum(t["day"] == day for t in asked)), []
     for t in T:
         g = G[t["g"]]
