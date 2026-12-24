@@ -775,6 +775,8 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .adseg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:#dfe9f7;margin-bottom:12px}.adseg button{all:unset;cursor:pointer;min-height:44px;display:grid;place-items:center;border-radius:11px;font-size:14px;font-weight:800;color:#44526a}.adseg .on{background:#fff;color:#0549de;box-shadow:0 1px 4px #0b2a6b26}
 .adml{display:flex;gap:4px;margin-top:6px}.adml span{flex:1;text-align:center;min-width:0}.adml b{display:block;font-size:13px;font-weight:800;color:var(--ink)}.adml small{font-size:12px;color:var(--sub)}.adl2{flex:1 1 0;min-width:0}.adl2 b{text-align:right}.adr.off .adl2{opacity:.55}
 .dav{flex:none;width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#0549de}.dav img{width:100%;height:100%;object-fit:cover}.dav svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.8}.abi{width:30px;height:30px;border-radius:50%;object-fit:cover}
+.fxpic{box-sizing:border-box;cursor:pointer;min-height:46px;display:flex;align-items:center;justify-content:center;gap:9px;border-radius:12px;border:1px dashed #8fb0ea;background:#f3f7ff;color:#0549de;font-size:15px;font-weight:800}.fxpic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.fxpic input{position:absolute;width:1px;height:1px;opacity:0}.fxpic:focus-within{outline:3px solid #0959e8;outline-offset:2px}.fxpic.busy{opacity:.6;pointer-events:none}
+.fxpn{margin:0;padding:11px 12px;border-radius:12px;background:#fff8e3;border:1px solid #ecd38a;color:#3d2c00;font-size:14px;line-height:1.5}.fxpn:empty{display:none}
 .fxlt{justify-self:start;padding:0}.fxl input[type=file]{padding:10px}button.nrow.tease{cursor:pointer}.cpn{max-width:420px;padding:4px 18px 0}.cpn label{display:block;font-size:14px;font-weight:800;margin-bottom:6px;color:var(--ink)}.pr s{font-size:.6em;color:var(--sub);font-weight:600}
 .ban{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 14px;border-radius:14px;background:#0549de;color:#fff;font-size:14.5px;line-height:1.45;font-weight:700}.ban[hidden]{display:none}.ban span{flex:1;min-width:0}.ban.warn{background:#fff0c9;color:#4d3500}.ban.sale{background:#0b6b43}.ban button{all:unset;cursor:pointer;min-height:44px;display:inline-grid;place-items:center;padding:0 12px;border-radius:10px;background:#ffffff2e;font-weight:800}.ban .x{background:none;min-width:44px;padding:0}
 .fxw:has(>:nth-child(3)){grid-template-columns:repeat(3,1fr)}
@@ -1709,7 +1711,7 @@ function lazyPart(name){                       // a part the home screen shows: 
 /* ---------- עובדות לכתבים: the owner's fact desk ----------
    One box: he writes what he read, one thing or ten. The bot takes the facts out, finds the stock and who did it, writes an article from
    each, and uses them in the closing report and in the next morning's brief (quantbot/monitor/facts.py). */
-const FX = {kind:"fact", body:"", at:"", msg:"", list:null, busy:false, ans:{}};
+const FX = {kind:"fact", pic:"", reading:false, body:"", at:"", msg:"", list:null, busy:false, ans:{}};
 async function fxLoad(){
   if (EMBED) { FX.list = EMBED.facts || []; return; }
   const {data, error} = await sb.from("owner_facts").select("*").order("id", {ascending:false}).limit(80);
@@ -1733,13 +1735,53 @@ async function factsView(){
   return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות ודעות לכתבים</div>
     <form id="fxform" onsubmit="return false">
       <div class="fxw" role="group" aria-label="סוג ההודעה">${[["fact","עובדה"],["opinion","דעה"]].map(([k,l]) => `<button type="button" class="${FX.kind===k?"on":""}" aria-pressed="${FX.kind===k}" data-fxk="${k}">${l}</button>`).join("")}</div>
+      <label class="fxpic ${FX.reading ? "busy" : ""}" id="fxpicl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg><span>${FX.reading ? "קורא את הצילום…" : "צילום מסך של פוסט"}</span><input type="file" accept="image/*" id="fxpic"></label>
+      <p class="fxpn" id="fxpn" role="status">${esc(FX.pic)}</p>
       <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="3000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי, דבר אחד או כמה ביחד. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;קיידנס נפלה כמעט 14 אחוז"}">${esc(FX.body)}</textarea></label>
       ${FX.at || FX.later ? `<label class="fxl">מתי לפרסם?<input type="datetime-local" data-fx="at" value="${esc(FX.at)}"></label>` : '<button type="button" class="adx fxlt" data-fxlater="1">לתזמן למועד אחר</button>'}
       <button type="button" class="btn lbtn" id="fxsend" ${FX.busy ? "disabled" : ""}>שליחה לכתבים</button><div class="edmsg" id="fxmsg" role="status">${esc(FX.msg)}</div>
-      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, במדור דעות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
+      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, במדור דעות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. מצילום של פוסט נלקח רק הטקסט, והתמונה לא נשמרת ולא מוצגת לקוראים. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
     </form></section>
     <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">העובדות נכנסות גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
 }
+/* a screenshot of a post (X and the like): read on this device, and only its text goes into the box, for the owner to check.
+   The picture is not uploaded, not kept and never shown to readers: it is a source, like anything else he read. */
+const FX_UI = /^(?:post|פוסט|translate (?:post|bio)|show (?:more|original|translation)|follow(?:ing)?|subscribe|reply|post your reply|relevant.*|most relevant.*|view (?:quotes|post engagements|activity)|תרגום.*|תרגם.*|הצגת עוד|הצג עוד|מעקב|עוקב|הגב.*|תגובות.*)$/i;
+const FX_END = /\d{1,2}:\d{2}\s*(?:[AP]M)?\s*[·•.\-|]|\b[\d.,]+[KMB]?\s*(?:views|reposts|quotes|likes|bookmarks)\b|[\d.,]+[KMB]?\s*(?:צפיות|ציטוטים|לייקים)|^(?:post your reply|relevant|most relevant)/i;
+function postText(raw){                                   // {who, at, body, cut} from what was read
+  const L = raw.split(/\n/).map(s => s.replace(/[\u200e\u200f\u202a-\u202e]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const i = L.findIndex(s => /(?:^|[^\w.])@[A-Za-z0-9_]{2,15}\b/.test(s)); if (i < 0) return {who:"", at:"", body:L.filter(s => !FX_UI.test(s) && /[A-Za-zא-ת]{2}/.test(s)).join("\n"), cut:false};
+  const at = L[i].match(/@([A-Za-z0-9_]{2,15})/)[1], name = s => (s.match(/[A-Za-zא-ת][A-Za-zא-ת.'’\-]*(?: [A-Za-zא-ת][A-Za-zא-ת.'’\-]*)*/g) || []).filter(x => !FX_UI.test(x)).sort((a, b) => b.length - a.length)[0] || "";
+  const before = L[i].slice(0, L[i].indexOf("@" + at)), who = name(before).length > 2 ? name(before) : i ? name(L[i-1].replace(/\b(?:Follow(?:ing)?|Subscribe)\b/gi, "")) : "";
+  const rest = L.slice(i + 1), e = rest.findIndex(s => FX_END.test(s)), part = e < 0 ? rest : rest.slice(0, e);
+  return {who:who.replace(/(?: [A-Z]{1,2})+$/, ""), at, body:part.filter(s => !FX_UI.test(s) && /[A-Za-zא-ת0-9]{2}/.test(s)).join("\n"), cut:L.some(s => /^(?:show more|הצגת עוד|הצג עוד)$/i.test(s))};
+}
+function picCanvas(im){                                   // large, grey, and always dark letters on white
+  const k = Math.min(3, Math.max(1, 1700 / im.width), 5200 / im.height), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const x = c.getContext("2d", {willReadFrequently:true}); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height);
+  const g = x.getImageData(0, 0, c.width, c.height), d = g.data; let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += d[i] = d[i]*.3 + d[i+1]*.59 + d[i+2]*.11;
+  const inv = sum / (d.length / 4) < 110;
+  for (let i = 0; i < d.length; i += 4) d[i] = d[i+1] = d[i+2] = inv ? 255 - d[i] : d[i];
+  x.putImageData(g, 0, 0); return c;
+}
+let TXT = null;
+function textWorker(){ return TXT = TXT || (async () => { if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js"); return Tesseract.createWorker(["eng", "heb"]); })().catch(e => { TXT = null; throw e; }); }
+async function fxPic(file){
+  if (!file || FX.reading) return;
+  FX.reading = true; FX.pic = ""; FX.msg = ""; view();
+  try {
+    const im = await createImageBitmap(file), r = await (await textWorker()).recognize(picCanvas(im)), p = postText(r.data.text);
+    if (p.body.length < 10) FX.pic = "לא הצלחתי לקרוא טקסט מהצילום. אפשר לכתוב במילים שלך מה נאמר בו.";
+    else {
+      const add = (p.at ? `${p.who || "@" + p.at}${p.who ? ` (@${p.at})` : ""} כתב ברשת X:\n` : "") + p.body;
+      FX.body = (FX.body.trim() ? FX.body.trim() + "\n\n" : "") + add; if (FX.body.length > 3000) FX.body = FX.body.slice(0, 3000);
+      FX.pic = "בדוק שהטקסט נקרא נכון, במיוחד מספרים ושמות. " + (p.at ? `ודא ש-@${p.at} הוא החשבון האמיתי.` : "לא זיהיתי מי כתב, אז הוסף את השם.") + (p.cut ? " נראה שהפוסט חתוך (\"הצגת עוד\"). כדאי לצלם אותו פתוח." : "");
+    }
+  } catch(e) { FX.pic = "הצילום לא נקרא. בדוק את החיבור לאינטרנט ונסה שוב."; }
+  FX.reading = false; if (tab === "facts") view();
+}
+document.addEventListener("change", e => { if (e.target.id === "fxpic") fxPic(e.target.files[0]); });
 async function fxSend(){
   const say = t => { FX.msg = t; const m = $("#fxmsg"); if (m) m.textContent = t; }, body = FX.body.trim();
   if (body.length < 10) { say("כתוב כמה מילים על מה שקרה."); return; }
@@ -1750,7 +1792,7 @@ async function fxSend(){
   try {
     if (EMBED) EMBED.facts.unshift({kind:FX.kind, body, send_at, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", arts:[]});
     else { const {error} = await sb.from("owner_facts").insert({kind:FX.kind, body, ...(send_at ? {send_at} : {})}); if (error) throw error; }
-    FX.body = FX.at = ""; FX.later = false; FX.msg = send_at ? "תוזמן. הכתבות ייכתבו במועד שבחרת." : "נשלח. הכתבות יעלו תוך כמה דקות."; await fxLoad();
+    FX.body = FX.at = FX.pic = ""; FX.later = false; FX.msg = send_at ? "תוזמן. הכתבות ייכתבו במועד שבחרת." : "נשלח. הכתבות יעלו תוך כמה דקות."; await fxLoad();
   } catch(e) { FX.msg = "השליחה נכשלה. הטקסט נשאר כאן, אפשר לנסות שוב."; }
   FX.busy = false; if (tab === "facts") view();
 }
