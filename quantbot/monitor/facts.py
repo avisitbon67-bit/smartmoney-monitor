@@ -148,8 +148,11 @@ def sync(cfg, store: MonitorStore, rest=None, now: datetime | None = None, call=
         raise
     rows = whole(rows)
     clock = now or datetime.now(timezone.utc)
+    ids = {r["id"] for r in rows}
+    from .radar import strip_mark
+    rows = strip_mark(rows, store)                        # replies to the radar's requests
     later = {r["id"] for r in rows if r.get("send_at") and _t(r["send_at"]) > clock}
-    every, rows = rows, [{**r, "created_at": r.get("send_at") or r["created_at"]} for r in rows if r["id"] not in later]      # written ahead: it counts from its time on
+    rows = [{**r, "created_at": r.get("send_at") or r["created_at"]} for r in rows if r["id"] not in later]      # written ahead: it counts from its time on
     index = {c["symbol"]: c.get("title") or "" for c in store.companies()}
     try:
         index.update({r["ticker"]: r["name"] or "" for r in store.rows("SELECT ticker, name FROM wide_index")})
@@ -194,7 +197,7 @@ def sync(cfg, store: MonitorStore, rest=None, now: datetime | None = None, call=
         store.db.execute("INSERT OR IGNORE INTO my_notes (id, created, body) VALUES (?,?,?)", (r["id"], created.isoformat(), body))
         store.db.commit()
         n += len(got)
-    alive = {r["id"] for r in every}
+    alive = ids
     oldest = min(alive, default=0)
     for i in have - alive:                                # deleted by him, or older than KEEP_DAYS (then the articles stay)
         if i > oldest:

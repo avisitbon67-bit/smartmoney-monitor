@@ -259,6 +259,13 @@ def cmd_cloud_run(args) -> int:
                 print("stopped by the owner: nothing new is written" if admin.paused(store) else f"facts: {facts.sync(own, store)} new")
         except Exception as exc:  # noqa: BLE001
             print(f"facts: failed ({type(exc).__name__})")
+        asks = []
+        try:                                     # what the finance sites talk about now: written from an official source, or asked of the owner
+            from . import admin, radar
+            if own.enabled and not admin.paused(store):
+                asks = radar.run(store)
+        except Exception as exc:  # noqa: BLE001
+            print(f"radar: failed ({type(exc).__name__})")
         ran = cloud_run(cfg, store, Scheduler(cfg), force=force)
         print("ran:", ", ".join(ran) or "nothing due")
         for j in store.jobs():
@@ -333,6 +340,13 @@ def cmd_cloud_run(args) -> int:
             except Exception as exc:  # noqa: BLE001
                 print(f"admin: failed ({type(exc).__name__})")
             try:
+                from . import admin, push, radar
+                upload(sb, {"owner/radar.json": radar.file(store)})
+                if asks:
+                    print(f"radar: told on {admin.tell(sb, push.owners(sb.url, sb.service_key), *radar.message(asks), 'radar', url='#facts')} devices")
+            except Exception as exc:  # noqa: BLE001
+                print(f"radar file: failed ({type(exc).__name__})")
+            try:
                 facts.report(sb, store)
             except Exception as exc:  # noqa: BLE001
                 print(f"facts report: failed ({type(exc).__name__})")
@@ -379,6 +393,8 @@ def cmd_demo(args) -> int:
     payload["held"] = {s: max(1, 31 - 2 * i) for i, s in enumerate(sorted(payload["companies"], key=lambda s: (s not in ("NVDA", "AAPL", "TSLA"), s))[:20])}
     from .morning import demo_brief
     payload["morning"], payload["facts"] = demo_brief(payload), []
+    payload["radar"] = {"asks": [{"id": "0123456789", "at": payload["generated_at"], "sym": "NVDA", "name": "NVIDIA", "title": "מדברים על עסקה חדשה של אנבידיה", "n": 7,
+                                  "ask": ["עם איזו חברה, ומה כלול בעסקה?", "באיזה סכום?", "מי הודיע?"], "links": [{"s": "example.com", "u": "https://example.com/"}]}]}
     Path(args.out).write_text(render_html(payload), encoding="utf-8")
     print(f"wrote {args.out} (MADE-UP demo data)")
     return 0
