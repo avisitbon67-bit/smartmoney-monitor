@@ -776,6 +776,7 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .dav{flex:none;width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#0549de}.dav img{width:100%;height:100%;object-fit:cover}.dav svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.8}.abi{width:30px;height:30px;border-radius:50%;object-fit:cover}
 .fxlt{justify-self:start;padding:0}.fxl input[type=file]{padding:10px}button.nrow.tease{cursor:pointer}.cpn{max-width:420px;padding:4px 18px 0}.cpn label{display:block;font-size:14px;font-weight:800;margin-bottom:6px;color:var(--ink)}.pr s{font-size:.6em;color:var(--sub);font-weight:600}
 .ban{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 14px;border-radius:14px;background:#0549de;color:#fff;font-size:14.5px;line-height:1.45;font-weight:700}.ban[hidden]{display:none}.ban span{flex:1;min-width:0}.ban.warn{background:#fff0c9;color:#4d3500}.ban.sale{background:#0b6b43}.ban button{all:unset;cursor:pointer;min-height:44px;display:inline-grid;place-items:center;padding:0 12px;border-radius:10px;background:#ffffff2e;font-weight:800}.ban .x{background:none;min-width:44px;padding:0}
+.rd h3{margin:0;font-size:17px;line-height:1.4;font-weight:800;color:var(--ink);overflow-wrap:anywhere}.rd ul{margin:8px 0;padding-inline-start:20px;font-size:15px;line-height:1.55;color:var(--text)}.rd .fxl{margin-top:10px}.rd .fxl textarea{min-height:84px}.rdb{display:flex;gap:8px;margin-top:8px}
 .fxw:has(>:nth-child(3)){grid-template-columns:repeat(3,1fr)}
 @media (prefers-reduced-motion:reduce){.adsw i{transition:none}}
 /* the day's three reports keep one color each wherever they stand: morning green, opening silver, closing red */
@@ -1108,7 +1109,7 @@ let OWNER = MEMBERS ? false : DEV_OWNER;
 const GATE = MEMBERS || (PREVIEW_LOCKS && !OWNER);
 let sb = null, session = null, subRow = null, LEVEL = MEMBERS ? 0 : (GATE ? 0 : 3), authView = "login", authMsg = null, period = "monthly", afterLogin = false;
 const NEED = {overview:0, watch:0, ai:0, videos:1, analyses:1, aedit:0, facts:0, admin:0, help:0, journal:0, course:0, insiders:2, inst:3, options:3, tech:3, fund:3, track:3, news:1, econ:0, calc:0, earn:3, more:0, account:0, plans:0};
-const hashOk = h => h === "admin" || h === "journal" || h === "help" || SECTIONS.some(([k]) => k === h);      // notifications open these
+const hashOk = h => h === "admin" || h === "facts" || h === "journal" || h === "help" || SECTIONS.some(([k]) => k === h);      // notifications open these
 const PLAN_LEVEL = {news:1, insiders:2, pro:3};
 const PLANS = [
   {k:"news", n:"חדשות", m:99, y:990, f:[["חדשות שוק ועדכונים",1],["קהילת המנויים וכתבי ה-AI",1],["פס שוק: S&P 500, QQQ, VIX ומצב השוק",1],["רכישות ומכירות של בעלי עניין",0],["כל שאר המדורים",0]]},
@@ -1197,7 +1198,7 @@ async function load(){
   } catch(e){ if (D) { $("#offline").hidden = false; $("#state").classList.add("off"); return; }
     $("#view").innerHTML = `<div class="empty">אין חיבור לבוט (${esc(e.message)}).</div>`; $("#state").classList.add("off"); }
 }
-const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "admin" ? (OWNER ? "owner/admin.json" : "editor/panel.json") : n === "morning" || n === "opening" || n === "closing" || n === "briefs" ? (OWNER ? "owner/" : "news/") + n + ".json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
+const MPATH = n => n.startsWith("px/") ? "free/" + n + ".json" : n === "news" ? "news/news.json" : n === "analyses" ? "news/analyses.json" : n === "events" ? "news/events.json" : n === "admin" ? (OWNER ? "owner/admin.json" : "editor/panel.json") : n === "morning" || n === "opening" || n === "closing" || n === "briefs" ? (OWNER ? "owner/" : "news/") + n + ".json" : n === "radar" ? "owner/radar.json" : n === "course" ? (OWNER ? "owner/course.json" : "free/course.json") : n === "videos" ? "news/videos.json" : n === "insiders" ? "insiders/insiders.json" : n === "search" ? "free/search.json" : n === "wpx" ? "free/wpx.json" : "pro/" + n + ".json";
 /* data files are kept on this device (per account) and shown at once; the fresh copy follows in the background */
 const DC = "lord-data-v1";
 let CUID = "anon";
@@ -1224,13 +1225,13 @@ async function part(name){
     const j = await sgetFast(MPATH(name), fresh => { P[name] = fresh; const t = tab; setTimeout(() => { if (t === tab && D) view(); }, 0); });
     if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
-    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "admin" || name === "morning" || name === "opening" || name === "closing" || name === "briefs") return EMBED[name] || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "admin" || name === "radar" || name === "morning" || name === "opening" || name === "closing" || name === "briefs") return EMBED[name] || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url, {cache:"no-cache"}); if (!r.ok) return null; P[name] = await r.json();   /* revalidate: GitHub Pages caches files for 10 minutes */ return P[name]; } catch(e) { return null; }
 }
 const need = (...names) => Promise.all(names.map(part));
-const partLevel = n => n === "admin" || n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" || n === "morning" || n === "opening" || n === "closing" || n === "briefs" ? 1 : n === "insiders" ? 2 : 3;
+const partLevel = n => n === "admin" || n === "radar" || n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" || n === "morning" || n === "opening" || n === "closing" || n === "briefs" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
 function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
@@ -1719,11 +1720,41 @@ function lazyPart(name){                       // a part the home screen shows: 
    each, and uses them in the closing report and in the next morning's brief (quantbot/monitor/facts.py). */
 const FX = {kind:"fact", body:"", at:"", msg:"", list:null, busy:false, ans:{}};
 async function fxLoad(){
-  if (EMBED) { FX.list = EMBED.facts || []; return; }
+  if (EMBED) { fxMarks(EMBED.facts || []); return; }
   const {data, error} = await sb.from("owner_facts").select("*").order("id", {ascending:false}).limit(80);
   if (error) { FX.msg = /find the table|does not exist|schema cache/.test(error.message || "") ? "הטבלה עוד לא נוצרה ב-Supabase." : "הרשימה לא נטענה."; FX.list = FX.list || []; return; }
-  FX.list = fxWhole(data || []);
+  fxMarks(fxWhole(data || []));
 }
+/* topics waiting for his facts (quantbot/monitor/radar.py): a reply is an ordinary note with the topic's mark in front of it */
+const RD_SKIP = "לא מעניין", RD_MARK = /^⟦n:([0-9a-f]{10})⟧\s*/;
+function fxMarks(L){ FX.done = new Set(); FX.list = L.map(r => { const m = r.body.match(RD_MARK); if (!m) return r; FX.done.add(m[1]); return {...r, body:r.body.slice(m[0].length)}; }).filter(r => r.body !== RD_SKIP); }
+async function rdLoad(){ if (EMBED) { P.radar = EMBED.radar; return; } const j = await sget(MPATH("radar")).catch(() => null); if (j) P.radar = j; }
+const rdAsks = () => ((P.radar || {}).asks || []).filter(t => !(FX.done && FX.done.has(t.id)));
+function rdView(){
+  const L = rdAsks(); if (!L.length) return "";
+  return `<section class="sec fx"><div class="sech">מחכים לעובדות שלך<span class="r num">${L.length}</span></div>
+    <p class="mbs">על זה כותבים עכשיו באתרי הכלכלה, ולא מצאנו לזה מקור רשמי. הנושא לקוח מכותרות ועוד לא נבדק.</p>
+    ${L.map(t => `<div class="fxr rd"><h3>${esc(t.title)}</h3><div class="fxm">${t.sym ? `<button class="ntk" data-full="${esc(t.sym)}">${esc(t.sym)}</button>` : ""}<span>${t.n} אתרים</span><span class="num">${newsTime(t.at)}</span></div>
+      ${(t.ask || []).length ? `<ul>${t.ask.map(q => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
+      <div class="fxm">לקריאה: ${(t.links || []).map(l => webUrl(l.u) === "#" ? "" : `<a href="${esc(webUrl(l.u))}" target="_blank" rel="noopener"><bdi>${esc(l.s)}</bdi> ↗</a>`).join("")}</div>
+      <label class="fxl">מה קרה, במילים שלך<textarea data-rd="${t.id}" rows="3" maxlength="40000">${esc((FX.rd || {})[t.id] || "")}</textarea></label>
+      <div class="rdb"><button class="fxb" data-rdsend="${t.id}">שליחה לכתבים</button><button class="fxb g" data-rdskip="${t.id}">לא מעניין</button></div><div class="edmsg" role="status">${esc((FX.rdm || {})[t.id] || "")}</div></div>`).join("")}
+    <p class="mbs">איתור הנושאים: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">The GDELT Project</a></p></section>`;
+}
+async function rdSend(id, skip){
+  const text = skip ? RD_SKIP : ((FX.rd || {})[id] || "").trim(), say = m => { (FX.rdm = FX.rdm || {})[id] = m; view(); };
+  if (text.length < 10) return say("כתוב כמה מילים על מה שקרה.");
+  if (FX.busy) return; FX.busy = true;
+  const body = `⟦n:${id}⟧ ${text}`; let ok = true;
+  if (EMBED) EMBED.facts.unshift({kind:"fact", body, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", arts:[]});
+  else { const {error} = await sb.from("owner_facts").insert(fxSplit(body).map(b => ({kind:"fact", body:b}))); ok = !error; }
+  FX.busy = false;
+  if (!ok) return say("השליחה נכשלה. הטקסט נשאר כאן, אפשר לנסות שוב.");
+  if (FX.rd) delete FX.rd[id]; if (FX.rdm) delete FX.rdm[id];
+  FX.msg = skip ? "" : "נשלח. הכתבה תעלה תוך כמה דקות."; await fxLoad(); if (tab === "facts") view();
+}
+document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.rd; if (k) (FX.rd = FX.rd || {})[k] = e.target.value; });
+document.addEventListener("click", e => { const a = e.target.closest("[data-rdsend]"), b = e.target.closest("[data-rdskip]"); if (a) rdSend(a.dataset.rdsend); else if (b) rdSend(b.dataset.rdskip, true); });
 /* the table takes 3,000 characters in a row: a longer note is kept in several rows, sent together, and is one note here and for the bot */
 function fxSplit(body){ const c = Array.from(body); if (c.length <= 3000) return [body];
   const n = Math.ceil(c.length / 2900), s = Math.ceil(c.length / n); return Array.from({length:n}, (_, i) => `⟦${i+1}/${n}⟧` + c.slice(i*s, (i+1)*s).join("")); }
@@ -1745,8 +1776,8 @@ function fxRows(){
 }
 async function factsView(){
   if (!((OWNER && MEMBERS) || (EMBED && EMBED.facts))) return `<section class="sec"><div class="empty">המסך פתוח רק לבעלי האפליקציה.</div></section>`;
-  if (!FX.list) await fxLoad();
-  return `<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות ודעות לכתבים</div>
+  if (!FX.list) await Promise.all([fxLoad(), rdLoad()]); else if (!P.radar) rdLoad().then(() => { if (tab === "facts" && rdAsks().length && !(document.activeElement && document.activeElement.tagName === "TEXTAREA")) view(); });
+  return `${rdView()}<section class="sec fx"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>עובדות ודעות לכתבים</div>
     <p class="mbs">המסך הזה פתוח רק לך. הקהל רואה רק את הכתבות שיוצאות ממנו, בחדשות.</p>
     <form id="fxform" onsubmit="return false">
       <div class="fxw" role="group" aria-label="סוג ההודעה">${[["fact","עובדה"],["opinion","דעה"]].map(([k,l]) => `<button type="button" class="${FX.kind===k?"on":""}" aria-pressed="${FX.kind===k}" data-fxk="${k}">${l}</button>`).join("")}</div>
@@ -1796,7 +1827,7 @@ document.addEventListener("click", e => {
 });
 setInterval(async () => {                      // the state of what was sent, while the screen is open and nothing is being typed
   if (tab !== "facts" || document.hidden || EMBED || !sb || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) return;
-  const was = JSON.stringify(FX.list); await fxLoad(); if (JSON.stringify(FX.list) !== was && tab === "facts") { delete P.news; view(); }
+  const was = JSON.stringify([FX.list, P.radar]); await Promise.all([fxLoad(), rdLoad()]); if (JSON.stringify([FX.list, P.radar]) !== was && tab === "facts") { delete P.news; view(); }
 }, 60000);
 /* ---------- ניהול: the owner's control panel ----------
    Reads and writes with the owner's own sign-in; the database refuses anyone else (supabase/migrations/*_admin.sql). What concerns the
@@ -1833,6 +1864,7 @@ function adHome(p){
   const ask = F ? ((FX.list || (EMBED && EMBED.facts)) || []).filter(ask0).length : 0, C = p.cost || [], t = p.today || {}, todo = [], bad = (o.alarms || []).slice(0, 4);
   if (run == null || run > 40) todo.push([`הבוט לא עדכן ${run == null ? "עדיין" : "כבר " + run + " דקות"}`, 'data-goto="more"']);
   if (ask) todo.push([ask === 1 ? "הכתבים מחכים לתשובה אחת ממך" : `הכתבים מחכים ל-${ask} תשובות ממך`, 'data-goto="facts"']);
+  const rd = F ? rdAsks().length : 0; if (rd) todo.push([rd === 1 ? "נושא אחד מחכה לעובדות שלך" : `${rd} נושאים מחכים לעובדות שלך`, 'data-goto="facts"']);
   if (o.support) todo.push([o.support === 1 ? "פנייה אחת מחכה לתשובה" : `${o.support} פניות מחכות לתשובה`, 'data-adt="sup"']);
   if (o.reported) todo.push([o.reported === 1 ? "הודעה אחת בקהילה דווחה" : `${o.reported} הודעות בקהילה דווחו`, 'data-adcm="1"']);
   const stop = F && adNow().paused ? `<div class="adstop"><b>הפרסום עצור</b><span>שום כתבה, סיכום או התראה חדשים לא יוצאים.</span><button data-adset="paused" ${adOff()}>להמשיך לפרסם</button></div>` : "";
@@ -1943,7 +1975,7 @@ function adSet(){
 async function adminView(){
   if (!adCan()) return `<section class="sec"><div class="empty">המסך פתוח רק לבעלי האפליקציה.</div></section>`;
   if (!adFull() && !["home","content","sup"].includes(AD.t)) AD.t = "home";
-  const t = AD.t; await Promise.all([adLoad(), part("admin"), adFull() && t === "home" && !FX.list ? fxLoad() : null, t === "money" ? pubLoad() : null]);
+  const t = AD.t; await Promise.all([adLoad(), part("admin"), adFull() && t === "home" && !FX.list ? fxLoad() : null, adFull() && t === "home" && !P.radar ? rdLoad() : null, t === "money" ? pubLoad() : null]);
   const p = adP(), V = {home:adHome, content:adContent, stats:adStats, sup:adSup, users:adUsers, push:adPush, desks:adDesks, coup:adCoup, money:adMoney, set:adSet};
   return `<section class="sec adm"><div class="sech">${t === "home" ? `<svg viewBox="0 0 24 24">${MX_IC.gear}</svg>` : '<button class="adback" data-adt="home" aria-label="חזרה לניהול"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>'}${AD_T[t]}</div>
     <div class="edmsg" id="admsg" role="status">${esc(AD.msg)}</div>${V[t](p)}</section>`;

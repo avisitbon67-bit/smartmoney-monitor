@@ -552,7 +552,8 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
     names = {c: n for c, n, _ in tgnews.CHANNELS}
     items = [{"key": p["key"], "title": p["headline"], "text": p["raw"], "url": p["url"], "link": p["link"], "web": 0,
               "src": names.get(p["ch"], p["ch"]), "country": ""} for p in posts if fresh(p["key"])][:room - len(redo)]
-    items = own + items
+    from . import radar                                 # subjects the finance sites talk about, that have an official source
+    items = own + (radar.waiting(store, room - len(redo) - len(items)) + items if room else items)
     again = store.rows(f"SELECT key, ch, headline, link, url, raw FROM tg_posts WHERE key IN ({','.join('?' * len(redo))})", redo)
     if redo:                                            # each is tried once; if it fails, the cleaned article stays
         store.kv_set("writers_redo", {"v": REDO, "keys": [k for k in redo_list(store) if k not in redo]})
