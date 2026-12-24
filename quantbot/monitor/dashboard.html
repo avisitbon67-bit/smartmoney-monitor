@@ -779,6 +779,13 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .ban{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 14px;border-radius:14px;background:#0549de;color:#fff;font-size:14.5px;line-height:1.45;font-weight:700}.ban[hidden]{display:none}.ban span{flex:1;min-width:0}.ban.warn{background:#fff0c9;color:#4d3500}.ban.sale{background:#0b6b43}.ban button{all:unset;cursor:pointer;min-height:44px;display:inline-grid;place-items:center;padding:0 12px;border-radius:10px;background:#ffffff2e;font-weight:800}.ban .x{background:none;min-width:44px;padding:0}
 .fxw:has(>:nth-child(3)){grid-template-columns:repeat(3,1fr)}
 @media (prefers-reduced-motion:reduce){.adsw i{transition:none}}
+/* the day's three reports keep one color each wherever they stand: morning green, opening silver, closing red */
+.ed-morning{--eb:linear-gradient(140deg,#075c39,#0b7a4d);--ei:#fff;--es:#d5f5e4;--el:#ffffff40}.ed-opening{--eb:linear-gradient(140deg,#eef1f5,#b9c2ce 55%,#d9dfe7);--ei:#0b1222;--es:#2f3b4e;--el:#0b122233}.ed-closing{--eb:linear-gradient(140deg,#8c101c,#bd1f2e);--ei:#fff;--es:#ffe0e2;--el:#ffffff40}
+.nrow.ed,.ncard.ed,.mbc.ed{background:var(--eb);color:var(--ei)}
+.nrow.ed{box-sizing:border-box;width:100%;margin:6px 0;padding:11px 12px;border:0;border-radius:14px}.nrow.ed .nt{background:#ffffffe6;color:#0b1222}.nrow.ed .nb b{color:var(--ei)}.nrow.ed .nb small{direction:rtl;color:var(--es);font-size:12px}
+.ncard.ed{border-color:transparent}.ncard.ed::before{display:none}.ncard.ed .nbrand,.ncard.ed .ntm,.ncard.ed .ns{color:var(--es)}.ncard.ed .nh,.ncard.ed .go{color:var(--ei)}.ncard.ed .mbtag{background:#ffffffe6;color:#0b1222;align-self:flex-start}
+.mbc.ed .mbk,.mbc.ed .mbn{color:var(--es);border-color:var(--el)}.mbc.ed h2,.mbc.ed .mbn b,.mbc.ed .mbgo{color:var(--ei)}
+html.a11y-contrast .nrow.ed,html.a11y-contrast .ncard.ed{background:#fff!important;border:2px solid #1a2440!important}html.a11y-contrast .nrow.ed *,html.a11y-contrast .ncard.ed *{color:#000!important}
 html.a11y-contrast .mbc{background:#fff!important;border:2px solid #1a2440}html.a11y-contrast .mbc *{color:#000!important}
 html.a11y-contrast .abox{background:#fff!important;border-color:#1a2440!important}html.a11y-contrast .abox.ang h2,html.a11y-contrast .abox.ang p,html.a11y-contrast .abox.ang small{color:#000!important}
 @media (max-width:619px){.hometop .bbp .stage{--bh:112px;min-height:190px}}
@@ -2097,8 +2104,9 @@ function topStory(){
   if (b.ed === "closing" ? now - at < 9*36e5 || +new Date(now).toLocaleString("en-GB",{timeZone:"Asia/Jerusalem", hour:"2-digit", hour12:false}) < 10 : now - at < h*36e5) return null;
   const p = lazyPart("news"), k = ((p && p.hot) || [])[0]; return (k && p.news.find(x => x.id === k && x.art)) || null;
 }
-const mbPins = () => mbAll().slice(topStory() ? 0 : 1).filter(b => !b.stub);      // left the top: pinned over the alerts and the news
+const mbPins = () => mbAll().slice(topStory() ? 0 : 1).filter(b => !b.stub);      // left the top: among the news by their hour, and pinned over the alerts
 const pinRows = () => mbPins().map(b => `<button class="nrow pin" data-brief="${esc(mbKey(b))}"><span class="nt">נעוץ</span><span class="nb"><b>${esc(b.h)}</b><small>${mbName(b)} · ${newsTime(b.at)}</small></span></button>`).join("");
+const mbEd = b => "ed ed-" + (["opening","closing"].includes(b.ed) ? b.ed : "morning");
 const mbName = b => ({closing:"סיום המסחר", opening:"פתיחת המסחר"})[b.ed] || "סיכום הבוקר";
 let mbSel = null;                                // which edition is open: its key, or null for the one at the top
 const mbFind = k => mbAll().concat(((EMBED ? EMBED.briefs : P.briefs) || {}).list || []).find(b => mbKey(b) === k) || null;
@@ -2133,7 +2141,7 @@ function morningCard(){
   if (s) return `<button class="mbc" data-art="${esc(s.id)}"><span class="mbk"><span>הידיעה החמה</span><span>${esc(s.art.w)}, כתב AI · <span class="num">${newsTime(s.ts)}</span></span></span>
     <h2>${esc(s.h)}</h2>${s.art.lead ? `<span class="mbn"><span>${esc(s.art.lead)}</span></span>` : ""}<span class="mbgo">לכתבה המלאה ←</span></button>${factBtn()}`;
   const n = mbNext(b);
-  return `<button class="mbc" data-morning="1"><span class="mbk"><span>${mbName(b)}</span><span>${b.stub ? "" : "אורי, כתב AI · "}<span class="num">${mbHm(mbStamp(b))}</span></span></span>
+  return `<button class="mbc ${mbEd(b)}" data-morning="1"><span class="mbk"><span>${mbName(b)}</span><span>${b.stub ? "" : "אורי, כתב AI · "}<span class="num">${mbHm(mbStamp(b))}</span></span></span>
     <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">${b.stub ? "למה שמחכה היום" : b.ed ? b.ed === "morning" ? "לסיכום המלא" : "לכתבה המלאה" : "לסיכום המלא"} ←</span></button>${factBtn()}`;
 }
 const mbList = b => mbRows(b).map(r => `<div class="mbw${r.out ? " out" : ""}"><span class="tm num">${mbHm(r.t)}</span><span class="ev">${impBars(r.imp)}${esc(r.he)}</span><span class="qq">${esc(r.q)}</span>
@@ -2181,12 +2189,14 @@ function newsFeed(){
     return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${H.map(x => `<button class="nrow tease" data-teaser="${esc(x.id || "")}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.h)}</b></span></button>`).join("")}</div>
       ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בזמן אמת, בעברית")}</section>`;
   }
-  const p = lazyPart("news"), up = topStory(), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(x => x && x !== up), N = hot.concat(((p && p.news) || []).filter(x => !hot.includes(x) && x !== up));      // the most talked-about first
+  const p = lazyPart("news"), up = topStory(), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(x => x && x !== up), N = hot.concat(((p && p.news) || []).filter(x => !hot.includes(x) && x !== up).concat(mbPins().map(b => ({ts:b.at, br:b})))
+    .sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts))));      // the most talked-about first, then by the hour: the day's reports go down like any story
   const body = !p ? '<div class="empty">טוען…</div>' : !N.length ? '<div class="empty">אין ידיעות עדיין</div>' :
     N.slice(0, 8 + hot.length).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
+      if (x.br) return `<button class="nrow ${mbEd(x.br)}" data-brief="${esc(mbKey(x.br))}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.br.h)}</b><small>${mbName(x.br)}</small></span></button>`;
       const tk = (x.tk||[]).slice(0,3), mine = tk.some(t => D.companies && D.companies[t]);
       return `<button class="nrow${mine?" mine":""}" ${x.art?`data-art="${esc(x.id)}"`:'data-tab="news"'}><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${hot.includes(x)?'<span class="nhot">חם</span>':fresh?'<span class="nnew">חדש</span>':""}${x.art && x.art.op ? '<span class="otag">דעה</span>' : ""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
-  return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist"><div class="pins">${pinRows()}</div>${body}</div><button class="more" data-tab="news">לכל החדשות ←</button></section>`;
+  return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${body}</div><button class="more" data-tab="news">לכל החדשות ←</button></section>`;
 }
 /* sections stay fresh while the app is open. load() refreshes the base data every 2 minutes and on return from the
    background, but a section's file stayed in memory (P) until the app was restarted: the news never moved.
@@ -2996,7 +3006,7 @@ async function news(){
   };
   return `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות</div>
     <div class="ngrid">${N.slice(0,n).map(x=>{ const f = (x.f||[]).filter(f=>f.v), tone = (f.find(f=>f.d)||{}).d || "";
-      return `<article class="ncard ${tone?"t-"+tone:""}">
+      return `<article class="ncard ${x.br?mbEd(x.br):tone?"t-"+tone:""}">
         <div class="ntop"><span class="nbrand">LORD'S ALERTS · חדשות</span><span class="ntm num">${hm(x.ts)}</span></div>
         ${x.br?`<button class="aopen" data-brief="${esc(mbKey(x.br))}"><span class="mbtag">${mbName(x.br)}</span><h3 class="nh">${esc(x.h)}</h3><span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:x.art?`<button class="aopen" data-art="${esc(x.id)}">${artPic(x.art)}<h3 class="nh">${esc(x.h)}</h3>${artBy(x.art)}<span class="ns">${esc(x.s)}</span><span class="go">לכתבה המלאה ←</span></button>`:`<h3 class="nh">${esc(x.h)}</h3>`}
         ${f.length?`<div class="nfig">${f.map(v=>`<div class="nf ${v.d?"t-"+v.d:""}"><b class="num" dir="ltr">${esc(v.v)}</b>${v.l?`<span>${esc(v.l)}</span>`:""}</div>`).join("")}</div>`:""}
