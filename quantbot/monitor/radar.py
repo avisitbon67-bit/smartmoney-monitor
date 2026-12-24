@@ -28,6 +28,7 @@ from . import community as CM
 from .db import MonitorStore
 
 FILES = "https://data.gdeltproject.org/gdeltv3/gal/{}.gal.json.gz"      # one small file for each minute, UTC; many minutes have none
+SAME = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv3/gal/{}.gal.json.gz"      # the same files at their host's own address, when the first cannot be reached
 FROM, UNTIL = 7, 23                                       # Israel hours: one search in each clock hour
 WINDOW_H, BACK_MIN = 3, 80                                # headlines of the last hours count; minutes read again in each search (files come late)
 SEND, DAY, OPEN_H = 4, 30, 14                             # requests at most in one search and in one day, and how long a request stays open
@@ -76,12 +77,15 @@ def fetch(now: datetime, http, minutes: int = BACK_MIN) -> tuple[int, list[dict]
     """(files read, headlines with the minute they were seen)."""
     def one(m):
         t = (now - timedelta(minutes=m)).replace(second=0, microsecond=0)
-        try:
-            return [{**a, "at": t.isoformat()} for a in read_file(http(FILES.format(t.strftime("%Y%m%d%H%M%S")), MAX_FILE))]
-        except urllib.error.HTTPError as exc:
-            return None if exc.code == 404 else exc
-        except Exception as exc:  # noqa: BLE001
-            return exc
+        err = None
+        for where in (FILES, SAME):
+            try:
+                return [{**a, "at": t.isoformat()} for a in read_file(http(where.format(t.strftime("%Y%m%d%H%M%S")), MAX_FILE))]
+            except urllib.error.HTTPError as exc:
+                return None if exc.code in (403, 404) else exc      # no file for this minute
+            except Exception as exc:  # noqa: BLE001
+                err = exc
+        return err
     with ThreadPoolExecutor(8) as ex:
         got = list(ex.map(one, range(1, minutes + 1)))
     bad = [g for g in got if isinstance(g, Exception)]
