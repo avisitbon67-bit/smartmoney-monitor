@@ -489,6 +489,8 @@ class TestSignals(unittest.TestCase):
         self.assertEqual(last_complete_session(datetime(2026, 12, 8, 15, 0, tzinfo=C.NY)), date(2026, 12, 7))
         self.assertEqual(last_complete_session(datetime(2026, 12, 8, 17, 0, tzinfo=C.NY)), date(2026, 12, 8))
         self.assertEqual(last_complete_session(datetime(2026, 12, 7, 9, 0, tzinfo=C.NY)), date(2026, 12, 4))  # Mon -> Fri
+        self.assertEqual(last_complete_session(datetime(2026, 12, 24, 13, 29, tzinfo=C.NY)), date(2026, 12, 23))
+        self.assertEqual(last_complete_session(datetime(2026, 12, 24, 13, 31, tzinfo=C.NY)), date(2026, 12, 24))  # closed at 13:00
 
     def test_ytd_cash_flow_becomes_quarters_and_metrics(self):
         from quantbot.monitor.fundamentals import fund_score, metrics, valuation

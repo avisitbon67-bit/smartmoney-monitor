@@ -217,7 +217,7 @@ class TestFacts(unittest.TestCase):
                 return {"bad": []} if tool["name"] == "check" else got
             with mock.patch.object(M.official, "__defaults__", (M.WR._http, FEED)):
                 return M.run_morning(st, core, EVENTS, call=call, http=http, now=now, key="k", ed=ed), asked
-        self.assertEqual(run("closing", datetime(2026, 12, 22, 21, 10, tzinfo=U), core)[0], "not the hour")
+        self.assertEqual(run("closing", datetime(2026, 12, 22, 21, 10, tzinfo=U), core)[0].split(":")[0], "the bell")
         msg, asked = run("closing", datetime(2026, 12, 22, 21, 40, tzinfo=U), core)
         self.assertTrue(msg.startswith("written"), msg)
         self.assertIn("[0] עובדה מהעורך, המקור: S&P", asked[0]); self.assertIn("אמון הצרכנים: 88.7", asked[0]); self.assertNotIn("החוזים עכשיו", asked[0])
@@ -236,6 +236,9 @@ class TestFacts(unittest.TestCase):
         self.assertTrue(cli.after_close(at(21, 35), at(21, 5)))
         self.assertFalse(cli.after_close(at(21, 40), at(21, 35)))
         self.assertFalse(cli.after_close(at(21, 25), at(20, 50)))
+        short = lambda h, m: datetime(2026, 12, 24, h, m, tzinfo=U)  # noqa: E731
+        self.assertTrue(cli.after_close(short(18, 35), short(18, 5)))
+        self.assertFalse(cli.after_close(short(21, 35), short(18, 35)))
 
     def test_only_the_owner(self):
         sql = (Path(__file__).parents[1] / "supabase/migrations/20261225000000_owner_facts.sql").read_text()

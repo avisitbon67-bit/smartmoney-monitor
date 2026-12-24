@@ -2099,9 +2099,9 @@ function mbAll(){                                // the editions of now, the new
 }
 const mbGet = () => mbAll()[0] || null;
 /* between the briefs: a brief holds the top for a few hours (the owner's number), then a story does, another one every hour (the bot
-   picks it: writers.lead), until the next brief. The closing report holds the night, until 10:00 in Israel. No story of the last hours: the brief stays */
+   picks it: writers.lead), until the next brief. The closing card and then the closing report hold the night, until 10:00 in Israel. No story of the last hours: the brief stays */
 function topStory(){
-  const b = mbGet(); if (!b || b.stub || (GATE && LEVEL < 1)) return null;
+  const b = mbGet(); if (!b || (b.stub && b.ed !== "closing") || (GATE && LEVEL < 1)) return null;
   const at = Date.parse(b.at), now = ecoNow(), h = +(D.brief_hours || 2);
   if (b.ed === "closing" ? now - at < 9*36e5 || +new Date(now).toLocaleString("en-GB",{timeZone:"Asia/Jerusalem", hour:"2-digit", hour12:false}) < 10 : now - at < h*36e5) return null;
   const p = lazyPart("news"), k = p && (p.lead ?? (p.hot || [])[0]); return (k && p.news.find(x => x.id === k && x.art)) || null;
@@ -2130,7 +2130,7 @@ const mbStamp = b => { const a = (b.upd || [])[0]; return a && a.at > b.at ? a.a
 function mbFig(b){
   const f = b.fig || {}, R = b.ed === "closing" || (b.ed === "opening" && !b.stub) ? f.idx : f.fut, at = f.at || b.at;
   return (R || []).length ? `<div class="mbf" role="group" aria-label="${b.ed === "closing" ? "הסגירה בוול סטריט" : b.ed === "opening" && !b.stub ? "המדדים" : "החוזים העתידיים"}">${R.map(x => `<div><small>${esc(x.n)}</small><b>${mbPc(x.pc)}</b></div>`).join("")}</div>
-      <p class="mbs">${b.ed === "closing" ? "השינוי ביום המסחר, לפי מחירי הסגירה." : b.stub ? "החוזים העתידיים, לפני הפתיחה." : `${b.ed === "opening" ? "השינוי מהסגירה הקודמת" : "החוזים העתידיים"}, נכון ל-${mbHm(at)}. ייתכן עיכוב של כ-15 דקות.`}</p>` : "";
+      <p class="mbs">${b.ed === "closing" ? b.stub ? `השינוי ביום המסחר, נכון ל-${mbHm(at)}. ייתכן עיכוב של כ-15 דקות, ולכן אלה עדיין לא מחירי הסגירה הסופיים.` : "השינוי ביום המסחר, לפי מחירי הסגירה." : b.stub ? "החוזים העתידיים, לפני הפתיחה." : `${b.ed === "opening" ? "השינוי מהסגירה הקודמת" : "החוזים העתידיים"}, נכון ל-${mbHm(at)}. ייתכן עיכוב של כ-15 דקות.`}</p>` : "";
 }
 const mbUpd = b => (b.upd || []).length ? `<section class="abox"><h2>עדכונים</h2>${b.upd.map(u => `<div class="mbu"><span class="tm num">${mbHm(u.at)}</span><div>${u.x ? `<p>${esc(u.x)}</p>` : ""}<span class="res">${(u.f || []).map(x => `<span>${esc(x.n)} ${mbPc(x.pc)}</span>`).join("")}</span></div></div>`).join("")}</section>` : "";
 function mbMoves(b){
@@ -2142,9 +2142,9 @@ function morningCard(){
   const s = topStory();
   if (s) return `<button class="mbc" data-art="${esc(s.id)}"><span class="mbk"><span>הידיעה החמה</span><span>${esc(s.art.w)}, כתב AI · <span class="num">${newsTime(s.ts)}</span></span></span>
     <h2>${esc(s.h)}</h2>${s.art.lead ? `<span class="mbn"><span>${esc(s.art.lead)}</span></span>` : ""}<span class="mbgo">לכתבה המלאה ←</span></button>${factBtn()}`;
-  const n = mbNext(b);
+  const shut = b.stub && b.ed === "closing", F = (b.fig || {}).idx || [], n = shut ? (F.length ? `<span>${F.map(x => `${esc(x.n)} <span class="num">${pct(x.pc,1)}</span>`).join(" · ")}. עדיין לא סופי.</span>` : "") : mbNext(b);
   return `<button class="mbc ${mbEd(b)}" data-morning="1"><span class="mbk"><span>${mbName(b)}</span><span>${b.stub ? "" : "אורי, כתב AI · "}<span class="num">${mbHm(mbStamp(b))}</span></span></span>
-    <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">${b.stub ? "למה שמחכה היום" : b.ed ? b.ed === "morning" ? "לסיכום המלא" : "לכתבה המלאה" : "לסיכום המלא"} ←</span></button>${factBtn()}`;
+    <h2>${esc(b.h)}</h2>${n ? `<span class="mbn">${n}</span>` : ""}<span class="mbgo">${shut ? "למדדים בסגירה" : b.stub ? "למה שמחכה היום" : b.ed ? b.ed === "morning" ? "לסיכום המלא" : "לכתבה המלאה" : "לסיכום המלא"} ←</span></button>${factBtn()}`;
 }
 const mbList = b => mbRows(b).map(r => `<div class="mbw${r.out ? " out" : ""}"><span class="tm num">${mbHm(r.t)}</span><span class="ev">${impBars(r.imp)}${esc(r.he)}</span><span class="qq">${esc(r.q)}</span>
     <span class="res">${r.a ? `<span>יצא <b>${mbLtr(r.a)}</b></span>` : `<span class="w">${r.out ? "ממתין לנתון" : "עוד לא פורסם"}</span>`}${r.p ? `<span class="w">קודם ${mbLtr(r.p)}</span>` : ""}</span>${r.x ? `<span class="orx"><b>אורי:</b> ${esc(r.x)}</span>` : ""}</div>`).join("");
@@ -2160,7 +2160,7 @@ function morningSheet(){
       <div><h2 style="direction:rtl">${mbName(b)}</h2><div class="sub" style="font-size:13px"><span class="num">${dm(b.d)} ${mbHm(b.at)}</span></div></div></div>
     <article class="artp mbrief" data-k="${esc(mbKey(b) + !!b.stub)}"><h1 id="mbh">${esc(b.h)}</h1>${b.stub ? "" : `<span class="aby"><b>אורי</b><i>כתב AI</i><span>מאקרו וריבית</span></span>`}
       <div id="mbfig">${mbFig(b)}</div>
-      ${b.stub ? `<section class="abox"><p>המחירים הראשונים מהבורסה מגיעים בעיכוב של כ-15 דקות, ואז עולה כאן הכתבה המלאה.</p></section>` : ""}<div id="mbupd">${mbUpd(b)}</div>
+      ${b.stub ? `<section class="abox"><p>${b.ed !== "closing" ? "המחירים הראשונים מהבורסה מגיעים בעיכוב של כ-15 דקות, ואז עולה כאן הכתבה המלאה." : b.late ? "הדוח המלא של סיום המסחר לא עלה הלילה." : "הדוח המלא של סיום המסחר עולה כאן כשמחירי הסגירה מוכנים, בערך חצי שעה אחרי סוף המסחר."}</p></section>` : ""}<div id="mbupd">${mbUpd(b)}</div>
       ${b.stub ? "" : `      <section class="abox"><h2>${op ? "מה קורה" : "מה קרה"} ${esc(f.word || "אתמול")}</h2><dl class="mbm" id="mbmv">${mbMoves(b)}</dl><p>${esc(b.y)}</p>
         <p class="mbs">${b.cause ? (b.cause.src ? "המקור: " + ln(b.cause) : "") : "במקורות שלנו לא מצאנו סיבה ברורה לתנועה."}</p></section>
       <section class="abox ang"><small>הזווית של אורי</small><h2>${esc(b.ori.t)}</h2><p>${esc(b.ori.x)}</p></section>

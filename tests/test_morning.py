@@ -221,6 +221,37 @@ class TestMorning(unittest.TestCase):
         M.files(store)
         self.assertEqual([x["ed"] for x in store.kv_get("briefs_old")], ["opening", "morning"])
 
+    def test_the_closing_card_from_the_bell_and_the_report_after_it(self):
+        for day, hour in ((22, 21), (24, 18)):                                                      # a regular day, and one that closes at 13:00 in New York
+            d, store, core = f"2026-12-{day}", MonitorStore(":memory:"), copy.deepcopy(CORE)
+            for r in [*core["indices"]["idx"], *core["market"]["sectors"]]:
+                r["d" if "s" in r else "date"] = d
+            for t in core["tech"].values():
+                t["date"] = d
+            def at(h, m, answer=GOOD):
+                core["jobs"][0]["finished"] = f"{d}T{h:02d}:{m:02d}:00Z"
+                with mock.patch.object(M, "OFFICIAL", FEED), mock.patch.object(M.official, "__defaults__", (M.WR._http, FEED)):
+                    return M.run_morning(store, core, EVENTS, call=lambda p, tool, *a: {"bad": []} if tool["name"] == "check" else answer, http=http, now=datetime(2026, 12, day, h, m, tzinfo=U), key="k", ed="closing")
+            self.assertEqual((at(hour - 1, 59), store.kv_get("closing")), ("not the hour", None))
+            self.assertIn("short card", at(hour, 1))
+            b = store.kv_get("closing")
+            self.assertEqual((b["stub"], b["session"], b["late"], [x["pc"] for x in b["fig"]["idx"]], b["fig"]["at"][11:16]), (True, d, False, [-0.012, -0.004], f"{hour}:01"))
+            core["indices"]["idx"][0]["pc"] = -0.013
+            at(hour, 20)
+            self.assertEqual((store.kv_get("closing")["fig"]["idx"][0]["pc"], store.kv_get("closing")["at"]), (-0.013, b["at"]))      # new figures, the same place in the news
+            M.files(store)
+            self.assertFalse(store.kv_get("briefs_old"))
+            for _ in range(3):
+                at(hour, 36, {**GOOD, "topic": ""})
+            at(hour, 50)
+            self.assertTrue(store.kv_get("closing")["stub"] and store.kv_get("closing")["late"])      # no report: the card stays and says so
+            store.kv_set("closing_tries", {})
+            msg = at(hour, 55, {**GOOD, "watch": GOOD["watch"] if day == 22 else []})
+            self.assertTrue(msg.startswith("written"), msg)
+            b = store.kv_get("closing")
+            self.assertEqual((b["h"], "stub" in b, b["session"]), ("סיום המסחר: נאסד״ק \u200e-1.3%, השבבים שוב במרכז", False, d))
+            self.assertIn("already written", at(22, 40)[0:40])
+
     def test_who_gets_it(self):
         store = run(GOOD)[1]
         self.assertEqual(list(M.files(store)), ["owner/briefs.json", "owner/morning.json"])
