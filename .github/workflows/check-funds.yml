@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements-cloud.txt
-      - uses: actions/cache/restore@v4
-        with: {path: state, key: smm-db-none, restore-keys: smm-db-}
-      - run: python scripts/check_insiders.py
+      - run: python -u scripts/check_funds.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - uses: actions/upload-artifact@v4
+        with: {name: funds-trial, path: trial/*.json, retention-days: 7}
