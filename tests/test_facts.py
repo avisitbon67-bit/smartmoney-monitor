@@ -124,6 +124,11 @@ class TestFacts(unittest.TestCase):
         for s in (ROW["body"], "אנבידיה ירדה.\nמקור: S&P\nטסלה עלתה.\nמקור: טסלה", "מקור: S&P\nאנבידיה ירדה.", "אנבידיה ירדה 3 אחוז"):
             self.assertFalse(F.story(s), s)
 
+    def test_not_confirmed_is_never_lost(self):
+        st, body = store(), "איראן טוענת שמכליות עלו באש. הטענה לא אומתה.\n\nמקור: Xinhua."
+        put(st, Rest([{**ROW, "body": body}]), says({"event": 1, "text": "איראן אמרה שמכליות עלו באש.", "who": "", "tickers": []}))
+        self.assertEqual(st.rows("SELECT body FROM my_facts")[0]["body"], "איראן אמרה שמכליות עלו באש. הטענה לא אומתה באופן עצמאי.")
+
     def test_a_long_post_is_one_article_and_stays_his_words(self):
         post = "סם אלטמן צייץ ב-X:\n" + "We will spend $35 billion next year. " * 200
         parts = [post[i:i + 2900] for i in range(0, len(post), 2900)]

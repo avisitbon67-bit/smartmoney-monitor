@@ -56,6 +56,21 @@ class TestChecks(unittest.TestCase):
         for shape in ({"bottleneck": json.dumps(b)}, {"bottleneck_what": b["what"], "bottleneck_stocks": json.dumps(b["stocks"])}):
             self.assertEqual(W.check_article({**d, **shape}, SRC, INDEX)[0]["bs"][0]["t"], "LRCX")
 
+    def test_no_tips_and_no_winners(self):
+        d = draft(stocks=[{"name": "מיקרון", "name_en": "Micron", "ticker": "MU", "direction": "up", "why": "עשויה להרוויח מהביקוש."}], angle="פרשנות. כדאי לקנות עכשיו.")
+        art, why = W.check_article(d, SRC, INDEX)
+        self.assertIsNone(art); self.assertEqual(len([p for p in why if "המלצה" in p or "ירוויח" in p]), 2)
+        art, _ = W.check_article(d, SRC, INDEX, final=True)
+        self.assertEqual((art["angle"], art["st"]), ("פרשנות.", []))
+        self.assertEqual({s["d"] for s in W.check_article(draft(), SRC, INDEX)[0]["bs"]}, {"mixed"})
+
+    def test_a_claim_nobody_confirmed_stays_a_claim(self):
+        src = SRC + " הטענה לא אומתה באופן עצמאי."
+        self.assertIn("מי טוען", " ".join(W.check_article(draft(headline="מכליות עלו באש", lead="מכליות התפוצצו."), src, INDEX)[1]))
+        art, _ = W.check_article(draft(headline="מכליות עלו באש", lead="מכליות התפוצצו."), src, INDEX, final=True)
+        self.assertEqual((art["h"], art["lead"]), ("טענה לא מאומתת: מכליות עלו באש", "מכליות התפוצצו. הטענה לא אומתה באופן עצמאי."))
+        self.assertEqual(W.check_article(draft(headline="איראן טוענת: מכליות עלו באש", lead="לטענת איראן, מכליות עלו באש."), src, INDEX)[0]["h"], "איראן טוענת: מכליות עלו באש")
+
     def test_leaked_markup_never_shown(self):
         ok = "הלחץ עלול לגדול. "
         for bad in (ok + '</market> <stocks> [{"name":"אנבידיה","ticker":"NVDA"}]', ok + '</market> <parameter name="stocks">[]',

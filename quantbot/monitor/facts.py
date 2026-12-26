@@ -120,6 +120,8 @@ def split(body: str, key: str, index: dict[str, str], call, reply: tuple[str, st
             continue
         text = " ".join(str(f.get("text") or "").split())[:3000 if post else EVENT_LEN]
         text = WR.clean_text(text, said)                  # a number that is not in the note costs its sentence, not the article
+        if story(body) and WR.OPEN_CLAIM.search(body) and not WR.OPEN_CLAIM.search(text):
+            text += " הטענה לא אומתה באופן עצמאי."          # he wrote that nobody confirmed it: that never gets lost on the way
         if len(text) < 10 or WR.unsourced(text, said):
             continue
         who = str(f.get("who") or "").strip()[:60]
