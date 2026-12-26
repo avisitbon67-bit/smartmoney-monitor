@@ -100,6 +100,30 @@ class TestFacts(unittest.TestCase):
         self.assertEqual([(g["src"], json.loads(g["syms"])) for g in got], [("S&P", ["NVDA"]), ("", ["NVDA"])])      # nor a source, nor an unknown stock
         self.assertIn("אל תכתוב מי דיווח", self.job(st, article())[0][-1])
 
+    def test_one_event_is_one_article(self):
+        body = "קוינבייס נפרצה: תוקף ניצל באג. לפי החברה הבאג תוקן. עוקבים מעריכים עשרות מיליוני דולרים. אנבידיה הודיעה על שבב חדש."
+        parts = [{"event": 1, "text": "תוקף ניצל באג בקוינבייס.", "who": "", "tickers": []}, {"event": 1, "text": "לפי החברה, הבאג תוקן.", "who": "קוינבייס", "tickers": [], "when": "after"},
+                 {"event": 1, "text": "עוקבים מעריכים עשרות מיליוני דולרים.", "who": "", "tickers": []}, {"event": 2, "text": "אנבידיה הודיעה על שבב חדש.", "who": ""}]
+        st = store()
+        self.assertEqual(put(st, Rest([{**ROW, "body": body}]), says(*parts)), 2)                        # two events, not four articles
+        got = st.rows("SELECT * FROM my_facts ORDER BY id")
+        self.assertEqual(got[0]["body"], "תוקף ניצל באג בקוינבייס. לפי החברה, הבאג תוקן. עוקבים מעריכים עשרות מיליוני דולרים.")
+        self.assertEqual((got[0]["src"], json.loads(got[1]["syms"])), ("קוינבייס", ["NVDA"]))
+        self.assertEqual(len(F.waiting(st, NOW, 9)), 2)
+
+    def test_a_story_that_ends_with_its_source_is_one_article(self):
+        body = "שיא בשורטים על IBIT: 79.45 מיליון מניות.\n\nב-13 בנובמבר היו 35.38 מיליון.\n\nמקור: נתוני FINRA."
+        apart = [{"event": 1, "text": "79.45 מיליון מניות של IBIT היו בשורט.", "who": "FINRA", "tickers": []}, {"event": 2, "text": "ב-13 בנובמבר היו 35.38 מיליון.", "who": "", "tickers": []}]
+        st = store()
+        self.assertEqual(put(st, Rest([{**ROW, "body": body}]), says(*apart)), 1)                        # also when the service numbers them apart
+        self.assertEqual(st.rows("SELECT body FROM my_facts")[0]["body"], "79.45 מיליון מניות של IBIT היו בשורט. ב-13 בנובמבר היו 35.38 מיליון.")
+        st = store()
+        put(st, Rest([{**ROW, "body": body}]), says({**apart[0], "text": apart[0]["text"] + " זה זינוק של 77 אחוז. הנתון של FINRA."}))
+        self.assertEqual(st.rows("SELECT body FROM my_facts")[0]["body"], "79.45 מיליון מניות של IBIT היו בשורט. הנתון של FINRA.")   # one wrong number: only its sentence
+        self.assertTrue(F.story(body))
+        for s in (ROW["body"], "אנבידיה ירדה.\nמקור: S&P\nטסלה עלתה.\nמקור: טסלה", "מקור: S&P\nאנבידיה ירדה.", "אנבידיה ירדה 3 אחוז"):
+            self.assertFalse(F.story(s), s)
+
     def test_a_long_post_is_one_article_and_stays_his_words(self):
         post = "סם אלטמן צייץ ב-X:\n" + "We will spend $35 billion next year. " * 200
         parts = [post[i:i + 2900] for i in range(0, len(post), 2900)]
