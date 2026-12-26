@@ -2799,6 +2799,33 @@ function edWire(){
     redraw(); if (el.dataset.edfile === "chart") fillLevels(redraw); }));
   redraw();
 }
+/* download: right after publishing the form is empty, so the button gives the analysis that was just published. In the
+   installed app a page cannot save files, so the image goes through the private storage and a short-lived link that the phone's browser saves. */
+let edLast = null, edBusy = false;
+const EDTMP = "news/a/download.jpg", edName = s => `${String(s||"").trim().replace(/[^A-Za-z0-9.]/g,"").toUpperCase().slice(0,12) || "analysis"}.jpg`;
+async function edDownload(){
+  const m = $("#edmsg"), cv = $("#edcv"); if (!cv || edBusy) return;
+  const empty = !ED.chart && !ED.sym.trim() && !ED.title.trim() && !ED.text.trim();
+  if (empty && !edLast) { m.textContent = "אין עדיין ניתוח להורדה. מלא את הפרטים והוסף גרף."; return; }
+  edBusy = true; m.textContent = "מכין את התמונה…";
+  try {
+    let f = edLast;
+    if (!empty) { await drawAnalysis(cv); f = {blob:await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.95)), name:edName(ED.sym)}; }
+    if (!f.blob) throw new Error("התמונה לא נוצרה");
+    if (NATIVE) {
+      const st = sb.storage.from("data"); let path = f.img;
+      if (!path) { path = EDTMP; await st.remove([path]); const up = await st.upload(path, f.blob, {contentType:"image/jpeg", cacheControl:"0"}); if (up.error) throw up.error;
+        setTimeout(() => st.remove([EDTMP]).catch(() => {}), 120000); }
+      const {data, error} = await st.createSignedUrl(path, 120, {download:f.name}); if (error) throw error;
+      location.href = data.signedUrl; m.textContent = "ההורדה נפתחת בדפדפן. התמונה תישמר בתיקיית ההורדות.";
+    } else {
+      const u = URL.createObjectURL(f.blob), a = document.createElement("a");
+      a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+      m.textContent = "ההורדה התחילה. התמונה תישמר בתיקיית ההורדות.";
+    }
+  } catch(e) { m.textContent = "ההורדה נכשלה (" + e.message + "). בדוק את החיבור ונסה שוב."; }
+  edBusy = false;
+}
 async function edPublish(){
   const m = $("#edmsg"), cv = $("#edcv");
   if (!ED.sym.trim()) { m.textContent = "חסר סמל או שם בכותרת הראשית."; return; }
@@ -2813,6 +2840,7 @@ async function edPublish(){
     const row = {id, ts:now, sym:ED.sym.trim().toUpperCase(), title:ED.title.trim(), type:ED.type, body:ED.text.trim(), pts:ED.pts.map(v=>String(v).trim()), img};
     const {error} = await sb.from("analyses").insert(row);
     if (error) { await sb.storage.from("data").remove([img]); throw error; }
+    edLast = {blob, img, name:edName(row.sym)};
     m.textContent = "פורסם. הניתוח יופיע במדור הניתוחים בעוד כ-5 דקות.";
     Object.assign(ED, {sym:"", title:"", text:"", pts:["","","","","",""], chart:null});
   } catch(e) { m.textContent = "הפרסום נכשל (" + e.message + "). בדוק את החיבור ונסה שוב. אם זה חוזר, התנתק והתחבר מחדש."; }
@@ -2829,7 +2857,7 @@ async function edDelete(id){
 document.addEventListener("click", async e=>{
   const t = e.target.closest("[data-edpub],[data-eddl],[data-atype],[data-anl],[data-adel]"); if (!t) return;
   if (t.dataset.edpub) edPublish();
-  else if (t.dataset.eddl) { const cv = $("#edcv"); await drawAnalysis(cv); const a = document.createElement("a"); a.download = `${ED.sym||"analysis"}.jpg`; a.href = cv.toDataURL("image/jpeg", 0.95); a.click(); }
+  else if (t.dataset.eddl) edDownload();
   else if (t.dataset.atype) { anlType = t.dataset.atype; view(); }
   else if (t.dataset.anl != null && t.dataset.anl !== "") analysisSheet(+t.dataset.anl);
   else if (t.dataset.adel) edDelete(t.dataset.adel);
