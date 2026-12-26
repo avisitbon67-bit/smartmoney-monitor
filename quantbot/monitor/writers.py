@@ -363,6 +363,22 @@ def unpack(a: dict) -> dict:
     return out
 
 
+# Next to a stock we say what the company does and how it is tied to the story, never whether that is good or bad for it (the owner's rule).
+SWAY = re.compile(r"עשוי|עלול|צפוי|יכול(?:ה|ים|ות)?\b|תוכל|יוכל|הרוויח|ירוויח|תרוויח|מרוויח|ליהנות|תיהנה|ייהנ|נהנ[יה]|פגיע|היפגע|ייפגע|תיפגע|נפגע|"
+                  r"חיובי|שלילי|רוח גבית|הזדמנות|יתרון|סיכון|מאיים|לחץ על|(?:ת|י|ל)(?:גדיל|גביר|האיץ|הגדיל|הגביר|חזק|חליש)|המניה")
+
+
+def neutral(why: str) -> str:
+    """The sentence about a stock up to the first part that speaks of gain, harm or what may happen to it. "" when nothing is left."""
+    keep = []
+    for part in re.split(r"(?<=[,;.])\s+|\s+[-–—]\s+", str(why or "").strip()):
+        if SWAY.search(part):
+            break
+        keep.append(part)
+    text = " ".join(keep).rstrip(" ,;.")
+    return text + "." if len(text) > 9 else ""
+
+
 def check_article(a: dict, source: str, index: dict[str, str], final: bool = False, least: int = MIN_SENT) -> tuple[dict | None, list[str]]:
     """The article as published, or None with what to fix. ``final``: drop what cannot be proven instead of asking again."""
     problems = []
@@ -399,7 +415,7 @@ def check_article(a: dict, source: str, index: dict[str, str], final: bool = Fal
         for s in lst or []:
             if isinstance(s, dict) and s.get("name") and s.get("why") and not LEAK.search(f"{s['name']} {s['why']}") and not unsourced(str(s["why"]), source):
                 out.append({"n": str(s["name"])[:50], "t": linked_ticker(str(s.get("ticker") or ""), str(s.get("name_en") or ""), index),
-                            "d": s.get("direction") if s.get("direction") in ("up", "down") else "mixed", "w": str(s["why"])[:260]})
+                            "d": "mixed", "w": neutral(s["why"])[:260]})
         return out[:n]
     return {"h": texts["headline"][:110], "lead": texts["lead"][:320], "facts": facts[:MAX_SENT], "at": texts["angle_title"][:70],
             "angle": texts["angle"][:900], "market": texts["market"][:600], "st": stocks(a.get("stocks"), 5),
@@ -426,7 +442,7 @@ def write_article(item: dict, writer: str, lens: str, avoid: list[str], source: 
         "- market: איך זה עשוי להשפיע על המדדים, הסקטור או הריבית, ובאיזה מנגנון.\n"
         "- stocks: 2 עד 5 מניות סחירות שקשורות ישירות. bottleneck_what: מהו צוואר הבקבוק בשרשרת, כלומר הרכיב, החומר, "
         "הציוד או השירות שבלעדיו הסיפור לא זז. bottleneck_stocks: 1 עד 4 מניות שיושבות על צוואר הבקבוק ולא מוזכרות בכותרת. "
-        "לכל מניה why במשפט אחד עם המנגנון, name_en עם השם הרשום באנגלית, ו-ticker אמריקאי; אם אין או שאינך בטוח, השאר ריק. "
+        "לכל מניה why במשפט אחד: מה החברה עושה ומה הקשר שלה לנושא, כעובדה. באף מניה, בשום מקום בכתבה, לא לומר אם ההשפעה עליה חיובית או שלילית, מי ירוויח או ייפגע, ולאן המניה תלך. direction תמיד mixed. name_en עם השם הרשום באנגלית, ו-ticker אמריקאי; אם אין או שאינך בטוח, השאר ריק. "
         "זה החלק החשוב ביותר בכתבה, וכמעט בכל סיפור יש חוליה כזאת: ספק, ציוד, חומר גלם, קיבולת, רישיון, תשתית, מימון או הפצה. "
         "רק אם אין באמת, החזר טקסט ריק ורשימה ריקה. אל תמציא קשר עסקי בין חברות.\n"
         "- against: משפט אחד, מה יוכיח שהניתוח טועה.\n"
@@ -662,6 +678,8 @@ def articles_for_news(store: MonitorStore, limit: int = 60) -> list[dict]:
         if r["key"] in hid:
             continue
         a = tidy_article(json.loads(r["body"]))
+        for k in ("st", "bs"):                          # articles written before the rule: same treatment on the way out
+            a[k] = [{**x, "d": "mixed", "w": neutral(x.get("w"))} for x in a.get(k) or []]
         if not a["h"] or (len(a["facts"]) < 5 and not a.get("op")):
             continue
         w = WRITERS.get(r["writer"]) or WRITERS["money"]
