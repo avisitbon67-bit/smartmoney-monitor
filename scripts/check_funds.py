@@ -40,7 +40,7 @@ got = {f["fund_cik"] for f in rows}
 print("followed without data:", [fol[c] for c in fol if c not in got])
 print("companies without any fund:", sorted(set(comps) - {f["symbol"] for f in rows}))
 out = F.for_phone(rows, set(stars))
-s = json.dumps(out, ensure_ascii=False, separators=(",", ":")); Path("trial/inst.json").write_text(s, encoding="utf-8")
+phone = s = json.dumps(out, ensure_ascii=False, separators=(",", ":")); Path("trial/inst.json").write_text(s, encoding="utf-8")
 print("phone file MB", round(len(s) / 1e6, 2), "rows", len(out["funds"]))
 Path("trial/list.json").write_text(json.dumps({"funds": fol, "stars": stars}, ensure_ascii=False), encoding="utf-8")
 print("STARS", [fol[c] for c in stars])
@@ -72,3 +72,7 @@ top = sorted(out["breadth"].items(), key=lambda x: -((x[1].get("new", 0) + x[1].
 print("MOST BOUGHT", top[:12]); print("MOST SOLD", top[-12:])
 
 print("BIG", [n for n in fol.values() if re.search("VANGUARD|BLACKROCK|STATE STREET", n.upper())])
+import base64, gzip                      # public SEC data, for the preview page
+b = base64.b64encode(gzip.compress(phone.encode("utf-8"), 9)).decode()
+for i in range(0, len(b), 4000):
+    print("B64|" + b[i:i + 4000])
