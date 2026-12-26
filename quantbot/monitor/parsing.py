@@ -186,7 +186,8 @@ def name_key(name: str) -> str:
     return " ".join(sorted(t for t in out if t not in ("COS", "COMPANIES")))
 
 
-NAME_ALIASES = {"XOM": ["EXXON MOBIL CORP"], "JBHT": ["HUNT J B TRANS SVCS INC"]}        # names 13F filers use that differ from SEC's title
+NAME_ALIASES = {"XOM": ["EXXON MOBIL CORP"], "JBHT": ["HUNT J B TRANS SVCS INC"], "MAR": ["MARRIOTT INTL INC"],
+                "WAB": ["WABTEC CORP", "WESTINGHOUSE AIR BRAKE TECHNOLOGIES CORP", "WESTINGHOUSE AIR BRAKE TECH"], "CRH": ["CRH PLC"]}        # names 13F filers use that differ from SEC's title
 
 
 def strict_cusips(names: dict[str, dict[str, int]], companies: dict[str, str]) -> dict[str, str]:
@@ -240,7 +241,8 @@ def share_factors(rows: list[dict], cusip_map: dict[str, str], close_on) -> dict
             continue
         k = sorted(v)[len(v) // 2] / c
         same, held = abs(k - 1) < 0.06, main[cusip_map[cusip]][0] == cusip
-        out[(cusip, period)] = 1.0 if same else next((s for s in _SPLITS if held and abs(k / s - 1) < 0.03), None)
+        out[(cusip, period)] = 1.0 if same else next((s for s in _SPLITS if held and abs(k / s - 1) < 0.03),
+                                                      1.0 if held and 0.6 < k < 1.7 else None)     # a spin-off lowers past closes, not the shares
     return out
 
 

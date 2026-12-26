@@ -483,7 +483,7 @@ def build_alerts(p: dict, cfg: MonitorConfig, today: date) -> list[dict]:
         net, moved = len(g["up"]) - len(g["down"]), len(g["up"]) + len(g["down"])
         if abs(net) < max(2, 0.05 * n_funds):               # the bar rises with the number of funds followed
             continue
-        sev = ("high" if abs(net) >= max(6, 0.12 * n_funds) and abs(net) >= 0.6 * moved
+        sev = ("high" if abs(net) >= max(6, 0.10 * n_funds) and abs(net) >= 0.5 * moved
                else "medium" if abs(net) >= max(4, 0.08 * n_funds) else "low")
         side = "צבירה" if net > 0 else "מימוש"
         add(g["date"], sym, "funds_flow", sev,

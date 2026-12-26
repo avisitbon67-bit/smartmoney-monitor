@@ -1,5 +1,5 @@
 """Trial of the 13F list against the real SEC data, in a throw-away database. Publishes nothing, notifies nobody."""
-import collections, json, logging, sys, time
+import re, collections, json, logging, sys, time
 from datetime import date
 from pathlib import Path
 
@@ -70,3 +70,5 @@ print("FEW FUNDS", sorted(((n, s) for s, n in nf.items()))[:25])
 print("NEUTRALISED", sorted({f["symbol"] for f in rows if f["kind"] == "first_report" and f["prev_period"]}))
 top = sorted(out["breadth"].items(), key=lambda x: -((x[1].get("new", 0) + x[1].get("add", 0)) - (x[1].get("trim", 0) + x[1].get("exit", 0))))
 print("MOST BOUGHT", top[:12]); print("MOST SOLD", top[-12:])
+
+print("BIG", [n for n in fol.values() if re.search("VANGUARD|BLACKROCK|STATE STREET", n.upper())])

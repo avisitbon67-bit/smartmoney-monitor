@@ -19,7 +19,7 @@ from datetime import datetime
 from ..edgar import EdgarError
 from .parsing import strict_cusips
 
-VERSION = 2          # bump when the matching rules change: the map and the holdings are rebuilt
+VERSION = 3          # bump when the matching rules change: the map and the holdings are rebuilt
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets"
 _ZIP = re.compile(r'href="([^"]*?(\d{2}[a-z]{3}\d{4})-(\d{2}[a-z]{3}\d{4})_form13f\.zip)"', re.I)
 
 # start of the filer's name as SEC lists it. A name that matches nothing is only logged.
-STAR_NAMES = ("TIGER GLOBAL MANAGEMENT", "BAUPOST GROUP", "THIRD POINT", "APPALOOSA", "LONE PINE CAPITAL", "VIKING GLOBAL",
+STAR_NAMES = ("BLACKROCK", "VANGUARD", "TIGER GLOBAL MANAGEMENT", "BAUPOST GROUP", "THIRD POINT", "APPALOOSA", "LONE PINE CAPITAL", "VIKING GLOBAL",
               "DUQUESNE FAMILY OFFICE", "SOROS FUND MANAGEMENT", "GREENLIGHT CAPITAL", "ICAHN CARL", "ELLIOTT INVESTMENT MANAGEMENT",
               "STARBOARD VALUE", "TRIAN FUND MANAGEMENT", "VALUEACT", "TCI FUND MANAGEMENT", "D1 CAPITAL PARTNERS",
               "WHALE ROCK CAPITAL", "MAVERICK CAPITAL", "GLENVIEW CAPITAL", "ARK INVESTMENT MANAGEMENT", "BAILLIE GIFFORD",
@@ -88,8 +88,12 @@ def read_names(fh) -> dict[str, dict[str, int]]:
 
 
 def choose(filers: list[dict], fixed: dict[str, str], n: int) -> tuple[dict[str, str], list[str]]:
-    """({cik: name} of at most ``n`` funds, the CIKs of the well-known ones). The configured funds always stay."""
-    out = dict(fixed)
+    """({cik: name} of at most ``n`` funds, the CIKs of the well-known ones). A configured fund stays unless
+    it stopped filing (BlackRock and Vanguard moved to new filer numbers): then its name is looked up like the others."""
+    live = {f["cik"] for f in filers}
+    out = {c: n for c, n in fixed.items() if c in live}
+    if len(out) < len(fixed):
+        log.info("13F: no longer filing under this number: %s", ", ".join(n for c, n in fixed.items() if c not in live))
     ranked = sorted(filers, key=lambda f: -f["value"])
     for star in STAR_NAMES:
         hit = next((f for f in ranked if (_norm(f["name"]) + " ").startswith(star + " ")), None)

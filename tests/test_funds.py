@@ -40,9 +40,9 @@ class TestFunds(unittest.TestCase):
         self.assertIsNone(F.newest_dataset("nothing"))
 
     def test_configured_then_famous_then_largest(self):
-        chosen, stars = F.choose(F.read_filers(dataset()), {"7": "Mine"}, 3)
-        self.assertEqual(list(chosen), ["7", "22", "11"])
-        self.assertEqual(stars, ["7", "22"])
+        chosen, stars = F.choose(F.read_filers(dataset()), {"44": "Mine", "7": "Stopped filing"}, 3)
+        self.assertEqual(chosen, {"44": "Mine", "22": "Third Point LLC", "11": 'HUGE "BANK" CORP'})
+        self.assertEqual(stars, ["44", "22"])
 
     def test_live_config_follows_300(self):
         self.assertEqual(load_monitor_config("monitor.example.toml").max_funds, 300)
@@ -114,7 +114,7 @@ class TestFunds(unittest.TestCase):
         for c in range(12):
             rows += [h(c, "2026-06-30", "S", 100, 400), h(c, "2026-09-30", "S", 400 if c else 800, 100)]      # 4:1 split; fund 0 doubled
             rows += [h(c, "2026-06-30", "N", 5, 10)] + [h(c, "2026-09-30", "N", 5, 10), h(c, "2026-09-30", "X", 10, 50)]
-            rows += [h(c, "2026-09-30", "E", 10, 777)]                                                        # an ETF by the same name
+            rows += [h(c, "2026-09-30", "E", 10, 777)] if c else []                                                       # an ETF by the same name
         out = fund_changes(rows, {"S": "SPL", "X": "XOM", "N": "NNN", "E": "SPL"}, lambda s, d: {"SPL": 100, "XOM": 50, "NNN": 10}[s])
         k = {(r["fund_cik"], r["symbol"]): r["kind"] for r in out}
         self.assertEqual((k["0", "SPL"], k["1", "SPL"], k["1", "XOM"], k["1", "NNN"]), ("add", "hold", "first_report", "hold"))
