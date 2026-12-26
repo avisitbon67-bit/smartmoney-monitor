@@ -116,10 +116,16 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     # ---- institutions
     holders = store.rows("SELECT * FROM holders13 WHERE filing_date>=? ORDER BY filing_date DESC",
                          ((today - timedelta(days=cfg.holders_days)).isoformat(),))
-    funds = [f for f in fund_changes(store.inst_rows(today.isoformat(), list(cfg.funds)), store.cusip_map()) if f["symbol"] in comps]
+    from .funds import for_phone, tracked
+    followed = tracked(store, cfg)
+    funds = [f for f in fund_changes(store.inst_rows(today.isoformat(), list(followed)), store.cusip_map()) if f["symbol"] in comps]
     for f in funds:
-        f["fund"] = cfg.funds.get(f["fund_cik"], f["fund"])
+        f["fund"] = followed.get(f["fund_cik"], f["fund"])
     funds.sort(key=lambda f: (f["filing_date"], abs((f["value"] or 0) - (f["prev_value"] or 0))), reverse=True)
+
+    funds_by = defaultdict(list)
+    for f in funds:
+        funds_by[f["symbol"]].append(f)
 
     # ---- options
     ivs = defaultdict(list)
@@ -202,7 +208,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
         parts = {"insider": ins_scores.get(s), "technical": tech_score(tech[s]) if tech.get(s) else None,
                  "fundamental": (fundamentals.get(s) or {}).get("score"),
                  "options": options_component(opt_by.get(s), (opt_by.get(s) or {}).get("confirmed")),
-                 "institutional": institutional_score(funds, s)}
+                 "institutional": institutional_score(funds_by.get(s, []), s)}
         scores[s] = {"total": composite(parts), **parts}
 
     from .server import ui_version
@@ -250,7 +256,7 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     core["track"] = evaluate(store, closes) if with_track else None
     core["social"] = core_social(store)          # the owner's Instagram / TikTok profiles
     parts = {"core": core, "insiders": {"insiders": insiders[:3000]},
-             "inst": {"holders": holders, "funds": funds[:4000]},
+             "inst": {"holders": holders, **for_phone(funds, set(store.kv_get("funds_stars") or cfg.funds))},
              "reports": {"reports": reports, "quarters": quarters}}
     for s in syms:
         c = closes.get(s)
@@ -461,14 +467,18 @@ def build_alerts(p: dict, cfg: MonitorConfig, today: date) -> list[dict]:
         g = agg[(f["symbol"], f["period"])]
         (g["up"] if f["kind"] in ("new", "add") else g["down"]).append(f["fund"])
         g["date"] = max(g["date"], f["filing_date"])
+    n_funds = len({f["fund_cik"] for f in p["funds"]})
     for (sym, period), g in agg.items():
-        net = len(g["up"]) - len(g["down"])
-        if abs(net) < 2:
+        net, moved = len(g["up"]) - len(g["down"]), len(g["up"]) + len(g["down"])
+        if abs(net) < max(2, 0.05 * n_funds):               # the bar rises with the number of funds followed
             continue
+        sev = ("high" if abs(net) >= max(6, 0.12 * n_funds) and abs(net) >= 0.6 * moved
+               else "medium" if abs(net) >= max(4, 0.08 * n_funds) else "low")
         side = "צבירה" if net > 0 else "מימוש"
-        add(g["date"], sym, "funds_flow", "medium" if abs(net) >= 4 else "low",
+        add(g["date"], sym, "funds_flow", sev,
             f"13F {period}: {side} – {len(g['up'])} קרנות הגדילו/פתחו, {len(g['down'])} הקטינו/יצאו "
             f"({', '.join((g['up'] if net > 0 else g['down'])[:3])})")
+        out[-1]["period"] = period
     # options
     for o in p["options"]:
         if (o["flagged_premium"] or 0) >= a.options_premium_usd:

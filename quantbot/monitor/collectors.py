@@ -13,6 +13,7 @@ from datetime import date, datetime, time as dtime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import funds as F
 from ..edgar import EdgarClient, EdgarError, collect_13f, collect_form4
 from ..smartmoney import CsvOptionsProvider, YFinanceOptionsProvider, detect_unusual
 from .config import MonitorConfig
@@ -186,17 +187,40 @@ def refresh_fundamentals(client, store: MonitorStore, c: dict, keep: int = 20) -
 
 # ----------------------------------------------------------------------------------
 def job_funds(client, store: MonitorStore, cfg: MonitorConfig) -> int:
-    n = 0
-    for cik in cfg.funds:
+    if cfg.max_funds:
         try:
-            latest = client.filings(int(cik), ("13F-HR",))[:1]
-            if latest and store.db.execute("SELECT 1 FROM inst_holding WHERE filer_cik=? AND filing_date=? LIMIT 1",
-                                           (str(int(cik)), latest[0].filing_date)).fetchone():
+            F.refresh(client, store, cfg)
+        except Exception as exc:  # noqa: BLE001 - keep following the current list
+            log.warning("13F list: %s", exc)
+    funds = F.tracked(store, cfg)
+    companies = {c["symbol"]: c["title"] for c in store.companies() if c["title"]}
+    known = store.cusip_map()
+
+    def keep(issuers: dict[str, str]) -> set[str]:
+        """Only holdings in the tracked companies are stored: hundreds of full portfolios would swell the database."""
+        new = match_cusips({c: n for c, n in issuers.items() if c not in known}, companies)
+        return {c for c in issuers if c in known or c in new}
+
+    n, done = 0, store.kv_get("funds_done", {})
+    for cik in _rotation(store, "funds", list(funds)):
+        try:
+            sub = client.submissions(int(cik))
+            latest = client.filings(int(cik), ("13F-HR",), sub=sub)[:1]
+            if not latest or done.get(cik) == latest[0].accession:
                 continue            # newest 13F already stored
-            n += collect_13f(client, store, cik, n_latest=2)
+            got = collect_13f(client, store, cik, n_latest=2, sub=sub, keep=keep if cfg.max_funds else None)
+            n += got
+            if got:
+                done[cik] = latest[0].accession
+                store.kv_set("funds_done", done)
+                store.db.execute("DELETE FROM inst_holding WHERE filer_cik=? AND period NOT IN "
+                                 "(SELECT DISTINCT period FROM inst_holding WHERE filer_cik=? ORDER BY period DESC LIMIT 2)",
+                                 (str(int(cik)), str(int(cik))))
+                store.db.commit()
         except EdgarError as exc:
             log.warning("13F %s: %s", cik, exc)
     update_cusip_map(store, cfg)
+    log.info("13F: %d of %d funds stored", sum(c in done for c in funds), len(funds))
     return n
 
 

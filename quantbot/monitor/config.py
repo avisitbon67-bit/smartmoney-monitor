@@ -81,6 +81,7 @@ class MonitorConfig:
     reports_days: int = 400
     universe: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_UNIVERSE.items()})
     funds: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_FUNDS))
+    max_funds: int = 0                       # 13F filers to follow in all; 0 = only the ones in ``funds`` (see funds.py)
     cusip_csv: str = ""                      # optional cusip,symbol overrides
     openfigi_api_key_env: str = "OPENFIGI_API_KEY"
     intervals: Intervals = field(default_factory=Intervals)

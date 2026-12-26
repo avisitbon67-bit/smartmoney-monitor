@@ -11,6 +11,7 @@ port = 8050
 insider_days = 90           # Form 4 history shown
 holders_days = 365          # 13D / 13G history shown
 reports_days = 400          # 10-K / 10-Q / 8-K history shown
+max_funds = 300             # 13F filers: the [funds] below, well-known names, then the largest (funds.py)
 cusip_csv = ""              # optional "cusip,symbol" file to fix 13F name matching
 
 [intervals]                 # minutes between runs

@@ -2381,6 +2381,8 @@ async function inst(){
   if (sub.fundKind!=="all") F = F.filter(f=>f.kind===sub.fundKind);
   const KH = {new:["pos","פוזיציה חדשה"],add:["pos","הגדלה"],trim:["neg","הקטנה"],exit:["neg","יציאה"]};
   const agg = {}; F.forEach(f=>{ const a=agg[f.symbol]||(agg[f.symbol]={s:f.symbol,up:0,down:0}); if(f.kind==="new"||f.kind==="add") a.up++; else a.down++; });
+  if (p.breadth) { for (const k in agg) delete agg[k]; const pick = k => sub.fundKind==="all" || sub.fundKind===k;   /* counts every fund, not only the listed ones */
+    for (const s in p.breadth) if (inScope(s)) { const b=p.breadth[s], n=k=>pick(k)?(b[k]||0):0, up=n("new")+n("add"), down=n("trim")+n("exit"); if (up+down) agg[s]={s,up,down}; } }
   const breadth = grid("fb",[{h:"סימול",v:r=>symTd(r.s),s:r=>r.s},{h:"הגדילו/פתחו",v:r=>`<td class="num pos">${r.up}</td>`,s:r=>r.up},
     {h:"הקטינו/יצאו",v:r=>`<td class="num neg">${r.down}</td>`,s:r=>r.down},{h:"נטו",v:r=>`<td class="num ${cls(r.up-r.down)}">${r.up-r.down>0?"+":""}${r.up-r.down}</td>`,s:r=>r.up-r.down}],
     Object.values(agg), {sym:r=>r.s,t:r=>esc(r.s),s:r=>esc(secName(D.companies[r.s].sector)),a:r=>`<span class="num ${cls(r.up-r.down)}">${r.up-r.down>0?"+":""}${r.up-r.down} קרנות</span>`,
@@ -2391,8 +2393,8 @@ async function inst(){
     {sym:r=>r.symbol,t:r=>`${esc(r.symbol)} <span class="mute" style="font-weight:400;font-size:14px">${esc(r.fund)}</span>`,s:r=>`רבעון ${esc(r.period)} | ${dm(r.filing_date)} ${clk}`,
      a:r=>`<span class="num">${usd(r.value)}</span>`,b:r=>`<span class="${KH[r.kind][0]}">${KH[r.kind][1]} <span class="num">${pct(r.change_pct,0)}</span></span>`});
   return head + pills([["all","הכול"],["new","חדשה"],["add","הגדלה"],["trim","הקטנה"],["exit","יציאה"]],"fk",sub.fundKind) +
-    `<div class="sec"><div class="sech">רוחב: כמה קרנות קנו מול מכרו</div>${breadth}</div><div class="sec"><div class="sech">כל השינויים<span class="r">${F.length}</span></div>${all}</div>
-    <div class="note">13F מתפרסם עד 45 יום אחרי סוף הרבעון, לונג בלבד. רוחב (הרבה קרנות לאותו כיוון) חשוב יותר מקרן בודדת.</div>`;
+    `<div class="sec"><div class="sech">רוחב: כמה קרנות קנו מול מכרו</div>${breadth}</div><div class="sec"><div class="sech">${p.breadth?"השינויים הגדולים":"כל השינויים"}<span class="r">${F.length}</span></div>${all}</div>
+    <div class="note">${p.n_funds?`במעקב ${p.n_funds} קרנות. הרוחב סופר את כולן, והרשימה מציגה את השינויים הגדולים בכל מניה. `:""}13F מתפרסם עד 45 יום אחרי סוף הרבעון, לונג בלבד. רוחב (הרבה קרנות לאותו כיוון) חשוב יותר מקרן בודדת.</div>`;
 }
 
 /* ---------- 4. options ---------- */
@@ -4183,7 +4185,8 @@ async function spMore(sym){
         .map(([k,l])=>`<div><span>${l}</span>${sbar(sc[k],200)}<span class="num ${cls(sc[k])}">${sc[k]==null?"–":sc[k].toFixed(2)}</span></div>`).join("");
       out.unshift(spSec(`ציון משולב <span class="num ${cls(sc.total)}" style="margin-inline-start:6px">${sc.total==null?"–":(sc.total>0?"+":"")+sc.total.toFixed(2)}</span>`, `<div class="bd">${bd}</div>`));
       const F = pn ? (pn.funds||[]).filter(x => x.symbol === sym && x.kind !== "hold" && x.kind !== "first_report") : [], H = pn ? (pn.holders||[]).filter(h => h.symbol === sym) : [];
-      const up = F.filter(x => x.kind === "new" || x.kind === "add").length, dn = F.filter(x => x.kind === "trim" || x.kind === "exit").length;
+      const B = pn && pn.breadth ? pn.breadth[sym] || {} : null;
+      const up = B ? (B.new||0)+(B.add||0) : F.filter(x => x.kind === "new" || x.kind === "add").length, dn = B ? (B.trim||0)+(B.exit||0) : F.filter(x => x.kind === "trim" || x.kind === "exit").length;
       out.push(spSec("מוסדיים", kv([["קרנות שהגדילו / פתחו", `<span class="pos">${up}</span>`], ["קרנות שהקטינו / יצאו", `<span class="neg">${dn}</span>`], ["דיווחי 13D / 13G", H.length], ["אחרון", H[0] ? esc(H[0].holder||"") + " " + (H[0].pct!=null?H[0].pct.toFixed(1)+"%":"") : "–"]]), "inst", sym));
       out.push(spSec("אופציות חריגות", o ? kv([["חוזים חריגים", o.n_flagged], ["פרמיה", usd(o.flagged_premium)], ["כיוון", `<span class="${cls(o.score)}">${(o.score||0)>0?"שורי":(o.score||0)<0?"דובי":"ניטרלי"}</span>`], ["תנועה צפויה", "±" + pc0(o.implied_move)]]) : '<div class="note">אין נתוני אופציות לחברה הזו.</div>', o ? "options" : "", sym));
       out.push(spSec("טכני", kv([["חודש", `<span class="${cls(t.ret_1m)}">${pct(t.ret_1m)}</span>`], ["3 חודשים", `<span class="${cls(t.ret_3m)}">${pct(t.ret_3m)}</span>`], ["מול הסקטור (3ח')", `<span class="${cls(t.rs_sector_3m)}">${pct(t.rs_sector_3m)}</span>`], ["מגמה", t.trend ? `<span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>` : "–"], ["RSI", x1(t.rsi)], ["מחזור מול ממוצע", t.vol_ratio ? "×" + t.vol_ratio.toFixed(1) : "–"]]), "tech", sym));

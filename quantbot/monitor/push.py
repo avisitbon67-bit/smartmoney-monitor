@@ -14,6 +14,7 @@ members turn notifications on again.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
 import hmac
@@ -83,7 +84,10 @@ def collect(store: MonitorStore, since: str, analyses: list[dict]) -> dict:
     """New items per category: {"cat": [(title, body, symbol), ...]} plus alerts by symbol for "watch"."""
     out: dict[str, list] = {k: [] for k in CATS}
     by_sym: dict[str, list] = {}
-    for a in store.rows("SELECT symbol, type, severity, text FROM alert_log WHERE logged_at > ? ORDER BY logged_at", (since,)):
+    week = (datetime.now(timezone.utc) - timedelta(days=7)).date().isoformat()
+    for a in store.rows("SELECT symbol, type, severity, text, date FROM alert_log WHERE logged_at > ? ORDER BY logged_at", (since,)):
+        if a["type"] == "funds_flow" and a["date"] < week:
+            continue            # an old quarter read for the first time (a fund added to the list) is not news
         by_sym.setdefault(a["symbol"], []).append(a)
         c = alert_cat(a["type"])
         if c and (a["severity"] == "high" or a["type"] == "holder_13d"):

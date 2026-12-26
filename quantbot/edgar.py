@@ -254,9 +254,10 @@ def collect_form4(client: EdgarClient, store, symbol: str, since: date, max_fili
     return n
 
 
-def collect_13f(client: EdgarClient, store, cik: str | int, n_latest: int = 2) -> int:
+def collect_13f(client: EdgarClient, store, cik: str | int, n_latest: int = 2, sub: dict | None = None, keep=None) -> int:
+    """``keep``: optional {cusip: issuer} -> set of the CUSIPs worth storing."""
     cik = int(cik)
-    sub = client.submissions(cik)
+    sub = sub or client.submissions(cik)
     name = sub.get("name", "")
     rows = []
     for f in client.filings(cik, ("13F-HR",), sub=sub)[:n_latest]:
@@ -265,7 +266,10 @@ def collect_13f(client: EdgarClient, store, cik: str | int, n_latest: int = 2) -
         except (EdgarError, ET.ParseError) as exc:
             log.warning("13F %s %s: %s", cik, f.accession, exc)
             continue
+        wanted = keep({c: d["issuer"] for c, d in table.items()}) if keep else table
         for cusip, d in table.items():
+            if cusip not in wanted:
+                continue
             rows.append({"filer_cik": str(cik), "filer_name": name, "period": f.report_date or f.filing_date,
                          "filing_date": f.filing_date, "cusip": cusip, "issuer": d["issuer"],
                          "shares": d["shares"], "value": d["value"]})

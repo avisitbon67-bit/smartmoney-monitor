@@ -1,0 +1,99 @@
+"""Following hundreds of 13F filers: the list from SEC's data set, what is stored, what the phone gets, the alerts."""
+import io
+import json
+import unittest
+import zipfile
+from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
+
+from quantbot.monitor import funds as F
+from quantbot.monitor.config import AlertCfg, MonitorConfig, load_monitor_config
+from quantbot.monitor.db import MonitorStore
+from quantbot.monitor.payload import build_alerts
+from quantbot.monitor.push import collect
+from quantbot.monitor.trackrecord import log_alerts
+
+
+def dataset():
+    t = {"SUBMISSION": "ACCESSION_NUMBER\tFILING_DATE\tSUBMISSIONTYPE\tCIK\tPERIODOFREPORT\n"
+                       "a1\t14-NOV-2026\t13F-HR\t0000000011\t30-SEP-2026\na2\t13-NOV-2026\t13F-HR\t0000000022\t30-SEP-2026\n"
+                       "a3\t13-NOV-2026\t13F-NT\t0000000033\t30-SEP-2026\na4\t10-NOV-2026\t13F-HR\t0000000044\t30-SEP-2026\n",
+         "COVERPAGE": 'ACCESSION_NUMBER\tFILINGMANAGER_NAME\na1\tHUGE "BANK" CORP\na2\tThird Point LLC\na3\tNotice Co\na4\tMid Asset Mgmt\n',
+         "SUMMARYPAGE": "ACCESSION_NUMBER\tTABLEVALUETOTAL\na1\t900\na2\t5\na4\t100\n"}
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for k, v in t.items():
+            z.writestr(f"{k}.tsv", v)
+    b.seek(0)
+    return b
+
+
+def row(cik, sym, kind, delta, period="2026-09-30", filed="2026-11-13"):
+    return {"fund_cik": str(cik), "fund": f"F{cik}", "symbol": sym, "period": period, "filing_date": filed, "kind": kind,
+            "value": 1e9 + delta, "prev_value": 1e9, "change_pct": 0.5 if delta > 0 else -0.5}
+
+
+class TestFunds(unittest.TestCase):
+    def test_newest_data_set(self):
+        html = '<a href="/files/x/01jun2026-31aug2026_form13f.zip">a</a><a href="/files/y/01sep2026-30nov2026_form13f.zip">b</a>'
+        self.assertEqual(F.newest_dataset(html), "https://www.sec.gov/files/y/01sep2026-30nov2026_form13f.zip")
+        self.assertIsNone(F.newest_dataset("nothing"))
+
+    def test_configured_then_famous_then_largest(self):
+        chosen, stars = F.choose(F.read_filers(dataset()), {"7": "Mine"}, 3)
+        self.assertEqual(list(chosen), ["7", "22", "11"])
+        self.assertEqual(stars, ["7", "22"])
+
+    def test_live_config_follows_300(self):
+        self.assertEqual(load_monitor_config("monitor.example.toml").max_funds, 300)
+
+    def test_phone_file_counts_all_and_stays_small(self):
+        rows = [row(c, f"S{s}", "add" if (c + s) % 3 else "trim", (c + 1) * 1e6) for s in range(501) for c in range(300)]
+        out = F.for_phone(rows, {str(c) for c in range(60)})
+        self.assertEqual(sum(out["breadth"]["S0"].values()), 300)
+        self.assertEqual((out["n_funds"], len(out["funds"])), (300, 501 * 14))
+        self.assertLess(len(json.dumps(out)), 3_000_000)
+
+    def test_alert_bar_scales_and_is_sent_once(self):
+        cfg = SimpleNamespace(alerts=AlertCfg())
+        base = {k: [] for k in ("insiders", "holders", "options", "reports")}
+        base.update(companies={"AAA": {}, "BBB": {}}, fundamentals={})
+        today = datetime.now(timezone.utc).date()
+        fd = today.isoformat()
+        fs = [row(c, "AAA", "add", 1e8, filed=fd) for c in range(40)] + [row(c, "BBB", "add", 1e8, filed=fd) for c in range(5)]
+        fs += [row(c, "AAA", "hold", 0, filed=fd) for c in range(40, 300)]
+        al = [a for a in build_alerts({**base, "funds": fs}, cfg, today) if a["type"] == "funds_flow"]
+        self.assertEqual([(a["symbol"], a["severity"]) for a in al], [("AAA", "high")])
+        st = MonitorStore(":memory:")
+        self.assertEqual(log_alerts(st, al), 1)
+        self.assertEqual(log_alerts(st, [{**al[0], "date": (today + timedelta(days=1)).isoformat()}]), 0)
+        since = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        self.assertEqual(len(collect(st, since, [])["inst"]), 1)
+        st.db.execute("UPDATE alert_log SET date='2026-01-01'")
+        self.assertEqual(collect(st, since, [])["inst"], [])
+
+    def test_job_follows_the_list_and_stores_tracked_companies_only(self):
+        import tempfile
+        from pathlib import Path
+        from quantbot.edgar import EdgarClient
+        from quantbot.monitor import collectors as C
+        from quantbot.monitor.payload import build_payload
+        from tests.test_monitor import FakeSession, make_cfg, routes
+        with tempfile.TemporaryDirectory() as t:
+            cfg = make_cfg(Path(t)); cfg.max_funds = 5
+            ses = FakeSession(routes())
+            client = EdgarClient(cfg.sec_user_agent, cache_dir=None, session=ses, min_interval=0)
+            st = MonitorStore(":memory:")
+            st.kv_set("funds_list", {"999": "Big Fund LP"})           # SEC's page is not reachable here: the list is kept
+            C.sync_companies(client, st, cfg)
+            self.assertEqual(C.job_funds(client, st, cfg), 2)
+            self.assertEqual({r["cusip"] for r in st.rows("SELECT cusip FROM inst_holding")}, {"EX0001"})
+            n = len(ses.calls)
+            C.job_funds(client, st, cfg)
+            self.assertFalse([u for _m, u, _k in ses.calls[n:] if "infotable" in u])
+            self.assertEqual(build_payload(st, cfg)["funds"][0]["fund"], "Big Fund LP")
+            st.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

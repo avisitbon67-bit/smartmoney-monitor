@@ -19,6 +19,8 @@ HORIZONS = (5, 20, 60)
 
 
 def alert_key(a: dict) -> str:
+    if a["type"] == "funds_flow" and a.get("period"):      # once a quarter (its date moves as more funds file), and once more if it turns strong
+        return f"funds_flow|{a['symbol']}|{a['period']}" + ("|high" if a["severity"] == "high" else "")
     return f"{a['type']}|{a['symbol']}|{a['date']}|{a.get('url') or ''}"
 
 
