@@ -86,8 +86,8 @@ def collect(store: MonitorStore, since: str, analyses: list[dict]) -> dict:
     by_sym: dict[str, list] = {}
     week = (datetime.now(timezone.utc) - timedelta(days=7)).date().isoformat()
     for a in store.rows("SELECT symbol, type, severity, text, date FROM alert_log WHERE logged_at > ? ORDER BY logged_at", (since,)):
-        if a["type"] == "funds_flow" and a["date"] < week:
-            continue            # an old quarter read for the first time (a fund added to the list) is not news
+        if a["type"].startswith(("funds_flow", "insider_")) and a["date"] < week:
+            continue            # an old filing read for the first time (a fund added to the list, a corrected row) is not news
         by_sym.setdefault(a["symbol"], []).append(a)
         c = alert_cat(a["type"])
         if c and (a["severity"] == "high" or a["type"] == "holder_13d"):

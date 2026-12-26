@@ -162,6 +162,18 @@ class TestFunds(unittest.TestCase):
         st.kv_set("datacheck", {"session": "x", "found": {"px_old": "מחירים"}})
         self.assertEqual(admin._faults(st), {"data:px_old": "מחירים"})
 
+    def test_trades_in_another_company_move_to_it(self):
+        from quantbot.monitor.collectors import fix_issuers
+        st = MonitorStore(":memory:")
+        st.set_companies([{"symbol": s, "sector": "", "cik": c, "title": s} for s, c in (("BRK-B", 1067983), ("DAL", 27904), ("BX", 1393818))])
+        r = {"idx": 0, "code": "P", "value": 1e6, "filing_date": "2026-12-18"}
+        st.upsert_insider([{**r, "accession": "0-1", "symbol": "BRK-B", "issuer_cik": "0000027904"}, {**r, "accession": "0-2", "symbol": "BRK-B", "issuer_cik": "0001067983"},
+                           {**r, "accession": "0-3", "symbol": "BX", "issuer_cik": "0002046386"}])
+        log_alerts(st, [{"type": "insider_buy", "symbol": "BRK-B", "date": "2026-12-18", "severity": "high", "text": "", "url": f"https://sec/{a}/x"} for a in ("01", "02")])
+        self.assertEqual((fix_issuers(st), fix_issuers(st)), (2, 0))
+        self.assertEqual({x["accession"]: x["symbol"] for x in st.rows("SELECT * FROM insider_txn")}, {"0-1": "DAL", "0-2": "BRK-B", "0-3": "#2046386"})
+        self.assertEqual([x["url"] for x in st.rows("SELECT url FROM alert_log")], ["https://sec/02/x"])
+
 
 if __name__ == "__main__":
     unittest.main()

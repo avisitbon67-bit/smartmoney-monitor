@@ -87,6 +87,19 @@ def _companies(store: MonitorStore) -> list[dict]:
 
 
 # ----------------------------------------------------------------------------------
+def fix_issuers(store: MonitorStore) -> int:
+    """A company's filing list also holds the Form 4s it files as an OWNER of another company (Berkshire buying Delta).
+    Such rows go to the company whose shares were traded, or out of sight ("#CIK") when it is not followed."""
+    bad = ("SELECT t.rowid FROM insider_txn t JOIN companies c ON c.symbol=t.symbol WHERE c.cik IS NOT NULL "
+           "AND t.issuer_cik<>'' AND CAST(t.issuer_cik AS INT)<>CAST(c.cik AS INT)")
+    for r in store.rows(f"SELECT DISTINCT accession, symbol FROM insider_txn WHERE rowid IN ({bad})"):
+        store.db.execute("DELETE FROM alert_log WHERE type LIKE 'insider%' AND symbol=? AND url LIKE ?", (r["symbol"], f"%{r['accession'].replace('-', '')}%"))
+    n = store.db.execute(f"UPDATE insider_txn SET symbol=COALESCE((SELECT symbol FROM companies WHERE CAST(cik AS INT)=CAST(issuer_cik AS INT) LIMIT 1), "
+                         f"'#' || CAST(issuer_cik AS INT)) WHERE rowid IN ({bad})").rowcount
+    store.db.commit()
+    return n
+
+
 def job_insiders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
     since = date.today() - timedelta(days=max(cfg.insider_days, cfg.insider_collect_days))
     n = 0
@@ -95,6 +108,7 @@ def job_insiders(client, store: MonitorStore, cfg: MonitorConfig) -> int:
             n += collect_form4(client, store, c["symbol"], since)
         except EdgarError as exc:
             log.warning("insiders %s: %s", c["symbol"], exc)
+    log.info("insiders: %d rows moved to the company whose shares were traded", fix_issuers(store))
     return n
 
 
