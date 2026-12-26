@@ -118,7 +118,9 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
                          ((today - timedelta(days=cfg.holders_days)).isoformat(),))
     from .funds import for_phone, tracked
     followed = tracked(store, cfg)
-    funds = [f for f in fund_changes(store.inst_rows(today.isoformat(), list(followed)), store.cusip_map()) if f["symbol"] in comps]
+    old = (today - timedelta(days=330)).isoformat()             # a fund that stopped filing leaves the picture
+    irows = [r for r in store.inst_rows(today.isoformat(), list(followed)) if r["period"] >= old]
+    funds = [f for f in fund_changes(irows, store.cusip_map(), close_at(closes) if cfg.max_funds else None) if f["symbol"] in comps]
     for f in funds:
         f["fund"] = followed.get(f["fund_cik"], f["fund"])
     funds.sort(key=lambda f: (f["filing_date"], abs((f["value"] or 0) - (f["prev_value"] or 0))), reverse=True)
@@ -287,6 +289,15 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     parts["news"] = build_news_part(store)       # Telegram news as infographic cards
     parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
     return {k: _clean(v) for k, v in parts.items()}
+
+
+def close_at(closes: dict):
+    """(symbol, "YYYY-MM-DD") -> the last close on or before that day (None when it is unknown)."""
+    def f(sym: str, day: str):
+        c = closes.get(sym)
+        c = c["close"][c.index <= pd.Timestamp(day)].dropna() if c is not None else None
+        return float(c.iloc[-1]) if c is not None and len(c) else None
+    return f
 
 
 def candles(c: pd.DataFrame, n: int = 130) -> dict:

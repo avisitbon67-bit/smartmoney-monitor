@@ -17,6 +17,9 @@ from collections import defaultdict
 from datetime import datetime
 
 from ..edgar import EdgarError
+from .parsing import strict_cusips
+
+VERSION = 2          # bump when the matching rules change: the map and the holdings are rebuilt
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +71,22 @@ def read_filers(fh) -> list[dict]:
     return list(last.values())
 
 
+def read_names(fh) -> dict[str, dict[str, int]]:
+    """{cusip: {how filers spell the issuer: times}} from the data set's holdings table (millions of rows, streamed)."""
+    out: dict[str, dict[str, int]] = defaultdict(dict)
+    with zipfile.ZipFile(fh) as z:
+        name = next(n for n in z.namelist() if n.upper().endswith("INFOTABLE.TSV"))
+        with z.open(name) as f:
+            rd = csv.reader(io.TextIOWrapper(f, encoding="utf-8", errors="replace"), delimiter="\t", quoting=csv.QUOTE_NONE)
+            head = next(rd)
+            i, j = head.index("CUSIP"), head.index("NAMEOFISSUER")
+            for r in rd:
+                if len(r) > max(i, j):
+                    d, k = out[r[i].strip().upper()], " ".join(r[j].upper().split())
+                    d[k] = d.get(k, 0) + 1
+    return out
+
+
 def choose(filers: list[dict], fixed: dict[str, str], n: int) -> tuple[dict[str, str], list[str]]:
     """({cik: name} of at most ``n`` funds, the CIKs of the well-known ones). The configured funds always stay."""
     out = dict(fixed)
@@ -91,7 +110,8 @@ def refresh(client, store, cfg) -> None:
     url = newest_dataset(client._get(PAGE))
     if not url:
         raise EdgarError("no 13F data set on SEC's page")
-    want = [url, cfg.max_funds, sorted(cfg.funds), list(STAR_NAMES)]
+    companies = {c["symbol"]: c["title"] for c in store.companies() if c["title"]}
+    want = [VERSION, url, cfg.max_funds, sorted(cfg.funds), list(STAR_NAMES), sorted(companies)]
     if store.kv_get("funds_src") == want:
         return
     with tempfile.TemporaryFile() as fh:
@@ -101,8 +121,14 @@ def refresh(client, store, cfg) -> None:
             for chunk in r.iter_content(1 << 20):
                 fh.write(chunk)
         fh.seek(0)
-        filers = read_filers(fh)
+        filers, names = read_filers(fh), read_names(fh)
     chosen, stars = choose(filers, cfg.funds, cfg.max_funds)
+    cmap = strict_cusips(names, companies)
+    if len(cmap) < 0.8 * len(companies):
+        raise EdgarError(f"only {len(cmap)} CUSIPs matched, keeping the current list")
+    store.db.execute("DELETE FROM cusip_map")
+    store.set_cusip_map(cmap)
+    store.kv_set("funds_done", {})               # read the holdings again with the new map
     store.kv_set("funds_list", chosen)
     store.kv_set("funds_stars", stars)
     store.kv_set("funds_src", want)

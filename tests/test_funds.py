@@ -84,6 +84,7 @@ class TestFunds(unittest.TestCase):
             ses = FakeSession(routes())
             client = EdgarClient(cfg.sec_user_agent, cache_dir=None, session=ses, min_interval=0)
             st = MonitorStore(":memory:")
+            st.kv_set("funds_src", ["x"]); st.set_cusip_map({"EX0001": "EXMP"})
             st.kv_set("funds_list", {"999": "Big Fund LP"})           # SEC's page is not reachable here: the list is kept
             C.sync_companies(client, st, cfg)
             self.assertEqual(C.job_funds(client, st, cfg), 2)
@@ -93,6 +94,47 @@ class TestFunds(unittest.TestCase):
             self.assertFalse([u for _m, u, _k in ses.calls[n:] if "infotable" in u])
             self.assertEqual(build_payload(st, cfg)["funds"][0]["fund"], "Big Fund LP")
             st.close()
+
+    def test_names_match_the_stock_and_not_its_etfs(self):
+        from quantbot.monitor.parsing import strict_cusips
+        co = {"IVZ": "Invesco Ltd.", "DHI": "HORTON D R INC /DE/", "SCHW": "SCHWAB CHARLES CORP", "GWW": "W.W. GRAINGER, INC.", "SO": "SOUTHERN CO",
+              "XOM": "ExxonMobil Holdings Corp", "AMAT": "APPLIED MATERIALS INC /DE", "WMB": "WILLIAMS COMPANIES, INC."}
+        names = {"G491BT108": "INVESCO LTD", "46090E103": "INVESCO QQQ TR", "23331A109": "D R HORTON INC", "808513105": "CHARLES SCHWAB CORP",
+                 "384802104": "WW GRAINGER INC", "842587107": "SOUTHERN CO", "84265V105": "SOUTHERN COPPER CORP", "30231G102": "EXXON MOBIL CORP",
+                 "30231G902": "EXXON MOBIL CORP", "969457100": "WILLIAMS COS INC"}
+        got = strict_cusips({k: {v: 9} for k, v in names.items()}, co)
+        self.assertEqual(got, {"G491BT108": "IVZ", "23331A109": "DHI", "808513105": "SCHW", "384802104": "GWW", "842587107": "SO",
+                               "30231G102": "XOM", "969457100": "WMB"})
+
+    def test_split_and_changed_cusip_are_not_trades(self):
+        from quantbot.monitor.parsing import fund_changes
+        def h(cik, per, cusip, shares, price):
+            return {"filer_cik": str(cik), "filer_name": "", "period": per, "filing_date": per, "cusip": cusip, "shares": shares, "value": shares * price}
+        rows = []
+        for c in range(12):
+            rows += [h(c, "2026-06-30", "S", 100, 400), h(c, "2026-09-30", "S", 400 if c else 800, 100)]      # 4:1 split; fund 0 doubled
+            rows += [h(c, "2026-06-30", "N", 5, 10)] + [h(c, "2026-09-30", "N", 5, 10), h(c, "2026-09-30", "X", 10, 50)]
+            rows += [h(c, "2026-09-30", "E", 10, 777)]                                                        # an ETF by the same name
+        out = fund_changes(rows, {"S": "SPL", "X": "XOM", "N": "NNN", "E": "SPL"}, lambda s, d: {"SPL": 100, "XOM": 50, "NNN": 10}[s])
+        k = {(r["fund_cik"], r["symbol"]): r["kind"] for r in out}
+        self.assertEqual((k["0", "SPL"], k["1", "SPL"], k["1", "XOM"], k["1", "NNN"]), ("add", "hold", "first_report", "hold"))
+
+    def test_split_refreshes_the_stored_price_history(self):
+        import tempfile
+        from pathlib import Path
+        from quantbot.monitor import collectors as C
+        from tests.test_monitor import FakePrices, make_cfg
+        with tempfile.TemporaryDirectory() as t:
+            cfg, st, p = make_cfg(Path(t)), MonitorStore(":memory:"), FakePrices()
+            st.set_companies([{"symbol": "EXMP", "sector": "technology", "cik": 1, "title": "Example"}])
+            C.job_prices(st, cfg, p)
+            want = st.closes(["EXMP"])["EXMP"]["close"].iloc[0]
+            st.db.execute("UPDATE px_daily SET close=close*4 WHERE symbol='EXMP'")
+            asked, f = [], p.fetch
+            p.fetch = lambda syms, period: (asked.append((tuple(syms), period)), f(syms, period))[1]
+            C.job_prices(st, cfg, p)
+            self.assertIn((("EXMP",), "5y"), asked)
+            self.assertAlmostEqual(st.closes(["EXMP"])["EXMP"]["close"].iloc[0], want, delta=want * .05)
 
 
 if __name__ == "__main__":

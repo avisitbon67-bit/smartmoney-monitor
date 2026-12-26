@@ -193,13 +193,12 @@ def job_funds(client, store: MonitorStore, cfg: MonitorConfig) -> int:
         except Exception as exc:  # noqa: BLE001 - keep following the current list
             log.warning("13F list: %s", exc)
     funds = F.tracked(store, cfg)
-    companies = {c["symbol"]: c["title"] for c in store.companies() if c["title"]}
     known = store.cusip_map()
+    big = bool(cfg.max_funds and store.kv_get("funds_src"))
 
     def keep(issuers: dict[str, str]) -> set[str]:
         """Only holdings in the tracked companies are stored: hundreds of full portfolios would swell the database."""
-        new = match_cusips({c: n for c, n in issuers.items() if c not in known}, companies)
-        return {c for c in issuers if c in known or c in new}
+        return {c for c in issuers if c in known}
 
     n, done = 0, store.kv_get("funds_done", {})
     for cik in _rotation(store, "funds", list(funds)):
@@ -208,7 +207,7 @@ def job_funds(client, store: MonitorStore, cfg: MonitorConfig) -> int:
             latest = client.filings(int(cik), ("13F-HR",), sub=sub)[:1]
             if not latest or done.get(cik) == latest[0].accession:
                 continue            # newest 13F already stored
-            got = collect_13f(client, store, cik, n_latest=2, sub=sub, keep=keep if cfg.max_funds else None)
+            got = collect_13f(client, store, cik, n_latest=2, sub=sub, keep=keep if big else None)
             n += got
             if got:
                 done[cik] = latest[0].accession
@@ -219,7 +218,8 @@ def job_funds(client, store: MonitorStore, cfg: MonitorConfig) -> int:
                 store.db.commit()
         except EdgarError as exc:
             log.warning("13F %s: %s", cik, exc)
-    update_cusip_map(store, cfg)
+    if not big:
+        update_cusip_map(store, cfg)          # otherwise the map comes from SEC's data set (funds.refresh)
     log.info("13F: %d of %d funds stored", sum(c in done for c in funds), len(funds))
     return n
 
@@ -389,6 +389,16 @@ def job_prices(store: MonitorStore, cfg: MonitorConfig, provider=None, now=None)
         new = [s for s in syms if s not in known]
         if new:
             rows += frames_to_rows(provider.fetch(new, "5y"), last)
+        # a split since the last download: the stored history is in the old share basis, so it is fetched again
+        first = {}
+        for r in rows:
+            if r["symbol"] in known and (r["symbol"] not in first or r["date"] < first[r["symbol"]]["date"]):
+                first[r["symbol"]] = r
+        split = [s for s, r in first.items() if r["close"] and (o := store.db.execute(
+            "SELECT close FROM px_daily WHERE symbol=? AND date=?", (s, r["date"])).fetchone()) and o[0] and not 0.8 < o[0] / r["close"] < 1.25]
+        if split:
+            log.info("prices: history fetched again after a split: %s", ", ".join(split))
+            rows += frames_to_rows(provider.fetch(split, "5y"), last)
     n = store.upsert("px_daily", ["symbol", "date", "open", "high", "low", "close", "volume"], rows)
     today = now.date().isoformat()
     if store.kv_get("calendar_day") != today and hasattr(provider, "calendar"):

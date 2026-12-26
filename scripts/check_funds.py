@@ -9,7 +9,7 @@ from quantbot.monitor import collectors as C, funds as F
 from quantbot.monitor.config import AlertCfg, load_monitor_config
 from quantbot.monitor.db import MonitorStore
 from quantbot.monitor.parsing import fund_changes
-from quantbot.monitor.payload import build_alerts
+from quantbot.monitor.payload import build_alerts, close_at
 from quantbot.monitor.scoring import institutional_score
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -17,23 +17,20 @@ cfg = load_monitor_config("monitor.example.toml")
 C.JOB_BUDGET_S = 5400
 client = EdgarClient(cfg.sec_user_agent, cache_dir=None)
 Path("trial").mkdir(exist_ok=True)
-_match = C.match_cusips
-seen = {}
-def spy(issuers, companies):
-    m = _match(issuers, companies)
-    for c, n in issuers.items():
-        if c not in m: seen[c] = n
-    return m
-C.match_cusips = spy
 st = MonitorStore("trial/t.sqlite")
 print("companies", C.sync_companies(client, st, cfg))
 t = time.time(); C.job_funds(client, st, cfg); print("first fill, seconds:", round(time.time() - t))
 t = time.time(); C.job_funds(client, st, cfg); print("second run, seconds:", round(time.time() - t))
 fol, stars = F.tracked(st, cfg), st.kv_get("funds_stars") or []
 print("db MB", round(Path("trial/t.sqlite").stat().st_size / 1e6, 1), "| cusips mapped", len(st.cusip_map()))
+C.job_prices(st, cfg)
+CL = st.closes()
+print("prices", len(CL))
+from datetime import timedelta
+OLD = (date.today() - timedelta(days=330)).isoformat()
 comps = {c["symbol"]: c for c in st.companies()}
 t = time.time()
-rows = [f for f in fund_changes(st.inst_rows(date.today().isoformat(), list(fol)), st.cusip_map()) if f["symbol"] in comps]
+rows = [f for f in fund_changes([r for r in st.inst_rows(date.today().isoformat(), list(fol)) if r["period"] >= OLD], st.cusip_map(), close_at(CL)) if f["symbol"] in comps]
 for f in rows:
     f["fund"] = fol.get(f["fund_cik"], f["fund"])
 print("changes", len(rows), "seconds", round(time.time() - t, 1), "| funds with data", len({f["fund_cik"] for f in rows}), "of", len(fol))
@@ -61,6 +58,15 @@ old = {s: institutional_score([f for f in v if f["fund_cik"] in cfg.funds], s) f
 d = sorted(abs((new[s] or 0) - (old[s] or 0)) for s in by)
 print("institutional score change: median", round(d[len(d) // 2], 3), "max", round(d[-1], 3), "| sign flips", sum((new[s] or 0) * (old[s] or 0) < 0 for s in by), "of", len(by))
 
-import re
-print("UNMATCHED", sorted({f"{c} {n}" for c, n in seen.items() if re.search(r"HORTON|GRAINGER|IDEX|HUNT|MASCO|WILLIAMS|EXXON", n.upper())}))
-print("TITLES", {k: comps[k]["title"] for k in ("DHI","GWW","IEX","JBHT","MAS","WMB","XOM")})
+from quantbot.monitor.parsing import share_factors
+raw = [r for r in st.inst_rows(date.today().isoformat(), list(fol)) if r["period"] >= OLD]
+cm = st.cusip_map(); iss = {r["cusip"]: r["issuer"] for r in raw}; cnt = collections.Counter((r["cusip"], r["period"]) for r in raw)
+fac = share_factors(raw, cm, close_at(CL))
+print("SPLITS", [(cm[c], c, p, round(k, 3), cnt[c, p]) for (c, p), k in fac.items() if k and k != 1])
+rej = [(cm[c], iss[c], p, cnt[c, p]) for (c, p), k in fac.items() if k is None]
+print("REJECTED", len(rej), sorted(rej, key=lambda x: -x[3])[:40])
+nf = {s: len({f["fund_cik"] for f in v}) for s, v in by.items()}
+print("FEW FUNDS", sorted(((n, s) for s, n in nf.items()))[:25])
+print("NEUTRALISED", sorted({f["symbol"] for f in rows if f["kind"] == "first_report" and f["prev_period"]}))
+top = sorted(out["breadth"].items(), key=lambda x: -((x[1].get("new", 0) + x[1].get("add", 0)) - (x[1].get("trim", 0) + x[1].get("exit", 0))))
+print("MOST BOUGHT", top[:12]); print("MOST SOLD", top[-12:])

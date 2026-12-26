@@ -173,16 +173,98 @@ def match_cusips(issuers: dict[str, str], companies: dict[str, str]) -> dict[str
     return out
 
 
-def fund_changes(rows: list[dict], cusip_map: dict[str, str]) -> list[dict]:
+def name_key(name: str) -> str:
+    """Order-free company name: "D R HORTON INC" = "HORTON D R INC /DE/", "CHARLES SCHWAB" = "SCHWAB CHARLES"."""
+    toks = norm_name(re.sub(r"/[A-Z ]{2,10}/?", " ", (name or "").upper())).split()
+    out, run = [], ""
+    for t in toks + [""]:
+        if len(t) == 1:
+            run += t
+            continue
+        out += [x for x in (run, t) if x]
+        run = ""
+    return " ".join(sorted(t for t in out if t not in ("COS", "COMPANIES")))
+
+
+NAME_ALIASES = {"XOM": ["EXXON MOBIL CORP"], "JBHT": ["HUNT J B TRANS SVCS INC"]}        # names 13F filers use that differ from SEC's title
+
+
+def strict_cusips(names: dict[str, dict[str, int]], companies: dict[str, str]) -> dict[str, str]:
+    """{cusip: {spelling: times}} -> {cusip: symbol}. A CUSIP is matched only by a full company name (never "INVESCO QQQ" to
+    Invesco); a spelling cut short in the filings counts when it can only be one company. Option CUSIPs are left out."""
+    by_key: dict[str, set] = defaultdict(set)
+    for sym, title in companies.items():
+        for t in [title, *NAME_ALIASES.get(sym, [])]:
+            by_key[name_key(t)].add(sym)
+    by_norm = {norm_name(t): s for s, t in companies.items()}
+    out = {}
+    for cusip, sp in names.items():
+        if len(cusip) != 9 or cusip[6:8] in ("90", "95"):          # 13F convention for calls and puts
+            continue
+        total = sum(sp.values())
+        for name, k in sorted(sp.items(), key=lambda x: -x[1]):
+            if k < 0.02 * total:
+                break
+            hit = by_key.get(name_key(name)) or set()
+            n = norm_name(name)
+            if not hit and len(n) >= 10 and " " in n:
+                hit = {s for t, s in by_norm.items() if t.startswith(n)}
+            if len(hit) == 1:
+                out[cusip] = next(iter(hit))
+                break
+    return out
+
+
+_SPLITS = [a / b for a, b in ((3, 2), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (7, 1), (8, 1), (10, 1), (15, 1), (20, 1), (25, 1), (30, 1), (50, 1))]
+_SPLITS += [1 / x for x in _SPLITS]
+
+
+def share_factors(rows: list[dict], cusip_map: dict[str, str], close_on) -> dict[tuple[str, str], float | None]:
+    """{(cusip, period): factor that brings the reported shares to today's share basis}, or None when the CUSIP is not the
+    company's stock. The price the funds report (value / shares, median) is compared with the split-adjusted close:
+    equal -> 1, a multiple like 2 or 4 -> the stock was split since, anything else -> another security (an ETF, a preferred)."""
+    px = defaultdict(list)
+    for r in rows:
+        if r["cusip"] in cusip_map and r["shares"] and r["value"]:
+            px[(r["cusip"], r["period"])].append(r["value"] / r["shares"])
+    main: dict[str, tuple] = {}                          # a split is only considered for the CUSIP most funds hold
+    for cusip in {c for c, _p in px}:
+        sym, n = cusip_map[cusip], max(len(v) for (c, _p), v in px.items() if c == cusip)
+        if n > main.get(sym, ("", 0))[1]:
+            main[sym] = (cusip, n)
+    out = {}
+    for (cusip, period), v in px.items():
+        c = close_on(cusip_map[cusip], period)
+        if not c:
+            out[(cusip, period)] = 1.0
+            continue
+        k = sorted(v)[len(v) // 2] / c
+        same, held = abs(k - 1) < 0.06, main[cusip_map[cusip]][0] == cusip
+        out[(cusip, period)] = 1.0 if same else next((s for s in _SPLITS if held and abs(k / s - 1) < 0.03), None)
+    return out
+
+
+def drop_id_changes(changes: list[dict]) -> list[dict]:
+    """A CUSIP that changed (merger, new holding company) looks as if every fund sold, or every fund bought. When 40% of a
+    company's holders "opened" or "left" in one quarter, those rows are not reported as moves."""
+    n = defaultdict(lambda: defaultdict(int))
+    for c in changes:
+        n[c["symbol"]][c["kind"]] += 1
+    bad = {(s, k) for s, d in n.items() for k in ("new", "exit") if sum(d.values()) >= 10 and d[k] >= 0.4 * sum(d.values())}
+    return [{**c, "kind": "first_report", "change_pct": None} if (c["symbol"], c["kind"]) in bad else c for c in changes]
+
+
+def fund_changes(rows: list[dict], cusip_map: dict[str, str], close_on=None) -> list[dict]:
     """inst_holding rows -> per (fund, symbol) change between each fund's two latest periods."""
     by: dict[str, dict[str, dict[str, dict]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: {"shares": 0.0, "value": 0.0})))
     names, fdates = {}, {}
+    factor = share_factors(rows, cusip_map, close_on) if close_on else {}
     for r in rows:
-        sym = cusip_map.get(r["cusip"])
-        if not sym:
+        sym, k = cusip_map.get(r["cusip"]), factor.get((r["cusip"], r["period"]), 1.0)
+        if not sym or k is None:
             continue
         cell = by[r["filer_cik"]][r["period"]][sym]
-        cell["shares"] += r["shares"] or 0.0
+        cell["shares"] += (r["shares"] or 0.0) * k
         cell["value"] += r["value"] or 0.0
         names[r["filer_cik"]] = r["filer_name"]
         fdates[(r["filer_cik"], r["period"])] = r["filing_date"]
@@ -203,10 +285,12 @@ def fund_changes(rows: list[dict], cusip_map: dict[str, str]) -> list[dict]:
                 kind, chg = "exit", -1.0
             else:
                 chg = (sn - so) / so if so else 0.0
+                if abs(chg) < 0.001:
+                    chg = 0.0
                 kind = "add" if chg > 0 else ("trim" if chg < 0 else "hold")
             out.append({"fund_cik": cik, "fund": names.get(cik, cik), "symbol": sym, "period": new_p,
                         "prev_period": old_p, "filing_date": fdates.get((cik, new_p), ""),
                         "shares": sn, "prev_shares": so, "value": new.get(sym, {}).get("value", 0.0),
                         "prev_value": old.get(sym, {}).get("value", 0.0) if old_p else None,
                         "change_pct": chg, "kind": kind})
-    return out
+    return drop_id_changes(out) if close_on else out
