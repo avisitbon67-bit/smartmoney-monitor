@@ -3,12 +3,15 @@
 {
   const AUTH = /*__AUTH__*/null;
   const OPEN = false;
-  const load = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.append(s); });
+  const load = (src, sri) => new Promise((ok, bad) => { const s = document.createElement('script'); s.integrity = sri; s.crossOrigin = 'anonymous'; s.src = src; s.onload = ok; s.onerror = bad; document.head.append(s); });
   const boot = AUTH ? (async () => {
-    await load('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js');
+    await load('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js', 'sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o');
     const sb = window.supabase.createClient(AUTH.url, AUTH.anon, { auth: { persistSession: true, autoRefreshToken: true } }), s = (await sb.auth.getSession()).data.session;
     // until the journal opens to members only the owner may use it; everyone else goes back to the app
     if (!OPEN && s?.user.app_metadata?.role !== 'owner') { location.replace('../'); return new Promise(() => {}); }
+    // two-step sign-in is on and the code was not given yet: the app asks for it
+    const al = s ? (await sb.auth.mfa.getAuthenticatorAssuranceLevel()).data : null;
+    if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2') { location.replace('../'); return new Promise(() => {}); }
     return s ? { sb, uid: s.user.id } : null;
   })().catch(() => null) : Promise.resolve(null);
   const fail = e => { throw { code: /fetch|network/i.test(e?.message || '') || +e?.status >= 500 ? 'unavailable' : 'invalid_argument', message: 'db' }; };

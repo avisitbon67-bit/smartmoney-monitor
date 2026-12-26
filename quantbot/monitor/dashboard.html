@@ -5,7 +5,7 @@
 <!-- start the connections the app needs while the page is still loading -->
 <link rel="preconnect" href="https://xzdgzpgijnvzygcmsjly.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous">
 <link rel="dns-prefetch" href="https://www.instagram.com">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e6eef9">
@@ -1239,10 +1239,11 @@ const need = (...names) => Promise.all(names.map(part));
 const partLevel = n => n === "admin" || n === "radar" || n === "search" || n === "course" || n === "wpx" || n.startsWith("px/") ? 0 : n === "news" || n === "videos" || n === "analyses" || n === "events" || n === "morning" || n === "opening" || n === "closing" || n === "briefs" ? 1 : n === "insiders" ? 2 : 3;
 
 /* ---------- members: auth, subscription, data by plan ---------- */
-function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
+/* sri: the fingerprint of the exact file. If the CDN ever serves anything else, the browser refuses to run it */
+function loadScript(src, sri){ return new Promise((ok, bad) => { const s = document.createElement("script"); if (sri) { s.integrity = sri; s.crossOrigin = "anonymous"; } s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
 async function initAuth(){
   if (sb) return;
-  await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
+  await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js", "sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o");
   sb = window.supabase.createClient(AUTH.url, AUTH.anon, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
   sb.auth.onAuthStateChange((ev, s) => {
     if (ev === "INITIAL_SESSION") { session = s; return; }      // start-up: loadMembers is already running
@@ -1257,10 +1258,11 @@ async function initAuth(){
   freshRole().then(ch => { if (ch) { for (const k in P) delete P[k]; loadMembers(); } });
 }
 /* the role can change after sign-in (owner workflow): ask the server, and refresh the token once so storage rules see it */
+const okFactors = u => ((u && u.factors) || []).filter(f => f.status === "verified").length;
 async function freshRole(){
   if (!session) return;
   try { const u = (await sb.auth.getUser()).data.user;
-    if (u && (u.app_metadata||{}).role !== (session.user.app_metadata||{}).role) {
+    if (u && ((u.app_metadata||{}).role !== (session.user.app_metadata||{}).role || okFactors(u) !== okFactors(session.user))) {
       const r = await sb.auth.refreshSession(); if (r.data && r.data.session) { session = r.data.session; return true; } }
   } catch(e) {}
   return false;
@@ -1272,10 +1274,12 @@ function levelOf(row){
 async function loadMembers(){
   try {
     await initAuth();
-    subRow = null; LEVEL = 0; OWNER = isOwnerAcct(session);
+    const al = session ? (await sb.auth.mfa.getAuthenticatorAssuranceLevel()).data : null;
+    NEED2 = !!al && al.nextLevel === "aal2" && al.currentLevel !== "aal2";
+    subRow = null; LEVEL = 0; OWNER = isOwnerAcct(session) && !NEED2;
     CUID = session ? session.user.id : "anon";
     const skey = "lord_sub_" + CUID;
-    if (session) {          // the plan: last known one at once, the server's answer right after (it decides)
+    if (session && !NEED2) {          // the plan: last known one at once, the server's answer right after (it decides)
       try { subRow = JSON.parse(localStorage.getItem(skey) || "null"); } catch(e) {}
       LEVEL = OWNER ? 3 : levelOf(subRow);
       const fresh = sb.from("subscriptions").select("*").maybeSingle().then(r => {
@@ -1288,8 +1292,9 @@ async function loadMembers(){
       pushLoad().then(() => { if (tab === "account" && D) view(); });
     }
     pubLoad().then(() => { if (tab === "plans" && D && !CPN.code) view(); });
-    HELPER = false; if (session && !OWNER) sb.rpc("is_editor").then(({data}) => { HELPER = data === true; if (HELPER) rail(); }, () => {});
-    if (afterLogin && session) { afterLogin = false; tab = LEVEL || OWNER ? "overview" : "plans"; }
+    HELPER = false; if (session && !OWNER && !NEED2) sb.rpc("is_editor").then(({data}) => { HELPER = data === true; if (HELPER) rail(); }, () => {});
+    if (NEED2) tab = "account";          // the password was right, the code is still missing
+    else if (afterLogin && session) { afterLogin = false; tab = LEVEL || OWNER ? "overview" : "plans"; }
     const uiCheck = b => {
       if (!(UI && b && b.ui_version && b.ui_version !== UI)) return false;
       let tried = ""; try { tried = sessionStorage.getItem("ui_reload") || ""; } catch(e) {}
@@ -2659,7 +2664,7 @@ function labelCanvas(m, b, g, S){                             // one label as bl
 }
 let OCR = null;
 function ocrWorker(){                                   // loaded only when the owner adds a chart
-  return OCR = OCR || (async () => { if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js");
+  return OCR = OCR || (async () => { if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js", "sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM");
     const w = await Tesseract.createWorker("eng"); await w.setParameters({tessedit_char_whitelist:"0123456789.,", tessedit_pageseg_mode:"7"}); return w; })().catch(e => { OCR = null; throw e; });
 }
 async function readLevels(c){                           // {up:[nearest..], down:[nearest..]} or {err}
@@ -3410,6 +3415,7 @@ document.addEventListener("click", e => {
 function msgBox(){ if (!authMsg) return ""; const [k,t] = authMsg; return `<div class="msg ${k}">${esc(t)}</div>`; }
 function account(){
   if (!MEMBERS) return moreTab();
+  if (session && NEED2) return mfaAsk();
   if (authView === "newpass") return `<div class="auth"><h2>סיסמה חדשה</h2>${msgBox()}<form id="f-newpass">
       <label class="fld"><span>סיסמה חדשה (8 תווים לפחות)</span><input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
       <button class="cta">שמירה</button></form></div>`;
@@ -3435,8 +3441,63 @@ function account(){
       <div><span>${subRow && subRow.period==="monthly" ? "חיוב הבא / בתוקף עד" : "בתוקף עד"}</span>${OWNER ? "ללא הגבלה" : end ? end.toLocaleDateString("he-IL") : "–"}</div></div>
     <div class="pills">${OWNER || (subRow && subRow.direct_debit_id === "tester") ? "" : `<button class="pill" data-goto="plans">${active ? "שינוי מסלול" : "בחירת מסלול"}</button>`}<button class="pill" id="logout">התנתקות</button></div>
     ${isGift(subRow) ? `<div class="note">הגישה ניתנה בחינם, בלי תשלום ובלי חיוב.</div>` : OWNER ? "" : `<div class="note">${active && subRow.period === "monthly" ? '<button class="link" data-hpk="cancel">ביטול המנוי</button><br>' : ""}ביטול הוראת קבע חודשית: דרך הקבלה מ-Grow שנשלחה למייל, או בבקשה מכאן. הגישה נשארת עד סוף התקופה ששולמה.</div>`}</div>
-    ${pushPanel()}${wgtPanel()}${delPanel()}${active ? "" : plansView()}`;
+    ${mfaPanel()}${pushPanel()}${wgtPanel()}${delPanel()}${active ? "" : plansView()}`;
 }
+/* ---------- two-step sign-in (owner): a 6-digit code from an authenticator app. The server enforces it (20261227000000_owner_2fa.sql) ---------- */
+let NEED2 = false, MFA = {step:0, busy:false, msg:null, id:"", secret:"", qr:"", uri:""};
+const mfaCode = label => `<label class="fld"><span>${label}</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required dir="ltr" style="text-align:center;letter-spacing:.3em;font-size:22px"></label>`;
+const mfaMsg = () => MFA.msg ? `<div class="msg ${MFA.msg[0]}" role="status">${esc(MFA.msg[1])}</div>` : "";
+function mfaAsk(){
+  return `<div class="auth"><h2>אימות דו-שלבי</h2><p>הסיסמה נכונה. עכשיו צריך את הקוד מאפליקציית האימות.</p>${mfaMsg()}
+    <form id="f-mfa">${mfaCode("קוד בן 6 ספרות")}<button class="cta" ${MFA.busy?"disabled":""}>כניסה</button></form>
+    <p style="margin-top:14px"><button class="link" id="logout">התנתקות</button></p></div>`;
+}
+function mfaPanel(){
+  if (!session || !OWNER) return "";
+  const have = ((session.user.factors) || []).filter(f => f.status === "verified");
+  let b;
+  if (MFA.step === 1) b = `<p><b>1.</b> פותחים אפליקציית אימות, למשל Google Authenticator. אם אתה עכשיו בטלפון, לוחצים על הכפתור. אם אתה במחשב, סורקים את הריבוע.</p>
+      <div class="pills"><a class="pill" href="${esc(MFA.uri)}">הוספה באפליקציית האימות</a><button class="pill" data-mfa="copy">העתקת המפתח</button></div>
+      ${/^data:image\/svg/.test(MFA.qr) ? `<img src="${esc(MFA.qr)}" alt="קוד לסריקה באפליקציית האימות" width="180" height="180" style="display:block;margin:12px auto;background:#fff;padding:8px;border-radius:12px">` : ""}
+      <p style="font-size:12.5px">מפתח להקלדה ידנית: <span dir="ltr" style="word-break:break-all;user-select:all">${esc(MFA.secret)}</span><br>לא מצלמים את המסך הזה ולא שולחים אותו לאף אחד.</p>
+      <form id="f-mfaon"><p><b>2.</b> מקלידים את הקוד שמופיע באפליקציה.</p>${mfaCode("קוד בן 6 ספרות")}<button class="cta" ${MFA.busy?"disabled":""}>הפעלה</button></form>
+      <p><button class="link" data-mfa="no">ביטול</button></p>`;
+  else if (have.length) b = `<p><b class="pos">פעיל.</b> ${have.length === 1 ? "מכשיר אימות אחד" : have.length + " מכשירי אימות"}.</p>
+      ${have.length === 1 ? `<p>כדאי להוסיף מכשיר שני, כדי שלא תינעל בחוץ אם הטלפון יאבד.</p>` : ""}
+      <button class="pill" data-mfa="add" ${MFA.busy?"disabled":""}>הוספת מכשיר</button>`;
+  else b = `<p>היום מספיקה סיסמה כדי להיכנס לחשבון הבעלים. אחרי ההפעלה, כל כניסה תדרוש גם קוד שמתחלף כל חצי דקה.</p>
+      <button class="cta" data-mfa="add" style="max-width:280px" ${MFA.busy?"disabled":""}>הפעלת אימות דו-שלבי</button>`;
+  return `<section class="sec" id="mfa"><div class="sech">אימות דו-שלבי</div>${mfaMsg()}${b}</section>`;
+}
+const mfaErr = e => /invalid|expired/i.test((e && e.message) || "") ? "הקוד לא נכון או שפג תוקפו. נסה את הקוד הבא." : "הפעולה לא הצליחה. נסה שוב בעוד רגע.";
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-mfa]"); if (!b || !sb || !session) return;
+  const k = b.dataset.mfa;
+  if (k === "copy") { try { await navigator.clipboard.writeText(MFA.secret); b.textContent = "הועתק"; } catch(err) { b.textContent = "לא הועתק, אפשר לסמן ידנית"; } return; }
+  if (k === "no") { const id = MFA.id; MFA = {step:0, busy:false, msg:null, id:"", secret:"", qr:"", uri:""}; view(); if (id) sb.auth.mfa.unenroll({factorId:id}).catch(() => {}); return; }
+  if (k !== "add" || MFA.busy) return;
+  MFA.busy = true; MFA.msg = null; view();
+  const r = await sb.auth.mfa.enroll({factorType:"totp", friendlyName:"Lord's Alerts " + new Date().toISOString().slice(0, 19), issuer:"Lord's Alerts"});
+  MFA.busy = false;
+  if (r.error) MFA.msg = ["err", mfaErr(r.error)];
+  else Object.assign(MFA, {step:1, id:r.data.id, secret:r.data.totp.secret, qr:r.data.totp.qr_code, uri:r.data.totp.uri});
+  view();
+});
+document.addEventListener("submit", async e => {
+  const f = e.target; if (!sb || !session || (f.id !== "f-mfa" && f.id !== "f-mfaon")) return;
+  e.preventDefault(); if (MFA.busy) return;
+  const code = String(new FormData(f).get("code") || "").replace(/\D/g, ""), first = f.id === "f-mfaon";
+  const ids = first ? [MFA.id] : ((session.user.factors) || []).filter(x => x.status === "verified").map(x => x.id);
+  f.querySelector("button").disabled = true; MFA.busy = true;
+  let r = {error:{message:""}};
+  for (const factorId of ids) { r = await sb.auth.mfa.challengeAndVerify({factorId, code}); if (!r.error) break; }
+  MFA.busy = false;
+  if (r.error) { MFA.msg = ["err", mfaErr(r.error)]; view(); return; }
+  session = (await sb.auth.refreshSession()).data.session || session;
+  MFA = {step:0, busy:false, msg: first ? ["ok", "האימות הדו-שלבי פעיל."] : null, id:"", secret:"", qr:"", uri:""};
+  if (!first && authView !== "newpass") afterLogin = true;
+  for (const k in P) delete P[k]; cclear(); loadMembers();
+});
 /* ---------- account deletion (App Store / Google Play): two taps, then the login and its data are gone ---------- */
 let DEL = {step:0, busy:false, msg:""};
 function delPanel(){
@@ -4505,7 +4566,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.fk){ sub.fundKind=t.dataset.fk; view(); }
 });
 document.addEventListener("submit", async e => {
-  const f = e.target; if (!f.id || !f.id.startsWith("f-") || !sb) return;
+  const f = e.target; if (!f.id || !f.id.startsWith("f-") || f.id.startsWith("f-mfa") || !sb) return;
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f).entries()), btn = f.querySelector("button"); btn.disabled = true;
   const here = location.origin + location.pathname;
@@ -4529,7 +4590,7 @@ document.addEventListener("submit", async e => {
   authMsg = null;
   if (f.id === "f-login" || f.id === "f-register") { afterLogin = true; if (session) loadMembers(); }
 });
-document.addEventListener("click", async e => { if (e.target.id === "logout" && sb) { cclear(); await sb.auth.signOut(); tab = "account"; } });
+document.addEventListener("click", async e => { if (e.target.id === "logout" && sb) { MFA.msg = null; cclear(); await sb.auth.signOut(); tab = "account"; } });
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-delacct]"); if (!b || !sb || !session) return;
   const k = b.dataset.delacct;
@@ -4864,7 +4925,7 @@ async function cmBig(id){
   document.body.append(el); el.querySelector('[data-big="x"]').focus({preventScroll:true});
   const show = b => { const o = $("#cmohl"); if (o && b) o.innerHTML = `<span>${dm(b.d)}</span>${[["O",b.o],["H",b.h],["L",b.l],["C",b.c]].map(([k, v]) => `<span>${k} <b style="color:${b.c >= b.o ? "#067a67" : "#c4182a"}">${f(v)}</b></span>`).join("")}`; };
   show(bars[bars.length-1]);
-  try { if (!window.LightweightCharts) await loadScript("https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"); } catch(e) {}
+  try { if (!window.LightweightCharts) await loadScript("https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js", "sha384-stKllnUqA9AD0gsKCuUtf5XlqAW7PwIgDagoNsTWkjkBmJ/GZ/uHTgEBxdLV2VSK"); } catch(e) {}
   const box = $("#cmbigc"); if (!box || !el.isConnected) return;
   if (!window.LightweightCharts) { box.innerHTML = cmMini({...p, _s:s}, bars); return; }          // no connection: the still picture
   box.innerHTML = "";
