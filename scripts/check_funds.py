@@ -17,6 +17,14 @@ cfg = load_monitor_config("monitor.example.toml")
 C.JOB_BUDGET_S = 5400
 client = EdgarClient(cfg.sec_user_agent, cache_dir=None)
 Path("trial").mkdir(exist_ok=True)
+_match = C.match_cusips
+seen = {}
+def spy(issuers, companies):
+    m = _match(issuers, companies)
+    for c, n in issuers.items():
+        if c not in m: seen[c] = n
+    return m
+C.match_cusips = spy
 st = MonitorStore("trial/t.sqlite")
 print("companies", C.sync_companies(client, st, cfg))
 t = time.time(); C.job_funds(client, st, cfg); print("first fill, seconds:", round(time.time() - t))
@@ -52,3 +60,7 @@ new = {s: institutional_score(v, s) for s, v in by.items()}
 old = {s: institutional_score([f for f in v if f["fund_cik"] in cfg.funds], s) for s, v in by.items()}
 d = sorted(abs((new[s] or 0) - (old[s] or 0)) for s in by)
 print("institutional score change: median", round(d[len(d) // 2], 3), "max", round(d[-1], 3), "| sign flips", sum((new[s] or 0) * (old[s] or 0) < 0 for s in by), "of", len(by))
+
+import re
+print("UNMATCHED", sorted({f"{c} {n}" for c, n in seen.items() if re.search(r"HORTON|GRAINGER|IDEX|HUNT|MASCO|WILLIAMS|EXXON", n.upper())}))
+print("TITLES", {k: comps[k]["title"] for k in ("DHI","GWW","IEX","JBHT","MAS","WMB","XOM")})
