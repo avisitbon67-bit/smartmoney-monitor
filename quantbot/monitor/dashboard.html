@@ -711,6 +711,7 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .abox{border-radius:18px;padding:16px;margin:16px 0;background:var(--glass);border:1px solid #fff;box-shadow:var(--shadow)}
 .abox.ang{background:#0b2a6b;border-color:#0b2a6b}.abox.ang h2,.abox.ang p{color:#fff}.abox.ang small{display:block;color:#bcd2ff;font-size:12.5px;font-weight:700;margin-bottom:3px}
 .abox p:last-child{margin-bottom:0}
+.tkl{all:unset;cursor:pointer;color:#0549de;font-weight:700;text-decoration:underline;text-underline-offset:3px;unicode-bidi:isolate}.tkl:focus-visible{outline:3px solid #0959e8}.abox.ang .tkl{color:#bcd2ff}
 .artp .both{font-size:14px;line-height:1.55;font-weight:700;margin:0 0 10px}
 .ast{display:grid;gap:4px;padding:11px 0;border-top:1px solid #bacbe16e;align-items:start}
 .ast .an{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;min-height:30px;flex-wrap:wrap}.ast .aw{font-size:14px;line-height:1.55;color:var(--text)}
@@ -2983,15 +2984,18 @@ async function articleSheet(id){
   DRSYM = null;
   const tracked = s => !!(D && D.companies && D.companies[s]), F = a.facts || [], third = Math.ceil(F.length / 3);
   const st = s => `<div class="ast"><span class="an">${esc(s.n)}${s.t?`<button class="ntk" ${tracked(s.t)?`data-full="${esc(s.t)}"`:`data-wlite="${esc(s.t)}"`}>${esc(s.t)}</button>`:""}</span>${s.w?`<span class="aw">${esc(s.w)}</span>`:""}</div>`;
+  /* a stock named inside the text opens its page too: only symbols the bot itself linked to this article, or "(XXXX)" of a company we follow */
+  const own = new Set([...(a.st||[]), ...(a.bs||[]), ...(x.tk||[]).map(t => ({t}))].map(s => s.t).filter(Boolean));
+  const link = t => esc(t).replace(/\(([A-Z]{1,5}(?:-[A-Z])?)\)/g, (m, s) => own.has(s) || tracked(s) ? `<button class="tkl" ${tracked(s)?`data-full="${s}"`:`data-wlite="${s}"`} aria-label="לעמוד המניה ${s}">(${s})</button>` : m);
   const both = `<p class="both">ההשפעה, במידה ותהיה, יכולה להיות חיובית או שלילית. תחקרו בעצמכם.</p>`;
   const dr = $("#drawer");
   if (a.op) dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2 style="direction:rtl">דעה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}${a.ed ? ` · תוקנה ${newsTime(a.ed)}` : ""}</div></div></div>
-    <article class="artp">${artPic(a, true)}<h1>${esc(a.h)}</h1>${artBy(a)}<p class="lead">${esc(a.lead)}</p>
-      <p>${esc(F.join(" "))}</p>
+    <article class="artp">${artPic(a, true)}<h1>${esc(a.h)}</h1>${artBy(a)}<p class="lead">${link(a.lead)}</p>
+      <p>${link(F.join(" "))}</p>
       ${(a.st||[]).length ? `<p>${a.st.map(s => `<button class="ntk" ${tracked(s.t)?`data-full="${esc(s.t)}"`:`data-wlite="${esc(s.t)}"`}>${esc(s.t)}</button>`).join(" ")}</p>${both}` : ""}
-      <section class="abox ang"><small>הזווית של ${esc(a.w)} · פרשנות</small><h2>${esc(a.at||"")}</h2><p>${esc(a.angle)}</p></section>
-      ${a.market ? `<section class="abox"><h2>מה עוד עשוי להשפיע</h2><p>${esc(a.market)}</p></section>` : ""}
+      <section class="abox ang"><small>הזווית של ${esc(a.w)} · פרשנות</small><h2>${esc(a.at||"")}</h2><p>${link(a.angle)}</p></section>
+      ${a.market ? `<section class="abox"><h2>מה עוד עשוי להשפיע</h2><p>${link(a.market)}</p></section>` : ""}
       <section class="abox"><h2>מה יוכיח שהפרשנות טועה</h2><p>${esc(a.ag)}</p></section>
       <p class="cred">זו פרשנות, לא ידיעה. הרעיון הגיע מעורך האפליקציה, והכתבה נכתבה בידי AI. ייתכנו טעויות. אין לראות בה ייעוץ השקעות או המלצה לקנות או למכור.</p>
     </article><div style="height:40px"></div>`;
@@ -3000,10 +3004,10 @@ async function articleSheet(id){
     <article class="artp">${artPic(a, true)}
       ${a.img?`<div class="cred">צילום להמחשה: ${esc(a.img.by)}, <a href="${esc(webUrl(a.img.p))}" target="_blank" rel="noopener">${esc(a.img.lic)}</a></div>`:""}
       <h1>${esc(a.h)}</h1>${artBy(a)}
-      <p class="lead">${esc(a.lead)}</p>
-      ${[0,1,2].map(i => F.slice(i*third, (i+1)*third).join(" ")).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join("")}
-      <section class="abox ang"><small>הזווית של ${esc(a.w)}</small><h2>${esc(a.at||"")}</h2><p>${esc(a.angle)}</p></section>
-      <section class="abox"><h2>ההשפעה האפשרית על השוק</h2><p>${esc(a.market)}</p></section>
+      <p class="lead">${link(a.lead)}</p>
+      ${[0,1,2].map(i => F.slice(i*third, (i+1)*third).join(" ")).filter(Boolean).map(t => `<p>${link(t)}</p>`).join("")}
+      <section class="abox ang"><small>הזווית של ${esc(a.w)}</small><h2>${esc(a.at||"")}</h2><p>${link(a.angle)}</p></section>
+      <section class="abox"><h2>ההשפעה האפשרית על השוק</h2><p>${link(a.market)}</p></section>
       ${(a.st||[]).length?`<section class="abox"><h2>מניות שעשויות להיות מושפעות</h2>${both}${a.st.map(st).join("")}</section>`:""}
       ${a.bw && (a.bs||[]).length?`<section class="abox"><h2>צוואר הבקבוק</h2><p>${esc(a.bw)}</p>${both}${a.bs.map(st).join("")}</section>`:""}
       ${a.ag?`<section class="abox"><h2>מה יוכיח שהניתוח טועה</h2><p>${esc(a.ag)}</p></section>`:""}
