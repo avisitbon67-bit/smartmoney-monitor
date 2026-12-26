@@ -194,7 +194,7 @@ def tell(cfg, users: set, title: str, body: str, tag: str, rest=None, send=None,
 # ---------------------------------------------------------------- what is broken
 JOB_HE = {"quotes": "מחירים", "prices": "מחירי סגירה", "insiders": "בעלי עניין", "holders": "מחזיקים גדולים", "funds_13f": "מוסדיים", "options": "אופציות",
           "reports": "דוחות", "wide": "סריקת השוק", "videos": "סרטונים", "course": "הקורס", "news": "חדשות", "writers": "הכתבים", "indices": "מדדים",
-          "econ": "היומן הכלכלי", "earn": "סיכומי הדוחות", "events": "דיווחי החברות", "ratings": "הדירוגים", "ai": "ה-AI קונה"}
+          "econ": "היומן הכלכלי", "earn": "סיכומי הדוחות", "events": "דיווחי החברות", "ratings": "הדירוגים", "ai": "ה-AI קונה", "datacheck": "בדיקת הנתונים היומית"}
 STREAK = 2                                               # one failure is often a passing fault: told only when the next try failed too
 STOPPED = timedelta(minutes=60)
 
@@ -213,6 +213,7 @@ def _faults(store) -> dict[str, str]:
         if old["n"] >= STREAK:
             out["job:" + j["job"]] = f"המדור \"{JOB_HE.get(j['job'], j['job'])}\" לא מתעדכן: האיסוף נכשל {old['n']} פעמים ברצף"
     store.kv_set("job_fails", seen)
+    out |= {"data:" + k: v for k, v in ((store.kv_get("datacheck") or {}).get("found") or {}).items()}      # the daily data check
     return out
 
 

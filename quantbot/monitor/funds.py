@@ -158,4 +158,9 @@ def for_phone(funds: list[dict], stars: set[str], top: int = 6, top_stars: int =
         first = rows[:top]
         keep += first + [f for f in rows[top:] if f["fund_cik"] in stars][:top_stars]
     keep.sort(key=lambda f: (f["filing_date"], abs((f["value"] or 0) - (f["prev_value"] or 0))), reverse=True)
-    return {"funds": keep, "breadth": breadth, "n_funds": len({f["fund_cik"] for f in funds})}
+    per = {f["fund_cik"]: f["period"] for f in funds}
+    periods: dict[str, int] = defaultdict(int)
+    for p in per.values():
+        periods[p] += 1
+    return {"funds": keep, "breadth": breadth, "n_funds": len(per), "periods": dict(periods),
+            "hidden": sorted({f["symbol"] for f in funds if f.get("hidden")})}

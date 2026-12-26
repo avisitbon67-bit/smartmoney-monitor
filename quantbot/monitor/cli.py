@@ -329,6 +329,11 @@ def cmd_cloud_run(args) -> int:
                 upload(sb, morning.files(store))
             except Exception as exc:  # noqa: BLE001
                 print(f"morning: failed ({type(exc).__name__})")
+            try:                                 # after the close: is the data itself right? What is wrong is told by admin.alarms below
+                from . import datacheck
+                print(f"data check: {datacheck.run(store, cfg, parts, force='datacheck' in force)}")
+            except Exception as exc:  # noqa: BLE001
+                print(f"data check: failed ({type(exc).__name__})")
             try:                                 # the owner's panel: his message to the phones, today's cost, and the panel's own file
                 from . import admin
                 print(f"broadcast: {admin.broadcast(sb, hold=admin.paused(store))} sent")

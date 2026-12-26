@@ -136,6 +136,32 @@ class TestFunds(unittest.TestCase):
             self.assertIn((("EXMP",), "5y"), asked)
             self.assertAlmostEqual(st.closes(["EXMP"])["EXMP"]["close"].iloc[0], want, delta=want * .05)
 
+    def test_one_sided_quarter_is_hidden_and_reported(self):
+        from quantbot.monitor.parsing import drop_id_changes
+        out = drop_id_changes([row(c, "AAA", "add", 1e8) for c in range(40)] + [row(c, "BBB", "add" if c % 2 else "trim", 1e8) for c in range(40)])
+        p = F.for_phone(out, set())
+        self.assertEqual((p["hidden"], list(p["breadth"]), p["periods"]), (["AAA"], ["BBB"], {"2026-09-30": 40}))
+
+    def test_daily_data_check(self):
+        import pandas as pd
+        from quantbot.monitor import admin, datacheck as DC
+        self.assertEqual([DC.quarter_due(date(*d)) for d in ((2026, 12, 26), (2027, 2, 10), (2027, 2, 25), (2027, 5, 25))],
+                         ["2026-09-30", "2026-09-30", "2026-12-31", "2027-03-31"])
+        ix = pd.bdate_range(end="2026-12-24", periods=20)
+        px = lambda *tail: pd.DataFrame({"close": [100.0] * (20 - len(tail)) + list(tail)}, index=ix)
+        core = {"companies": {"AAA": {}, "BBB": {}}}
+        inst = {"breadth": {"AAA": {}, "BBB": {}}, "n_funds": 298, "periods": {"2026-09-30": 298}, "hidden": []}
+        ins = [{"symbol": "AAA", "code": "P", "value": 1e6, "price": 100, "txn_date": "2026-12-22", "filing_date": "2026-12-23"}]
+        fol = {str(i): "x" for i in range(300)}
+        args = (fol, {"AAA": px(), "BBB": px()}, date(2026, 12, 26), date(2026, 12, 24))
+        self.assertEqual(DC.check(core, inst, ins, *args), {})
+        broken = DC.check(core, {**inst, "breadth": {"AAA": {}}, "n_funds": 100, "periods": {"2024-06-30": 100}, "hidden": ["XOM"]},
+                          [{**ins[0], "price": 1000}], fol, {"AAA": px(25.0)}, date(2026, 12, 26), date(2026, 12, 24))
+        self.assertEqual(set(broken), {"funds_hidden", "funds_few", "funds_none", "funds_late", "px_old", "px_jump", "ins_price"})
+        st = MonitorStore(":memory:")
+        st.kv_set("datacheck", {"session": "x", "found": {"px_old": "מחירים"}})
+        self.assertEqual(admin._faults(st), {"data:px_old": "מחירים"})
+
 
 if __name__ == "__main__":
     unittest.main()

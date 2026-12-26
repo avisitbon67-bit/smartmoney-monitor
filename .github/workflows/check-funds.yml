@@ -1,9 +1,7 @@
-# Tries the 13F fund list against SEC in a throw-away database. Publishes nothing. Runs only from the branch more-funds or by hand.
+# Tries the 13F fund list against SEC in a throw-away database. Publishes nothing. Runs by hand only.
 name: Check 13F funds
 on:
   workflow_dispatch:
-  push:
-    branches: [more-funds]
 permissions: {contents: read}
 jobs:
   check:

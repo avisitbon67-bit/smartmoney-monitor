@@ -248,12 +248,17 @@ def share_factors(rows: list[dict], cusip_map: dict[str, str], close_on) -> dict
 
 def drop_id_changes(changes: list[dict]) -> list[dict]:
     """A CUSIP that changed (merger, new holding company) looks as if every fund sold, or every fund bought. When 40% of a
-    company's holders "opened" or "left" in one quarter, those rows are not reported as moves."""
+    company's holders "opened" or "left" in one quarter, those rows are not reported as moves. The same when 30 or more
+    funds moved and 95% of them went one way: real quarters are mixed, so it is a data fault until someone looked."""
     n = defaultdict(lambda: defaultdict(int))
     for c in changes:
         n[c["symbol"]][c["kind"]] += 1
     bad = {(s, k) for s, d in n.items() for k in ("new", "exit") if sum(d.values()) >= 10 and d[k] >= 0.4 * sum(d.values())}
-    return [{**c, "kind": "first_report", "change_pct": None} if (c["symbol"], c["kind"]) in bad else c for c in changes]
+    for s, d in n.items():
+        up, down = d["new"] + d["add"], d["trim"] + d["exit"]
+        if up + down >= 30 and max(up, down) >= 0.95 * (up + down):
+            bad |= {(s, k) for k in ("new", "add", "trim", "exit")}
+    return [{**c, "kind": "first_report", "change_pct": None, "hidden": True} if (c["symbol"], c["kind"]) in bad else c for c in changes]
 
 
 def fund_changes(rows: list[dict], cusip_map: dict[str, str], close_on=None) -> list[dict]:
