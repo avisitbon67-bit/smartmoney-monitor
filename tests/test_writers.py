@@ -56,6 +56,15 @@ class TestChecks(unittest.TestCase):
         for shape in ({"bottleneck": json.dumps(b)}, {"bottleneck_what": b["what"], "bottleneck_stocks": json.dumps(b["stocks"])}):
             self.assertEqual(W.check_article({**d, **shape}, SRC, INDEX)[0]["bs"][0]["t"], "LRCX")
 
+    def test_no_stock_is_called_a_winner_or_a_loser(self):
+        for why, left in (("מספקת זיהוי ותגובה לאיומים, ואירועי פריצה בענף הפיננסי עשויים להגדיל את הביקוש לשכבת הגנה כזו.", "מספקת זיהוי ותגובה לאיומים."),
+                          ("פלטפורמת מסחר עם פעילות קריפטו, ולכן עשויה להיות מושפעת מסנטימנט.", "פלטפורמת מסחר עם פעילות קריפטו."),
+                          ("החברה שאישרה את האירוע, עם הכנסות של 1.2 מיליארד דולר, ולכן כל פגיעה באמון תורגש.", "החברה שאישרה את האירוע, עם הכנסות של 1.2 מיליארד דולר."),
+                          ("עשויה להרוויח מהביקוש.", ""), ("מייצרת זיכרון מסוג HBM.", "מייצרת זיכרון מסוג HBM.")):
+            self.assertEqual(W.neutral(why), left)
+        art, _ = W.check_article(draft(), SRC, INDEX)
+        self.assertEqual({s["d"] for s in art["st"] + art["bs"]}, {"mixed"})
+
     def test_leaked_markup_never_shown(self):
         ok = "הלחץ עלול לגדול. "
         for bad in (ok + '</market> <stocks> [{"name":"אנבידיה","ticker":"NVDA"}]', ok + '</market> <parameter name="stocks">[]',
