@@ -542,6 +542,7 @@ html.a11y-cursor,html.a11y-cursor *{cursor:url("data:image/svg+xml,%3Csvg xmlns=
 .abody h3{margin:0;font-size:17px;direction:rtl}.abody h3 span{font-weight:600;color:var(--sub)}
 .abody p{margin:0;font-size:13.5px;line-height:1.6}
 .afoot{display:flex;align-items:center;gap:8px}.adel{all:unset;cursor:pointer;margin-inline-start:auto;color:var(--neg);font-size:12.5px;font-weight:700}
+.aown{position:relative;max-width:560px;margin:0 auto;container-type:inline-size}.anldl{position:absolute;left:5.55cqw;top:12.2cqw;width:21cqw;height:6.2cqw;padding:0;border:1px solid #d4af37;border-radius:1.8cqw;background:#111827;color:#e8c55a;font-family:inherit;font-weight:700;font-size:3cqw;line-height:1;white-space:nowrap;cursor:pointer}.anldl::after{content:"";position:absolute;inset:-9px}#anlmsg:not(:empty){background:#fff;color:#0b1f4d;border-radius:12px;padding:10px 14px;box-shadow:0 4px 18px rgba(11,31,77,.25)}
 .afull{display:block;width:100%;max-width:560px;margin:0 auto;border-radius:16px}.atext{max-width:560px;margin:12px auto;line-height:1.7}
 .edset input{width:100%;padding:12px;border-radius:12px;border:1px solid #c9d8f2;margin:8px 0;font-size:15px;box-sizing:border-box}
 .edgrid{display:grid;gap:16px}@media (min-width:900px){.edgrid{grid-template-columns:1fr 1fr}}
@@ -2554,7 +2555,8 @@ function analysisSheet(i){
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     <div><h2>${esc(a.sym||"")}</h2><div class="sub" style="font-size:13px">${esc(a.title||"")} · <span class="num">${dm((a.ts||"").slice(0,10))}</span></div></div></div>
-    <img class="afull" ${imgSrc(a.img)} alt="ניתוח ${esc(a.sym||"")}">${a.text?`<p class="atext">${esc(a.text)}</p>`:""}<div style="height:40px"></div>`;
+    <div class="aown"><img class="afull" ${imgSrc(a.img)} alt="ניתוח ${esc(a.sym||"")}">${OWNER && MEMBERS ? `<button class="anldl" data-anldl="${i}">הורדת תמונה</button>` : ""}</div>
+    ${OWNER && MEMBERS ? '<div class="edmsg" id="anlmsg" role="status" style="position:sticky;bottom:90px;z-index:3;max-width:560px;margin:8px auto 0;min-height:0"></div>' : ""}${a.text?`<p class="atext">${esc(a.text)}</p>`:""}<div style="height:40px"></div>`;
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"analysis"}, ""); }
   dr.scrollTop = 0; pimgs(dr);
 }
@@ -2826,6 +2828,23 @@ async function edDownload(){
   } catch(e) { m.textContent = "ההורדה נכשלה (" + e.message + "). בדוק את החיבור ונסה שוב."; }
   edBusy = false;
 }
+/* the same for an analysis that is already published: the button is drawn only for the owner */
+async function anlDownload(i){
+  const a = ANL[i], m = $("#anlmsg"); if (!(OWNER && MEMBERS) || !a || !m || edBusy) return;
+  edBusy = true; m.textContent = "מכין את התמונה…";
+  try {
+    const priv = String(a.img||"").startsWith("news/");
+    if (NATIVE && priv) {
+      const {data, error} = await sb.storage.from("data").createSignedUrl(a.img, 120, {download:edName(a.sym)}); if (error) throw error;
+      location.href = data.signedUrl; m.textContent = "ההורדה נפתחת בדפדפן. התמונה תישמר בתיקיית ההורדות.";
+    } else {
+      const u = priv ? await anlImg(a.img) : a.img; if (!u) throw new Error("התמונה לא נטענה");
+      const l = document.createElement("a"); l.href = u; l.download = edName(a.sym); document.body.appendChild(l); l.click(); l.remove();
+      m.textContent = "ההורדה התחילה. התמונה תישמר בתיקיית ההורדות.";
+    }
+  } catch(e) { m.textContent = "ההורדה נכשלה (" + e.message + "). בדוק את החיבור ונסה שוב."; }
+  edBusy = false; setTimeout(() => { m.textContent = ""; }, 8000);
+}
 async function edPublish(){
   const m = $("#edmsg"), cv = $("#edcv");
   if (!ED.sym.trim()) { m.textContent = "חסר סמל או שם בכותרת הראשית."; return; }
@@ -2855,9 +2874,10 @@ async function edDelete(id){
   } catch(e) { alert("המחיקה נכשלה (" + e.message + ")."); }
 }
 document.addEventListener("click", async e=>{
-  const t = e.target.closest("[data-edpub],[data-eddl],[data-atype],[data-anl],[data-adel]"); if (!t) return;
+  const t = e.target.closest("[data-edpub],[data-eddl],[data-atype],[data-anl],[data-adel],[data-anldl]"); if (!t) return;
   if (t.dataset.edpub) edPublish();
   else if (t.dataset.eddl) edDownload();
+  else if (t.dataset.anldl != null) anlDownload(+t.dataset.anldl);
   else if (t.dataset.atype) { anlType = t.dataset.atype; view(); }
   else if (t.dataset.anl != null && t.dataset.anl !== "") analysisSheet(+t.dataset.anl);
   else if (t.dataset.adel) edDelete(t.dataset.adel);
