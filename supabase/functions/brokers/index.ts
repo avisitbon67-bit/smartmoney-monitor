@@ -17,6 +17,9 @@ Deno.serve(async (req) => {
   const { data: { user } } = await me.auth.getUser();
   if (!user) return json({ error: "login_required" }, 401);
   if (E("BROKERS_OPEN") !== "1" && user.app_metadata?.role !== "owner") return json({ error: "closed" }, 403);
+  // getUser() above already checked the token's signature; aal2 = the code was given. Only for accounts that turned it on.
+  let aal = ""; try { aal = JSON.parse(atob((req.headers.get("Authorization") ?? "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal ?? ""; } catch { /* no aal */ }
+  if (user.factors?.some((f) => f.status === "verified") && aal !== "aal2") return json({ error: "second_step" }, 403);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
 

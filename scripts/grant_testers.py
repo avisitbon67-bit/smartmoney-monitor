@@ -17,12 +17,26 @@ KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 MARK = "tester"
 
 
+def typed(name: str) -> str:
+    """The form's field, read from the event file. Passed as env it would be printed in this public run's log."""
+    path = os.environ.get("GITHUB_EVENT_PATH", "")
+    if not path:
+        return ""
+    with open(path, encoding="utf-8") as f:
+        return str((json.load(f).get("inputs") or {}).get(name) or "")
+
+
 def call(method, path, body=None, headers=None):
     h = {"apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json", **(headers or {})}
     req = urllib.request.Request(URL + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
     with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
         raw = r.read()
         return json.loads(raw) if raw else None
+
+
+def short(e: str) -> str:
+    """Enough for the owner to recognise, not an address: the log is public."""
+    return e[:2] + "***"
 
 
 def parse_emails(text: str) -> list[str]:
@@ -70,7 +84,7 @@ def run(emails, action, days, call=call, now=None):
 def main():
     if not (URL and KEY):
         sys.exit("missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets")
-    emails = parse_emails(os.environ.get("TESTER_EMAILS", ""))
+    emails = parse_emails(os.environ.get("TESTER_EMAILS") or typed("emails"))
     action = os.environ.get("ACTION", "grant").strip().lower()
     if not emails or action not in ("grant", "revoke"):
         sys.exit("give at least one email, and action grant or revoke")
@@ -79,10 +93,10 @@ def main():
     verb = f"Pro for {days} days given to" if action == "grant" else "access taken back from"
     print(f"{verb} {len(done)} tester(s).")
     if missing:
-        print(f"Not registered in the app yet ({len(missing)}): " + ", ".join(missing))
+        print(f"Not registered in the app yet ({len(missing)}): " + ", ".join(map(short, missing)))
         print("Ask them to register in the app with this email, then run again.")
     if paying:
-        print(f"Skipped, they have a real paid subscription ({len(paying)}): " + ", ".join(paying))
+        print(f"Skipped, they have a real paid subscription ({len(paying)}): " + ", ".join(map(short, paying)))
 
 
 if __name__ == "__main__":

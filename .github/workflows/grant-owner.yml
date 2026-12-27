@@ -2,7 +2,7 @@ name: Grant owner
 on:
   workflow_dispatch:
     inputs:
-      email: {description: "Owner account email", required: true, default: "avisitbon67@gmail.com"}
+      email: {description: "Owner account email", required: true}
 permissions: {contents: read}
 jobs:
   grant:
@@ -13,4 +13,3 @@ jobs:
         env:
           SUPABASE_URL: "${{ secrets.SUPABASE_URL }}"
           SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}"
-          OWNER_EMAIL: "${{ inputs.email }}"
