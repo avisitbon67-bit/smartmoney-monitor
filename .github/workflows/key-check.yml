@@ -8,24 +8,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Vimeo
+      - name: Instagram
         env:
-          KEY: ${{ secrets.VIMEO_TOKEN }}
+          KEY: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
           python3 - <<'P'
-          import json, os, urllib.request, urllib.error
-          k = os.environ["KEY"]
-          print("CHECK saved:", bool(k.strip()), "| spaces or line breaks around it:", k != k.strip())
-          def get(p):
-              q = urllib.request.Request("https://api.vimeo.com" + p, headers={"Authorization": "bearer " + k.strip(), "Accept": "application/vnd.vimeo.*+json;version=3.4"})
-              try:
-                  r = urllib.request.urlopen(q, timeout=40); return r.status, json.loads(r.read())
-              except urllib.error.HTTPError as e: return e.code, {}
+          import json, os, urllib.parse, urllib.request, urllib.error
+          k = os.environ["KEY"].strip()
+          print("CHECK saved:", bool(k), "| Facebook type:", k.startswith("EAA"), "| spaces or line breaks around it:", k != os.environ["KEY"])
+          def get(p, **q):
+              u = "https://graph.facebook.com/v21.0/" + p + "?" + urllib.parse.urlencode({**q, "access_token": k})
+              try: return 200, json.loads(urllib.request.urlopen(u, timeout=40).read())
+              except urllib.error.HTTPError as e:
+                  try: return e.code, json.loads(e.read())
+                  except Exception: return e.code, {}
               except Exception as e: return type(e).__name__, {}
-          s, j = get("/oauth/verify"); print("CHECK accepted | status", s, "| scopes:", j.get("scope"))
-          s, j = get("/me/projects?per_page=100&fields=uri,name")
-          f = next((x for x in j.get("data", []) if (x.get("name") or "").strip() == "\u05e7\u05d5\u05e8\u05e1 \u05d4\u05d0\u05e4\u05dc\u05d9\u05e7\u05e6\u05d9\u05d4"), None)
-          print("CHECK folders | status", s, "| course folder found:", bool(f))
-          if f:
-              s, j = get(f["uri"] + "/videos?per_page=100&fields=status"); print("CHECK lessons | status", s, "| count", j.get("total"))
+          def err(j):
+              e = j.get("error") or {}
+              return "error code %s/%s %s" % (e.get("code"), e.get("error_subcode"), e.get("type")) if e else "ok"
+          s, j = get("me", fields="instagram_business_account"); ig = (j.get("instagram_business_account") or {}).get("id")
+          print("CHECK page | status", s, "|", err(j), "| Instagram linked:", bool(ig))
+          if ig:
+              s, j = get(ig + "/media", fields="id,media_type", limit=10); print("CHECK media | status", s, "|", err(j), "| items", len(j.get("data", [])))
           P
