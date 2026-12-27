@@ -2,6 +2,7 @@
 import json
 import os
 import unittest
+import urllib.error
 from datetime import datetime, timezone
 from unittest import mock
 
@@ -81,6 +82,54 @@ class TestChecks(unittest.TestCase):
         W._ROBOTS.clear()
         http = lambda u, *a: b"User-agent: *\nDisallow: /srv/"  # noqa: E731
         self.assertFalse(W.allowed("https://a.test/srv/x", http)); self.assertTrue(W.allowed("https://a.test/x", http))
+
+    def _site(self, *answers):
+        """A site that gives these answers in turn; returns the reader, the requests made and the pauses taken."""
+        W._ROBOTS.clear(); W._WHY.clear(); W._NEXT.clear()
+        left, asked, slept, clock = list(answers), [], [], [1000.0]
+
+        def http(url):
+            asked.append(url)
+            a = left.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+
+        def sleep(s):
+            slept.append(s); clock[0] += s
+        for name, new in (("sleep", sleep), ("monotonic", lambda: clock[0])):
+            p = mock.patch.object(W.time, name, new); p.start(); self.addCleanup(p.stop)
+        return http, asked, slept
+
+    def _err(self, code):
+        return urllib.error.HTTPError("https://a.test/robots.txt", code, "x", None, None)
+
+    def test_refusal_is_respected_and_named(self):
+        http, asked, _ = self._site(self._err(403))
+        self.assertFalse(W.allowed("https://a.test/feed", http))
+        self.assertEqual(W.refusal("https://a.test/feed"), "robots.txt not read (HTTP 403)")
+        self.assertEqual(len(asked), 1)                                # a refusal is not asked again
+        http, *_ = self._site(b"User-agent: *\nDisallow: /")
+        self.assertFalse(W.allowed("https://a.test/feed", http))
+        self.assertEqual(W.refusal("https://a.test/feed"), "robots.txt does not allow it")
+
+    def test_passing_fault_gets_one_more_try(self):
+        for fault in (self._err(503), urllib.error.URLError("reset"), TimeoutError()):
+            http, asked, slept = self._site(fault, b"User-agent: *\nDisallow: /x")
+            self.assertTrue(W.allowed("https://a.test/feed", http))
+            self.assertEqual((len(asked), slept), (2, [W.RETRY_AFTER]))
+        http, asked, _ = self._site(self._err(503), self._err(503))
+        self.assertFalse(W.allowed("https://a.test/feed", http))
+        self.assertEqual((len(asked), W.refusal("https://a.test/feed")), (2, "robots.txt not read (HTTP 503)"))
+
+    def test_the_pause_a_site_asks_for(self):
+        http, _, slept = self._site(b"User-agent: *\nCrawl-delay: 5\nDisallow: /x", b"1", b"2")
+        self.assertTrue(W.allowed("https://a.test/1", http))
+        W.fetch("https://a.test/1", http); W.fetch("https://a.test/2", http)
+        self.assertEqual(slept, [5.0, 5.0])
+        W._NEXT["https://a.test"] = W.time.monotonic() + W.MAX_WAIT + 1
+        self.assertRaises(W.TooSlow, W.fetch, "https://a.test/3", http)
+        self.assertEqual(W.page_text("https://a.test/3", http), "")
 
     def test_picture_free_and_related(self):
         got = W.commons("Micron fab", http=lambda u: json.dumps(COMMONS).encode())

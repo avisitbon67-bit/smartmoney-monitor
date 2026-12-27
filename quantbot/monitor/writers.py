@@ -21,11 +21,14 @@ import html
 import json
 import os
 import re
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
 import xml.etree.ElementTree as ET
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -101,6 +104,59 @@ def ensure_schema(store: MonitorStore) -> None:
 
 # ---------------------------------------------------------------- reading
 _ROBOTS: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+_WHY: dict[str, str] = {}                                # site -> why its robots.txt could not be read
+_NEXT: dict[str, float] = {}                             # site -> when the next request to it may go out (monotonic clock)
+_LOCKS: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)    # one per site: feeds are read side by side
+MAX_WAIT = 30.0                                          # a page that would wait longer for its turn is given up
+RETRY_AFTER = 2.0
+
+
+class TooSlow(Exception):
+    """The site asks for a pause between requests, and this page's turn is too far away."""
+
+
+def _why(exc: Exception) -> str:
+    if isinstance(exc, urllib.error.HTTPError):
+        return f"HTTP {exc.code}"
+    if isinstance(exc, TooSlow):
+        return "gave up, the wait was too long"
+    return f"{type(exc).__name__} {getattr(exc, 'reason', '')}".strip()[:120]
+
+
+def _root(url: str) -> str:
+    p = urllib.parse.urlsplit(url)
+    return f"{p.scheme}://{p.netloc}"
+
+
+def _turn(root: str) -> None:
+    """Waits until the site may be asked again, by the Crawl-delay in its robots.txt."""
+    rp = _ROBOTS.get(root)
+    delay = float((rp and rp.crawl_delay(UA)) or 0)
+    with _LOCKS[root + "#pace"]:                         # takes a turn, then waits for it outside the lock
+        now = time.monotonic()
+        at = max(now, _NEXT.get(root, 0.0))
+        if at - now > MAX_WAIT:
+            raise TooSlow(root)
+        _NEXT[root] = at + delay
+    if at > now:
+        time.sleep(at - now)
+
+
+def fetch(url: str, http) -> bytes:
+    """One request at the pace the site asks for. A passing fault (5xx, a dropped connection) gets one more try; a refusal (4xx) does not."""
+    root = _root(url)
+    for last in (False, True):
+        _turn(root)
+        try:
+            return http(url)
+        except urllib.error.HTTPError as exc:
+            if last or exc.code < 500:
+                raise
+        except OSError:                                  # URLError, a timeout, a reset connection
+            if last:
+                raise
+        time.sleep(RETRY_AFTER)
+    raise AssertionError("unreachable")
 
 
 def _http(url: str, limit: int = 1_500_000, timeout: float = 20.0) -> bytes:
@@ -114,22 +170,31 @@ def _http(url: str, limit: int = 1_500_000, timeout: float = 20.0) -> bytes:
 
 
 def allowed(url: str, http=_http) -> bool:
-    """robots.txt of the site, read once per run. A site without one allows; a site that cannot be read does not."""
-    p = urllib.parse.urlsplit(url)
-    root = f"{p.scheme}://{p.netloc}"
-    if root not in _ROBOTS:
-        rp = urllib.robotparser.RobotFileParser()
-        try:
-            rp.parse(http(root + "/robots.txt").decode("utf-8", "replace").splitlines())
-        except urllib.error.HTTPError as exc:
-            rp = None if exc.code not in (404, 410) else rp
-            if rp:
-                rp.parse([])
-        except Exception:  # noqa: BLE001
-            rp = None
-        _ROBOTS[root] = rp
-    rp = _ROBOTS[root]
+    """robots.txt of the site, read once per run. A site without one allows; a site that cannot be read does not (see refusal)."""
+    root = _root(url)
+    with _LOCKS[root]:
+        if root not in _ROBOTS:
+            rp, why = urllib.robotparser.RobotFileParser(), ""
+            try:
+                rp.parse(fetch(root + "/robots.txt", http).decode("utf-8", "replace").splitlines())
+            except urllib.error.HTTPError as exc:
+                if exc.code in (404, 410):
+                    rp.parse([])
+                else:
+                    rp, why = None, _why(exc)
+            except Exception as exc:  # noqa: BLE001
+                rp, why = None, _why(exc)
+            _ROBOTS[root], _WHY[root] = rp, why
+            if rp:                                       # robots.txt itself was a request: the pause starts from it
+                _NEXT[root] = max(_NEXT.get(root, 0.0), time.monotonic() + float(rp.crawl_delay(UA) or 0))
+        rp = _ROBOTS[root]
     return bool(rp and rp.can_fetch(UA, url))
+
+
+def refusal(url: str) -> str:
+    """Why allowed() said no, for the run's log: the site's rules, or a robots.txt that was not read."""
+    why = _WHY.get(_root(url))
+    return f"robots.txt not read ({why})" if why else "robots.txt does not allow it"
 
 
 def _plain(s: str | None) -> str:
@@ -173,10 +238,10 @@ def scan_feeds(http=_http, feeds=FEEDS, now: datetime | None = None, hours: int 
         name, url, country = f
         try:
             if not allowed(url, http):
-                return name, "robots.txt", []
-            return name, "", parse_feed(http(url), name, country)
+                return name, refusal(url), []
+            return name, "", parse_feed(fetch(url, http), name, country)
         except Exception as exc:  # noqa: BLE001
-            return name, f"{type(exc).__name__} {getattr(exc, 'code', '')}".strip(), []
+            return name, _why(exc), []
     with ThreadPoolExecutor(5) as ex:
         got = list(ex.map(one, feeds))
     print("writers: sites " + ", ".join(f"{n} {err or len(items)}" for n, err, items in got), flush=True)
@@ -190,7 +255,7 @@ def page_text(url: str, http=_http) -> str:
     try:
         if not url or not allowed(url, http):
             return ""
-        page = http(url).decode("utf-8", "replace")
+        page = fetch(url, http).decode("utf-8", "replace")
     except Exception:  # noqa: BLE001
         return ""
     page = re.sub(r"<(script|style|nav|footer|aside|form)\b.*?</\1>", " ", page, flags=re.S | re.I)
