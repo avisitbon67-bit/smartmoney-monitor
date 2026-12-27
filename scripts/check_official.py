@@ -16,7 +16,7 @@ def http(url: str) -> bytes:
         print(f"    200  {len(raw):>8} bytes  {url}", flush=True)
         return raw
     except urllib.error.HTTPError as exc:
-        body = " ".join(exc.read(4000).decode("utf-8", "replace").split())[:300]
+        body = " ".join(exc.read(4000).decode("utf-8", "replace").split())[:1500]
         print(f"    {exc.code}  {url}  server={exc.headers.get('server')}  body: {body}", flush=True)
         raise
     except Exception as exc:  # noqa: BLE001

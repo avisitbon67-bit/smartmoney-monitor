@@ -127,7 +127,11 @@ class TestChecks(unittest.TestCase):
         self.assertTrue(W.allowed("https://a.test/1", http))
         W.fetch("https://a.test/1", http); W.fetch("https://a.test/2", http)
         self.assertEqual(slept, [5.0, 5.0])
-        W._NEXT["https://a.test"] = W.time.monotonic() + W.MAX_WAIT + 1
+        http, asked, slept = self._site(b"User-agent: *\nCrawl-delay: 5", b"1", b"2")
+        self.assertTrue(W.allowed("https://a.test/1", http)); W.fetch("https://a.test/1", http)
+        self.assertTrue(W.allowed("http://a.test/2", http)); W.fetch("http://a.test/2", http)      # a feed that links to http
+        self.assertEqual((slept, len(asked)), ([5.0, 5.0], 3))
+        W._NEXT["a.test"] = W.time.monotonic() + W.MAX_WAIT + 1
         self.assertRaises(W.TooSlow, W.fetch, "https://a.test/3", http)
         self.assertEqual(W.page_text("https://a.test/3", http), "")
 

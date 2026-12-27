@@ -124,8 +124,7 @@ def _why(exc: Exception) -> str:
 
 
 def _root(url: str) -> str:
-    p = urllib.parse.urlsplit(url)
-    return f"{p.scheme}://{p.netloc}"
+    return urllib.parse.urlsplit(url).netloc.lower()     # http and https are one site: the same rules and the same pause
 
 
 def _turn(root: str) -> None:
@@ -176,7 +175,7 @@ def allowed(url: str, http=_http) -> bool:
         if root not in _ROBOTS:
             rp, why = urllib.robotparser.RobotFileParser(), ""
             try:
-                rp.parse(fetch(root + "/robots.txt", http).decode("utf-8", "replace").splitlines())
+                rp.parse(fetch(f"{urllib.parse.urlsplit(url).scheme}://{root}/robots.txt", http).decode("utf-8", "replace").splitlines())
             except urllib.error.HTTPError as exc:
                 if exc.code in (404, 410):
                     rp.parse([])
