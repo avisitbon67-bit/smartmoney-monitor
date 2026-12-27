@@ -8,30 +8,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Instagram
+      - name: Supabase
         env:
-          KEY: ${{ secrets.IG_ACCESS_TOKEN }}
+          KEY: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           python3 - <<'P'
-          import json, os, urllib.parse, urllib.request, urllib.error
+          import json, os, urllib.request, urllib.error
           k = os.environ["KEY"].strip()
-          print("CHECK saved:", bool(k), "| Facebook type:", k.startswith("EAA"), "| spaces or line breaks around it:", k != os.environ["KEY"])
-          def get(p, **q):
-              u = "https://graph.facebook.com/v21.0/" + p + "?" + urllib.parse.urlencode({**q, "access_token": k})
-              try: return 200, json.loads(urllib.request.urlopen(u, timeout=40).read())
-              except urllib.error.HTTPError as e:
-                  try: return e.code, json.loads(e.read())
-                  except Exception: return e.code, {}
+          print("CHECK saved:", bool(k), "| spaces or line breaks around it:", k != os.environ["KEY"])
+          def get(p):
+              q = urllib.request.Request("https://api.supabase.com/v1/projects/xzdgzpgijnvzygcmsjly" + p, headers={"Authorization": "Bearer " + k, "User-Agent": "LordsAlertsBot/1.0"})
+              try: return 200, json.loads(urllib.request.urlopen(q, timeout=40).read())
+              except urllib.error.HTTPError as e: return e.code, {}
               except Exception as e: return type(e).__name__, {}
-          def err(j):
-              e = j.get("error") or {}
-              return "error code %s/%s %s" % (e.get("code"), e.get("error_subcode"), e.get("type")) if e else "ok"
-          import datetime
-          s, j = get("debug_token", input_token=k); d = j.get("data") or {}
-          day = lambda t: "never" if t == 0 else (str(datetime.datetime.fromtimestamp(t, datetime.timezone.utc))[:16] if t else "unknown")
-          print("CHECK key | status", s, "|", err(j), "| type", d.get("type"), "| valid", d.get("is_valid"), "| expires", day(d.get("expires_at")), "| data access until", day(d.get("data_access_expires_at")), "| scopes", sorted(d.get("scopes") or []))
-          s, j = get("me", fields="instagram_business_account"); ig = (j.get("instagram_business_account") or {}).get("id")
-          print("CHECK page | status", s, "|", err(j), "| Instagram linked:", bool(ig))
-          if ig:
-              s, j = get(ig + "/media", fields="id,media_type", limit=10); print("CHECK media | status", s, "|", err(j), "| items", len(j.get("data", [])))
+          s, j = get(""); print("CHECK project | status", s, "|", (j or {}).get("name"), (j or {}).get("status"))
+          s, j = get("/functions"); print("CHECK functions | status", s, "|", sorted(f.get("slug") for f in j) if isinstance(j, list) else "")
+          s, j = get("/secrets"); print("CHECK must be refused (secrets) | status", s)
           P
