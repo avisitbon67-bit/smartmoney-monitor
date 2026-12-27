@@ -1,0 +1,42 @@
+name: Check SiftingIO key
+on:
+  push:
+    branches: [sifting-check]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Is the key saved and accepted (no key and no prices are printed)
+        env:
+          KEY: ${{ secrets.SIFTINGIO_API_KEY }}
+        run: |
+          python3 - <<'P'
+          import json, os, time, urllib.request, urllib.error
+          k = os.environ["KEY"]
+          print("CHECK saved:", bool(k.strip()), "| spaces or line breaks around it:", k != k.strip())
+          def get(path, key):
+              h = {"User-Agent": "LordsAlertsBot/1.0"}
+              if key: h["X-API-Key"] = key
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request("https://api.sifting.io/v1/last/trade/" + path, headers=h), timeout=20)
+                  return r.status, r.read()
+              except urllib.error.HTTPError as e: return e.code, e.read()
+              except Exception as e: return type(e).__name__, b""
+          def show(name, res):
+              st, b = res
+              try: j = json.loads(b)
+              except Exception: j = {}
+              err = j.get("error") or j.get("code") or ""
+              if isinstance(err, dict): err = err.get("code", "")
+              t = j.get("t") or j.get("last_t") or 0
+              while t > 1e14: t /= 1000
+              age = round(time.time() - t / 1000, 1) if t else None
+              print("CHECK", name, "| status", st, "| error", str(err)[:60], "| has price", "p" in j, "| age s", age, "| fields", sorted(j)[:8])
+          show("crypto, no key", get("crypto/BTCUSD", ""))
+          show("crypto, wrong key", get("crypto/BTCUSD", "not-a-real-key"))
+          if k.strip():
+              for p in ("crypto/BTCUSD", "forex/EURUSD", "stocks/AAPL", "stocks/NVDA"):
+                  show(p, get(p, k.strip())); time.sleep(1.2)
+          P
