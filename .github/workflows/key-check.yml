@@ -8,22 +8,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Anthropic
+      - name: Vimeo
         env:
-          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          KEY: ${{ secrets.VIMEO_TOKEN }}
         run: |
           python3 - <<'P'
           import json, os, urllib.request, urllib.error
           k = os.environ["KEY"]
-          print("CHECK saved:", bool(k.strip()), "| looks like an Anthropic key:", k.strip().startswith("sk-ant-api"), "| spaces or line breaks around it:", k != k.strip())
-          for m in ("claude-haiku-5-5", "claude-sonnet-5-5"):
-              b = json.dumps({"model": m, "max_tokens": 16, "messages": [{"role": "user", "content": "Say OK"}]}).encode()
-              q = urllib.request.Request("https://api.anthropic.com/v1/messages", data=b, method="POST", headers={"x-api-key": k.strip(), "anthropic-version": "2023-06-01", "content-type": "application/json"})
+          print("CHECK saved:", bool(k.strip()), "| spaces or line breaks around it:", k != k.strip())
+          def get(p):
+              q = urllib.request.Request("https://api.vimeo.com" + p, headers={"Authorization": "bearer " + k.strip(), "Accept": "application/vnd.vimeo.*+json;version=3.4"})
               try:
-                  r = urllib.request.urlopen(q, timeout=60); print("CHECK", m, "| status", r.status)
-              except urllib.error.HTTPError as e:
-                  try: x = json.loads(e.read())["error"]; x = x["type"] + ": " + x["message"][:120]
-                  except Exception: x = "?"
-                  print("CHECK", m, "| status", e.code, "|", x)
-              except Exception as e: print("CHECK", m, "|", type(e).__name__)
+                  r = urllib.request.urlopen(q, timeout=40); return r.status, json.loads(r.read())
+              except urllib.error.HTTPError as e: return e.code, {}
+              except Exception as e: return type(e).__name__, {}
+          s, j = get("/oauth/verify"); print("CHECK accepted | status", s, "| scopes:", j.get("scope"))
+          s, j = get("/me/projects?per_page=100&fields=uri,name")
+          f = next((x for x in j.get("data", []) if (x.get("name") or "").strip() == "\u05e7\u05d5\u05e8\u05e1 \u05d4\u05d0\u05e4\u05dc\u05d9\u05e7\u05e6\u05d9\u05d4"), None)
+          print("CHECK folders | status", s, "| course folder found:", bool(f))
+          if f:
+              s, j = get(f["uri"] + "/videos?per_page=100&fields=status"); print("CHECK lessons | status", s, "| count", j.get("total"))
           P
