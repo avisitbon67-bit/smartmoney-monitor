@@ -1786,10 +1786,10 @@ async function factsView(){
     <p class="mbs">המסך הזה פתוח רק לך. הקהל רואה רק את הכתבות שיוצאות ממנו, בחדשות.</p>
     <form id="fxform" onsubmit="return false">
       <div class="fxw" role="group" aria-label="סוג ההודעה">${[["fact","עובדה"],["opinion","דעה"]].map(([k,l]) => `<button type="button" class="${FX.kind===k?"on":""}" aria-pressed="${FX.kind===k}" data-fxk="${k}">${l}</button>`).join("")}</div>
-      <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="40000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי, דבר אחד או כמה ביחד. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;קיידנס נפלה כמעט 14 אחוז"}">${esc(FX.body)}</textarea></label>
+      <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="40000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי. כל הודעה היא כתבה אחת. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;מקור: S&amp;P"}">${esc(FX.body)}</textarea></label>
       ${FX.at || FX.later ? `<label class="fxl">מתי לפרסם?<input type="datetime-local" data-fx="at" value="${esc(FX.at)}"></label>` : '<button type="button" class="adx fxlt" data-fxlater="1">לתזמן למועד אחר</button>'}
       <button type="button" class="btn lbtn" id="fxsend" ${FX.busy ? "disabled" : ""}>שליחה לכתבים</button><div class="edmsg" id="fxmsg" role="status">${esc(FX.msg)}</div>
-      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, והיא עולה בחדשות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל עובדה נכתבת כתבה. ציוץ או פוסט שמדביקים בשלמותו, גם ארוך, הופך לכתבה אחת. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
+      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, והיא עולה בחדשות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל הודעה נכתבת כתבה אחת. לכמה כתבות בהודעה אחת: שורה של --- ביניהן. שורה אחרונה שמתחילה ב"מקור:" מוצגת בכתבה. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
     </form></section>
     <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">העובדות נכנסות גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
 }

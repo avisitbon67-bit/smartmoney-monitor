@@ -95,22 +95,41 @@ class TestFacts(unittest.TestCase):
 
     def test_several_facts_and_nothing_invented(self):
         st = store()
-        call = says({}, {"text": "אנבידיה תפטר 9000 עובדים.", "who": ""}, {"text": "אנבידיה ירדה חזק היום.", "who": "Reuters", "tickers": ["NVDA", "ZZZZ"]})
-        self.assertEqual(put(st, Rest([ROW]), call), 2)                                                  # a number he did not write: out
+        row, left = {**ROW, "body": ROW["body"] + "\n---\nאנבידיה מפטרת עובדים\n---\nאנבידיה ירדה חזק היום"}, [
+            {}, {"text": "אנבידיה תפטר 9000 עובדים.", "who": ""}, {"text": "אנבידיה ירדה חזק היום.", "who": "Reuters", "tickers": ["NVDA", "ZZZZ"]}]
+        self.assertEqual(put(st, Rest([row]), lambda *a: says(left.pop(0))(*a)), 2)                      # a number he did not write: out
         got = st.rows("SELECT * FROM my_facts ORDER BY id")
         self.assertEqual([(g["src"], json.loads(g["syms"])) for g in got], [("S&P", ["NVDA"]), ("", ["NVDA"])])      # nor a source, nor an unknown stock
         self.assertIn("אל תכתוב מי דיווח", self.job(st, article())[0][-1])
 
-    def test_one_event_is_one_article(self):
-        body = "קוינבייס נפרצה: תוקף ניצל באג. לפי החברה הבאג תוקן. עוקבים מעריכים עשרות מיליוני דולרים. אנבידיה הודיעה על שבב חדש."
-        parts = [{"event": 1, "text": "תוקף ניצל באג בקוינבייס.", "who": "", "tickers": []}, {"event": 1, "text": "לפי החברה, הבאג תוקן.", "who": "קוינבייס", "tickers": [], "when": "after"},
-                 {"event": 1, "text": "עוקבים מעריכים עשרות מיליוני דולרים.", "who": "", "tickers": []}, {"event": 2, "text": "אנבידיה הודיעה על שבב חדש.", "who": ""}]
+    def test_one_note_is_one_article(self):
+        body = "קוינבייס נפרצה: תוקף ניצל באג. לפי החברה הבאג תוקן. אנבידיה הודיעה על שבב חדש."
+        parts = [{"event": 1, "text": "תוקף ניצל באג בקוינבייס.", "who": "", "tickers": []}, {"event": 2, "text": "לפי החברה, הבאג תוקן.", "who": "קוינבייס", "tickers": [], "when": "after"},
+                 {"event": 3, "text": "אנבידיה הודיעה על שבב חדש.", "who": ""}]
         st = store()
-        self.assertEqual(put(st, Rest([{**ROW, "body": body}]), says(*parts)), 2)                        # two events, not four articles
-        got = st.rows("SELECT * FROM my_facts ORDER BY id")
-        self.assertEqual(got[0]["body"], "תוקף ניצל באג בקוינבייס. לפי החברה, הבאג תוקן. עוקבים מעריכים עשרות מיליוני דולרים.")
-        self.assertEqual((got[0]["src"], json.loads(got[1]["syms"])), ("קוינבייס", ["NVDA"]))
-        self.assertEqual(len(F.waiting(st, NOW, 9)), 2)
+        self.assertEqual(put(st, Rest([{**ROW, "body": body}]), says(*parts)), 1)                        # whatever the service makes of it, with no source line either
+        got = st.rows("SELECT * FROM my_facts")[0]
+        self.assertEqual((got["body"], got["src"], json.loads(got["syms"])), ("תוקף ניצל באג בקוינבייס. לפי החברה, הבאג תוקן. אנבידיה הודיעה על שבב חדש.", "קוינבייס", ["NVDA"]))
+        self.assertEqual(len(F.waiting(st, NOW, 9)), 1)
+
+    def test_a_line_between_them_makes_two_articles(self):
+        a, b = "אנבידיה הודיעה על שבב חדש.\nמקור: אנבידיה", "קוינבייס נפרצה והבאג תוקן.\nמקור: Coinbase Support"
+        for line in ("---", " ----- ", "—", "***"):
+            self.assertEqual(F.pieces(f"{a}\n{line}\n{b}"), [a, b], line)
+        self.assertEqual(F.pieces("ירידה - 3 אחוז --- ואז עלייה\n- סעיף"), ["ירידה - 3 אחוז --- ואז עלייה\n- סעיף"])
+        st, seen = store(), []
+        call = lambda p, *x: seen.append(p) or {"facts": [{**FACT, "text": "קוינבייס נפרצה והבאג תוקן." if "קוינבייס נפרצה" in p else "אנבידיה הודיעה על שבב חדש.", "who": "", "tickers": []}]}  # noqa: E731
+        rest = Rest([{**ROW, "body": f"{a}\n---\n{b}"}])
+        self.assertEqual((put(st, rest, call), put(st, rest, call), len(seen)), (2, 0, 2))
+        self.assertEqual([(w["key"], w["credit"]) for w in F.waiting(st, NOW, 9)], [("fact/7.0", "אנבידיה"), ("fact/7.1", "Coinbase Support")])      # each with its own source
+        post = "סם אלטמן צייץ ב-X: שלום לכולם\n---\n" + b                                              # two on purpose: not put together again
+        st, seen = store(), []
+        rest = Rest([{**ROW, "body": post}])
+        self.assertEqual((put(st, rest, call), put(st, rest, call), len(seen)), (2, 0, 2))
+        self.assertEqual(put(store(), rest, lambda p, *x: None if "קוינבייס נפרצה" in p else call(p)), 0)       # half an answer: the note waits
+
+    def test_a_reply_to_a_request_keeps_its_source(self):
+        self.assertEqual(F.credit("אנבידיה הודיעה.\nמקור: מסמכי החברה\n(מדובר על NVIDIA, NVDA)"), "מסמכי החברה")
 
     def test_a_story_that_ends_with_its_source_is_one_article(self):
         body = "שיא בשורטים על IBIT: 79.45 מיליון מניות.\n\nב-13 בנובמבר היו 35.38 מיליון.\n\nמקור: נתוני FINRA."
@@ -121,9 +140,6 @@ class TestFacts(unittest.TestCase):
         st = store()
         put(st, Rest([{**ROW, "body": body}]), says({**apart[0], "text": apart[0]["text"] + " זה זינוק של 77 אחוז. הנתון של FINRA."}))
         self.assertEqual(st.rows("SELECT body FROM my_facts")[0]["body"], "79.45 מיליון מניות של IBIT היו בשורט. הנתון של FINRA.")   # one wrong number: only its sentence
-        self.assertTrue(F.story(body))
-        for s in (ROW["body"], "אנבידיה ירדה.\nמקור: S&P\nטסלה עלתה.\nמקור: טסלה", "מקור: S&P\nאנבידיה ירדה.", "אנבידיה ירדה 3 אחוז"):
-            self.assertFalse(F.story(s), s)
 
     def test_the_source_he_wrote_is_on_the_article(self):
         body = "האקרים פרצו לחמישה עובדים.\n\nהפריצות החלו לפני כמעט שנה.\n\nמקור: הוול סטריט ג'ורנל, לפי סיכום של The Block."
@@ -183,7 +199,8 @@ class TestFacts(unittest.TestCase):
     def test_a_post_that_became_many_articles_is_written_again_as_one(self):
         st, asked, row = store(), [], {**ROW, "body": "סם אלטמן צייץ ב-X: " + "We want one federal rule for AI. " * 9}
         with mock.patch.object(F, "POST", re.compile("(?!)")):                          # as it was before
-            put(st, Rest([row]), call=says({}, {"text": "סם אלטמן מציע להקים סוכנות פדרלית."}))
+            put(st, Rest([row]), call=says({}))
+        st.db.execute("INSERT INTO my_facts SELECT '7.1', note, created, at, 'סם אלטמן מציע סוכנות.', src, syms, ask FROM my_facts")
         st.upsert("articles", ["key", "created", "day", "tries", "headline"], [{"key": f"fact/7.{k}", "created": NOW.isoformat(), "day": "2026-12-22", "tries": 0, "headline": "x"} for k in (0, 1)])
         self.assertEqual(st.db.execute("SELECT COUNT(*) FROM my_facts").fetchone()[0], 2)
         one = lambda p, *a: asked.append(1) or {"facts": [{**FACT, "text": "סם אלטמן כתב ב-X שהוא רוצה כלל פדרלי אחד.", "who": "סם אלטמן", "tickers": []}]}  # noqa: E731
@@ -199,21 +216,23 @@ class TestFacts(unittest.TestCase):
 
     def test_unclear_asks_and_does_not_guess(self):
         st, rest = store(), Rest([ROW])
-        put(st, rest, says({}, {"text": "הדירוג של חברה גדולה ירד.", "who": "", "tickers": [], "ask": "על איזו חברה מדובר?"}))
+        rest.rows = [{**ROW, "body": ROW["body"] + "\n---\nהדירוג של חברה גדולה ירד\nמקור: סוכנות דירוג"}]
+        left = [{}, {"text": "הדירוג של חברה גדולה ירד.", "who": "", "tickers": [], "ask": "על איזו חברה מדובר?"}]
+        put(st, rest, lambda *a: says(left.pop(0))(*a))
         self.assertEqual(len(F.waiting(st, NOW, 9)), 1)                                                  # the clear one does not wait
         self.assertEqual(len(F.as_items(st, datetime(2026, 12, 21, tzinfo=U))), 1)
         F.report(CFG, st, rest)
         self.assertEqual((rest.sent[-1][1]["state"], rest.sent[-1][1]["q"]), ("ask", "על איזו חברה מדובר?"))
         self.assertEqual(put(st, rest), 0)                                                               # no answer yet
         seen = []
-        rest.rows = [{**ROW, "answer": F.DONT_KNOW}]
+        rest.rows = [{**rest.rows[0], "answer": F.DONT_KNOW}]
         put(st, rest, lambda p, *a: seen.append(p) or {"facts": [{**FACT, "text": "הדירוג של חברה גדולה ירד.", "who": "Moody's", "ask": "שוב?"}]})
         self.assertIn("לא יודע", seen[0]); self.assertNotIn("אנבידיה מ-AA", seen[0])                      # only the open fact is read again
-        got = st.rows("SELECT * FROM my_facts WHERE id='7.50'")[0]
+        got = st.rows("SELECT * FROM my_facts WHERE id='7.51'")[0]
         self.assertEqual((got["src"], got["ask"]), ("", ""))
         self.assertEqual(put(st, rest), 0)
         F.report(CFG, st, rest)
-        self.assertEqual(len(F.waiting(st, NOW, 9)), 2)
+        self.assertEqual([w["credit"] for w in F.waiting(st, NOW, 9)], ["", "סוכנות דירוג"])
 
     def test_no_answer_for_hours_and_no_service(self):
         st, rest = store(), Rest([ROW])

@@ -703,9 +703,9 @@ def articles_for_news(store: MonitorStore, limit: int = 60) -> list[dict]:
     """Newest articles as the app reads them."""
     ensure_schema(store)
     from .admin import hidden
-    from .facts import credit, ensure_schema as facts_schema
+    from .facts import credit, ensure_schema as facts_schema, piece
     facts_schema(store)
-    said = {str(n["id"]): credit(n["body"]) for n in store.rows("SELECT id, body FROM my_notes WHERE kind<>'opinion'")}
+    said = {str(n["id"]): n["body"] for n in store.rows("SELECT id, body FROM my_notes WHERE kind<>'opinion'")}
     out, hid = [], hidden(store)
     for r in store.rows("SELECT * FROM articles WHERE tries=0 ORDER BY created DESC LIMIT ?", (limit,)):
         if r["key"] in hid:
@@ -716,7 +716,7 @@ def articles_for_news(store: MonitorStore, limit: int = 60) -> list[dict]:
         if not a["h"] or (len(a["facts"]) < 5 and not a.get("op")):
             continue
         if r["key"].startswith("fact/") and not a.get("cr"):              # written before the source line was kept
-            a["cr"] = said.get(r["key"][5:].split(".")[0], "")
+            a["cr"] = credit(piece(said.get(r["key"][5:].split(".")[0], ""), r["key"]))
         w = WRITERS.get(r["writer"]) or WRITERS["money"]
         out.append({"key": r["key"], "web": r["web"], "created": r["created"], "src": r["src"], "url": r["url"],
                     "art": {**a, "w": w[0], "b": w[1], "k": r["writer"], "imp": r["importance"]}})
