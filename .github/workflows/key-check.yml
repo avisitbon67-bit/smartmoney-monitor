@@ -1,0 +1,29 @@
+name: Check a saved key
+on:
+  push:
+    branches: [sifting-check]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Anthropic
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python3 - <<'P'
+          import json, os, urllib.request, urllib.error
+          k = os.environ["KEY"]
+          print("CHECK saved:", bool(k.strip()), "| looks like an Anthropic key:", k.strip().startswith("sk-ant-api"), "| spaces or line breaks around it:", k != k.strip())
+          for m in ("claude-haiku-5-5", "claude-sonnet-5-5"):
+              b = json.dumps({"model": m, "max_tokens": 16, "messages": [{"role": "user", "content": "Say OK"}]}).encode()
+              q = urllib.request.Request("https://api.anthropic.com/v1/messages", data=b, method="POST", headers={"x-api-key": k.strip(), "anthropic-version": "2023-06-01", "content-type": "application/json"})
+              try:
+                  r = urllib.request.urlopen(q, timeout=60); print("CHECK", m, "| status", r.status)
+              except urllib.error.HTTPError as e:
+                  try: x = json.loads(e.read())["error"]; x = x["type"] + ": " + x["message"][:120]
+                  except Exception: x = "?"
+                  print("CHECK", m, "| status", e.code, "|", x)
+              except Exception as e: print("CHECK", m, "|", type(e).__name__)
+          P
