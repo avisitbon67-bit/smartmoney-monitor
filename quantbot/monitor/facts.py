@@ -43,6 +43,18 @@ def story(body: str) -> bool:
     return len(lines) > 1 and len(STORY.findall(body)) == 1 and bool(STORY.match(lines[-1]))
 
 
+def credit(body: str) -> str:
+    """The source as he wrote it in the one line that closes the note, a link under it included. "" when he wrote none, or when several
+    lines leave it open which of them belongs to which event: a source is never guessed."""
+    found = list(STORY.finditer(body or ""))
+    if len(found) != 1:
+        return ""
+    first, *rest = body[found[0].end():].strip().splitlines() or [""]
+    if any(not re.fullmatch(r"\s*(?:https?://\S+)?\s*", x) for x in rest):
+        return ""
+    return " ".join([first, *rest]).strip(" .")[:400].strip()
+
+
 def whole(rows: list[dict]) -> list[dict]:
     """The rows as he wrote them: the parts of a long note are one note again, under the id of its first part."""
     out, head = [], None
@@ -322,7 +334,7 @@ def company_lines(store: MonitorStore, sym: str) -> list[str]:
 
 def source(store: MonitorStore, f: dict) -> str:
     lines = [x for s in json.loads(f["syms"]) for x in company_lines(store, s)]
-    return f"העובדה: {f['body']}" + ("\n\nנתונים מהאפליקציה:\n" + "\n".join(lines) if lines else "")
+    return f"העובדה: {f['body']}" + (f"\nהמקור: {f['credit']}" if f.get("credit") else "") + ("\n\nנתונים מהאפליקציה:\n" + "\n".join(lines) if lines else "")
 
 
 def waiting(store: MonitorStore, now: datetime, limit: int) -> list[dict]:
@@ -330,10 +342,11 @@ def waiting(store: MonitorStore, now: datetime, limit: int) -> list[dict]:
     ensure_schema(store)
     from .writers import TRIES
     since = (now - timedelta(hours=48)).isoformat()
-    rows = store.rows("SELECT f.* FROM my_facts f LEFT JOIN articles a ON a.key='fact/' || f.id WHERE f.created > ? AND f.ask='' "
+    rows = store.rows("SELECT f.*, n.body AS said FROM my_facts f LEFT JOIN articles a ON a.key='fact/' || f.id LEFT JOIN my_notes n ON n.id=f.note WHERE f.created > ? AND f.ask='' "
                       "AND (a.key IS NULL OR (a.tries > 0 AND a.tries < ?)) ORDER BY f.created, f.id LIMIT ?", (since, TRIES, max(0, limit)))
+    rows = [{**r, "credit": credit(r["said"])} for r in rows]
     return [{"key": f"fact/{r['id']}", "title": r["body"][:160], "text": source(store, r), "url": "", "link": "", "web": 2, "src": r["src"],
-             "country": "", "fact": True, "long": len(r["body"]) > 700} for r in rows]
+             "country": "", "fact": True, "credit": r["credit"], "long": len(r["body"]) > 700} for r in rows]
 
 
 def brief(text: str) -> str:

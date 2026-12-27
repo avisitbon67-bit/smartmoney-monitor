@@ -69,7 +69,8 @@ class TestFacts(unittest.TestCase):
         asked, opened = [], []
 
         def call(prompt, tool, key, model, *a):
-            asked.append(prompt)
+            if tool["name"] != "headline":
+                asked.append(prompt)
             return answer if tool["name"] == "article" else None
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
             W.job_writers(st, call=call, http=lambda u, *a: opened.append(u) or b"", now=NOW, sites=False)
@@ -123,6 +124,41 @@ class TestFacts(unittest.TestCase):
         self.assertTrue(F.story(body))
         for s in (ROW["body"], "אנבידיה ירדה.\nמקור: S&P\nטסלה עלתה.\nמקור: טסלה", "מקור: S&P\nאנבידיה ירדה.", "אנבידיה ירדה 3 אחוז"):
             self.assertFalse(F.story(s), s)
+
+    def test_the_source_he_wrote_is_on_the_article(self):
+        body = "האקרים פרצו לחמישה עובדים.\n\nהפריצות החלו לפני כמעט שנה.\n\nמקור: הוול סטריט ג'ורנל, לפי סיכום של The Block."
+        line = "הוול סטריט ג'ורנל, לפי סיכום של The Block"
+        self.assertEqual(F.credit(body), line)
+        self.assertEqual(F.credit(body + "\nhttps://www.theblock.co/post/1"), line + ". https://www.theblock.co/post/1")
+        for s in (ROW["body"], "א.\nמקור: S&P\nב.\nמקור: טסלה", "מקור: S&P\nאנבידיה ירדה."):               # none, or open which one: never guessed
+            self.assertEqual(F.credit(s), "", s)
+        st = store()
+        put(st, Rest([{**ROW, "body": body}]), says({"text": "האקרים פרצו לחמישה עובדים. הפריצות החלו לפני כמעט שנה.", "who": "", "tickers": []}))
+        asked, _ = self.job(st, article())
+        self.assertIn(f"המקור, כפי שהעורך כתב אותו: {line}", asked[-1])
+        self.assertIn(f"המקור: {line}", asked[-1])
+        self.assertEqual(W.articles_for_news(st)[0]["art"]["cr"], line)
+        old = json.loads(st.rows("SELECT body FROM articles")[0]["body"])                                # an article from before: from his note
+        del old["cr"]
+        st.db.execute("UPDATE articles SET body=?", (json.dumps(old),))
+        self.assertEqual(W.articles_for_news(st)[0]["art"]["cr"], line)
+
+    def test_a_headline_says_only_what_the_fact_says(self):
+        src, bad, good = "העובדה: האקרים פרצו לחמישה עובדים.", "האקרים פרצו לחמישה וחמקו כמעט שנה", "האקרים פרצו לחמישה עובדים"
+        def says_(*answers):
+            left = list(answers)
+            return lambda *a: left.pop(0)
+        fix = {"added": ["חמקו כמעט שנה"], "headline": good}
+        self.assertEqual(W.true_headline(good, src, "k", says_({"added": [], "headline": good})), good)
+        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, {"added": [], "headline": good})), good)
+        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, fix, fix)), "")                       # never clean: not published
+        self.assertEqual(W.true_headline(bad, src, "k", says_({**fix, "headline": "פרצו ל-900 עובדים"})), "")
+        self.assertEqual(W.true_headline(good, src, "k", says_(None)), good)
+        st = store()
+        put(st, Rest([ROW]))
+        with mock.patch.object(W, "true_headline", return_value=""):
+            self.job(st, article())
+        self.assertEqual((W.articles_for_news(st), len(F.waiting(st, NOW, 9))), ([], 1))                 # it waits for another try
 
     def test_a_long_post_is_one_article_and_stays_his_words(self):
         post = "סם אלטמן צייץ ב-X:\n" + "We will spend $35 billion next year. " * 200

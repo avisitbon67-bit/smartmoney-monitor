@@ -1162,9 +1162,10 @@ class TestPush(unittest.TestCase):
         st = self.st
         self.p.run_push(st, self.cfg, [], rest=lambda *a: self.fail("first run sends nothing"))
         since = st.kv_get("push_since")
+        today = date.today().isoformat()                               # alerts older than a week are never sent
         st.db.execute("INSERT INTO alert_log (key,date,symbol,sector,type,severity,text,url,logged_at) VALUES "
-                      "('k1','2026-12-19','NVDA','','insider_buy','high','מנכ\"ל קנה',  '', '2999-01-01T00:00:00+00:00'),"
-                      "('k2','2026-12-19','AAPL','','options','medium','פעילות', '', '2999-01-01T00:00:00+00:00')")
+                      f"('k1','{today}','NVDA','','insider_buy','high','מנכ\"ל קנה',  '', '2999-01-01T00:00:00+00:00'),"
+                      f"('k2','{today}','AAPL','','options','medium','פעילות', '', '2999-01-01T00:00:00+00:00')")
         st.db.commit()
         analyses = [{"id": "a", "ts": "2999-01-01T00:00:00Z", "sym": "NBIS", "title": "פריצה"}]
         subs = [{"endpoint": "e-pro", "user_id": "u1", "sub": {"endpoint": "e-pro"}, "prefs": {"insiders": False}},
