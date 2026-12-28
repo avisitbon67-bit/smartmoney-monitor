@@ -208,6 +208,18 @@ def main():
         print("\nAGAINST THE OFFICIAL CLOSE")
         for name, d in (("Twelve", a), ("Sifting", b)):
             line(name, [bps(d[s][day], p) for (s, day), p in off.items() if day in d.get(s, {})])
+        print("  each day, rounded: Twelve Data | SiftingIO daily bar | SiftingIO last regular minute (its New York time)")
+        for (s, day), p in off.items():
+            try:
+                end = datetime.fromisoformat(day).replace(hour=16, tzinfo=NY).astimezone(timezone.utc)
+                r = sifting(f"hist/stocks/{s}/bars", interval="1m", start=(end - timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                            end=end.strftime("%Y-%m-%dT%H:%M:%SZ"))["data"]
+                r = [x for x in r if datetime.fromtimestamp(x["t"] / 1000, NY).strftime("%H:%M") < "16:00"]
+                m = f"{bps(r[-1]['c'], p):+5.0f} ({datetime.fromtimestamp(r[-1]['t'] / 1000, NY):%H:%M})" if r else "no bars"
+            except Exception as e:
+                m = f"error {e}"
+            g = [f"{bps(d[s][day], p):+5.0f}" if day in d.get(s, {}) else "    -" for d in (a, b)]
+            print(f"    {s:<5} {day} {g[0]} | {g[1]} | {m}")
     return 0
 
 
