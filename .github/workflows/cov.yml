@@ -1,0 +1,15 @@
+name: Coverage check
+on:
+  push:
+    branches: [sifting-check]
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q websockets
+      - env:
+          SI: ${{ secrets.SIFTINGIO_API_KEY }}
+        run: python3 cov.py
