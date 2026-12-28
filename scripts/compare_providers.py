@@ -161,6 +161,10 @@ def main():
     print(f"New York time {now:%a %Y-%m-%d %H:%M}. Differences are in basis points: 1 = 0.01%.")
 
     if MINUTES:
+        start = now.replace(hour=9, minute=45, second=0, microsecond=0)      # 15 minutes after the open
+        if now.weekday() < 5 and timedelta(0) < start - now < timedelta(hours=5):
+            print(f"waiting until {start:%H:%M} New York time")
+            time.sleep((start - now).total_seconds())
         # Fail early, in the first seconds, when a key or a permission is wrong.
         live = twelve("quote", symbol="SPY").get("is_market_open")
         sifting("snapshot/stocks", symbols="SPY")
@@ -195,6 +199,10 @@ def main():
     print("\nDAILY CLOSES: finished days, the two providers against each other")
     for s in SYMBOLS:
         line(s, [bps(a[s][k], b[s][k]) for k in a[s].keys() & b[s].keys() if k < today])
+    print("  largest gaps (Twelve Data minus SiftingIO):")
+    gaps = [(bps(a[s][k], b[s][k]), s, k) for s in SYMBOLS for k in a[s].keys() & b[s].keys() if k < today]
+    for g, s, k in sorted(gaps, key=lambda x: -abs(x[0]))[:8]:
+        print(f"    {s:<5} {k} {g:+7.2f}")
     off = official()
     if off:
         print("\nAGAINST THE OFFICIAL CLOSE")

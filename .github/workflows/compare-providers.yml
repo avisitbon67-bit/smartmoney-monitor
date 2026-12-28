@@ -7,7 +7,7 @@ permissions: {contents: read}
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 340      # it may wait for the market to open
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
