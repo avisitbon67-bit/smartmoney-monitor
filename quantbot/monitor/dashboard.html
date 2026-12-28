@@ -692,6 +692,9 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .nrow.mine .nb small em{font-style:normal;color:var(--blue);background:#e8f0fc;border-radius:5px;padding:0 4px}
 .nrow.tease{cursor:default}
 .cmfab{display:none!important}
+/* a visitor on a phone: the sign-in button takes the place of the market label (it is on the screen below anyway), so the logo has room */
+@media (max-width:619px){.top:has(#loginbtn:not([hidden])) .mstat{display:none}}
+@media (max-width:340px){.top:has(#loginbtn:not([hidden])) .wordmark small{letter-spacing:.04em;font-size:7.5px}}
 .railcm .n{position:absolute;top:2px;inset-inline-start:calc(50% - 26px);min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#c1121f;color:#fff;font:800 10.5px/18px Arial,sans-serif}.railcm .n[hidden]{display:none}@media (min-width:1180px){.railcm .n{position:static}}
 .a11yfab{inset-inline-end:0!important;width:19px!important;height:46px!important;padding:0!important;border:1.5px solid #fff!important;border-inline-end:0!important;border-radius:0 14px 14px 0!important;box-shadow:0 3px 10px #0b2a6b40!important}.a11yfab svg{width:16px!important;height:16px!important}.a11yfab::before{content:"";position:absolute;inset:-6px;inset-inline-start:-9px}
 .smbar{display:flex;gap:6px;padding:5px;margin:0 0 12px;border-radius:16px;background:#dfe8f6;border:1px solid #fff}
