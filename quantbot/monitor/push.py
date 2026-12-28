@@ -98,13 +98,8 @@ def collect(store: MonitorStore, since: str, analyses: list[dict]) -> dict:
     except Exception:  # noqa: BLE001  (no videos table yet)
         pass
     try:
-        for n in store.rows("SELECT headline, ts FROM tg_posts WHERE keep=1 AND ts > ? ORDER BY ts", (since[:19],)):
-            out["news"].append(("", n["headline"], ""))
-    except Exception:  # noqa: BLE001
-        pass
-    try:
         from .writers import push_items
-        out["news"] += push_items(store, since)          # the big stories the AI desks found on the finance sites
+        out["news"] += push_items(store, since)          # the big stories the AI desks wrote from official sources
     except Exception:  # noqa: BLE001
         pass
     try:

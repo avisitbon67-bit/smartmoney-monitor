@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 from . import community as CM
 
 log = logging.getLogger(__name__)
-DEFAULTS = {"briefs_live": False, "telegram": True, "articles_day": 20, "events_day": 20, "brief_hours": 2, "paused": False}
+DEFAULTS = {"briefs_live": False, "articles_day": 20, "events_day": 20, "brief_hours": 2, "paused": False}
 WRITING = {"news", "writers", "events", "earn", "ai", "ratings"}      # the jobs that publish text: they rest while he pressed stop
 LIMITS = {"articles_day": (0, 60), "events_day": (0, 60), "brief_hours": (1, 9)}
 PRICE = {"sonnet": (2.0, 10.0), "haiku": (1.0, 5.0)}      # dollars per million tokens, in and out. An estimate: the bill is in the Console
@@ -363,13 +363,13 @@ def panel(store, now: datetime | None = None) -> dict:
     il = now.astimezone(CM.IL).date()
     WR.ensure_schema(store)
     hid = hidden(store)
-    kind = {0: "telegram", 1: "site", 2: "fact", 3: "opinion"}
+    kind = {1: "official", 2: "fact", 3: "opinion"}
     arts = [{"k": r["key"], "h": r["headline"], "t": r["created"], "by": (WR.WRITERS.get(r["writer"]) or ("",))[0], "from": kind.get(r["web"], ""), "hid": r["key"] in hid,
              "x": {k: a.get(k) for k in (*TEXTS, "facts", "ed") if a.get(k)}}
             for r in store.rows("SELECT key, headline, created, writer, web, body FROM articles WHERE tries=0 ORDER BY created DESC LIMIT 60") if (a := json.loads(r["body"]) or {}) is not None]
     n = {k: 0 for k in kind.values()}
     for r in store.rows("SELECT web, COUNT(*) c FROM articles WHERE tries=0 AND day=? GROUP BY web", (il.isoformat(),)):
-        n[kind.get(r["web"], "site")] += r["c"]
+        n[kind.get(r["web"], "official")] += r["c"]
     try:
         ev = store.db.execute("SELECT COUNT(*) FROM co_events WHERE status='wait'").fetchone()[0]
     except Exception:  # noqa: BLE001  (no events yet)

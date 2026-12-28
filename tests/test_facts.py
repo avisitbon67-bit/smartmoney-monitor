@@ -73,7 +73,7 @@ class TestFacts(unittest.TestCase):
                 asked.append(prompt)
             return answer if tool["name"] == "article" else None
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
-            W.job_writers(st, call=call, http=lambda u, *a: opened.append(u) or b"", now=NOW, sites=False)
+            W.job_writers(st, call=call, http=lambda u, *a: opened.append(u) or b"", now=NOW)
         return asked, opened
 
     def test_when_he_did_not_say(self):

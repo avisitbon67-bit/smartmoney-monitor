@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from quantbot.monitor import tgnews as T
+from quantbot.monitor import news as T, sources as SO
 from quantbot.monitor import writers as W
 from quantbot.monitor.db import MonitorStore
 
@@ -101,106 +101,80 @@ class TestRequest(unittest.TestCase):
 
 
 class TestJob(unittest.TestCase):
+    """Only official publications and the owner's own words become articles, and what came from anywhere else is deleted."""
     def setUp(self):
         self.st = MonitorStore(":memory:")
-        T.ensure_schema(self.st)
-        self.st.upsert("tg_posts", ["key", "ch", "pid", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai", "keep", "raw"], [
-            {"key": "interactiveil/1", "ch": "interactiveil", "pid": 1, "ts": "2026-12-20T16:01:00", "headline": "מיקרון", "summary": "קצר", "tickers": "[]",
-             "figures": "[]", "url": "https://t.me/interactiveil/1", "link": "", "ai": 1, "keep": 1, "raw": SRC}])
-        self.prompts = []
+        W.ensure_schema(self.st)
+        from quantbot.monitor import events
+        events.ensure_schema(self.st)
+        self.st.kv_set("releases", {"hour": AT6.strftime("%Y-%m-%dT%H"), "items": []})
+        for n, t in enumerate(("big", "small", "again")):
+            self.st.db.execute("INSERT INTO co_events (accession, symbol, cik, filed, items, doc, status, t, x, url) VALUES (?,?,1,'2026-12-20','8.01','d.htm','show',?,?,?)",
+                               (f"000{n}", "MU", t, SRC, f"https://www.sec.gov/Archives/{n}"))
+        self.sorted, self.written = [], 0
 
     def http(self, u, *a):
-        if u.endswith("/robots.txt"):
-            return b"User-agent: *\nAllow: /"
-        if "commons" in u:
-            return json.dumps(COMMONS).encode()
-        if "feed" in u:
-            d = "Mon, 21 Dec 2026 03:30:00 GMT"
-            return FEED.format("".join(ITEM.format(t=f"{t} 63.61", n=t, d=d) for t in ("big", "small", "again"))).encode()
-        return b"<p>" + SRC.encode() + b"</p>"
+        return json.dumps(COMMONS).encode() if "commons" in u else b""
 
     def call(self, prompt, tool, key, model, max_tokens=0):
-        self.prompts.append(prompt)
         if tool["name"] == "desk":
             n = prompt.split("הידיעות:\n")[-1].strip().split("\n")
-            return {"items": [{"i": i, "writer": "tech", "importance": 9 if "big" in l or "again" in l else 2, "duplicate": "again" in l} for i, l in enumerate(n)]}
+            self.sorted.append(len(n))
+            return {"items": [{"i": i, "writer": "tech", "importance": 2 if "small" in l else 9, "viral": 2 if "small" in l else 8, "duplicate": "again" in l} for i, l in enumerate(n)]}
+        if tool["name"] == "headline":
+            return {"added": [], "headline": "x"}
         return {"i": 0} if tool["name"] == "pick" else draft()
 
-    def run_at(self, now, sites=True):
-        feeds = (("אתר", "https://site.test/feed", "US"),)
+    def run_at(self, now):
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-secret"}):
-            return W.job_writers(self.st, http=self.http, call=self.call, now=now, feeds=feeds, sites=sites)
+            return W.job_writers(self.st, http=self.http, call=self.call, now=now)
 
-    def test_the_daily_limit(self):
-        n = {"early": 0, "late": 0}
-        for hour, k in ((8, "early"), (17, "late")):                     # 10:00 and 19:00 in Israel
-            for m in range(0, 60, 10):
-                now = datetime(2026, 12, 21, hour, m, tzinfo=timezone.utc)
-                self.st.upsert("articles", ["key", "created", "day", "web", "headline", "tries", "body"], [
-                    {"key": f"{k}{m}{x}", "created": now.isoformat(), "day": "2026-12-21", "web": 0, "headline": "x", "tries": 0, "body": "{}"} for x in range(self.room(now))])
-            n[k] = self.st.db.execute("SELECT COUNT(*) FROM articles WHERE tries=0").fetchone()[0]
-        self.assertEqual(n, {"early": 12, "late": 20})
+    def old(self, key, web, url, tries=0):
+        self.st.db.execute("INSERT INTO articles (key, created, day, web, writer, importance, headline, src, url, tries, body) VALUES (?, '2026-12-20T10:00:00', '2026-12-20', ?, 'tech', 9, 'x', 's', ?, ?, ?)",
+                           (key, web, url, tries, json.dumps({"h": "ישן", "lead": "ל", "facts": ["א"] * 8, "at": "", "angle": "", "market": "", "st": [], "bw": "", "bs": [], "ag": ""})))
 
-    def room(self, now):
-        """How many articles the job lets itself write now."""
-        seen = []
-        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}), mock.patch.object(W, "redo_list", lambda st: []), \
-                mock.patch.object(W, "min", lambda *a: seen.append(min(*a)) or min(*a), create=True):
-            W.ensure_schema(self.st)
-            W.job_writers(self.st, call=lambda *a: None, now=now, sites=False)
-        return max(0, seen[0])
-
-    def test_before_six_only_telegram_then_the_sites(self):
-        self.assertEqual(self.run_at(AT6.replace(hour=2)), 1)                 # 04:01: the post only
-        self.assertEqual(self.run_at(AT6), 1)                                 # 06:01: the one story worth it, no duplicates
-        self.assertEqual(self.run_at(AT6.replace(minute=6)), 0)               # not again five minutes later
-        part = T.build_news_part(self.st)
-        web, tg = part["news"][0], part["news"][1]
-        self.assertTrue(web["id"].startswith("web/")); self.assertEqual(tg["id"], "interactiveil/1")
-        self.assertGreaterEqual(len(tg["art"]["facts"]), 8)
-        self.assertEqual(tg["art"]["img"]["lic"], "CC BY-SA 4.0")
-        self.assertIsNone(web["art"]["img"])                                  # the same photo is not used twice
-        self.assertNotIn("sk-secret", json.dumps(part)); self.assertNotIn("raw", tg)
+    def test_only_what_is_worth_it_and_each_is_sorted_once(self):
+        self.assertEqual(self.run_at(AT6), 1)                                 # the big one; not the dull one, not the repeat
+        self.assertEqual(self.run_at(AT6.replace(minute=6)), 0)
+        self.assertEqual(self.sorted, [3])
+        x = T.build_news_part(self.st)["news"][0]
+        self.assertEqual((x["id"], x["url"], x["src"]), ("sec/0000", "https://www.sec.gov/Archives/0", "דיווח החברה ל-SEC"))
+        self.assertEqual(x["art"]["img"]["lic"], "CC BY-SA 4.0")
+        self.assertNotIn("sk-secret", json.dumps(x))
         self.assertEqual(len(W.push_items(self.st, "2000")), 1)
 
-    def test_sites_are_off_by_default(self):
-        self.assertFalse(W.SITES)
-        self.assertEqual(self.run_at(AT6, sites=None), 1)                     # 06:01: the Telegram post only
-        self.assertEqual(self.run_at(AT6.replace(minute=40), sites=None), 0)  # and no scan later
-        self.assertEqual(self.st.rows("SELECT key FROM articles WHERE web=1"), [])
-
-    def test_repeat_in_another_channel_keeps_its_short_summary(self):
-        self.st.db.execute("INSERT INTO tg_posts SELECT 'Bizportal_il/5', 'Bizportal_il', 5, ts, 'again', summary, tickers, figures, url, link, ai, keep, raw FROM tg_posts")
-        self.assertEqual(self.run_at(AT6.replace(hour=2)), 1)
-        self.assertEqual(self.run_at(AT6.replace(hour=2)), 0)
-        self.assertEqual([("art" in x) for x in sorted(T.build_news_part(self.st)["news"], key=lambda x: x["id"])], [False, True])
-
     def test_failure_is_retried_then_given_up(self):
-        self.call = lambda p, tool, *a: None
+        good = self.call
+        self.call = lambda p, tool, *a: good(p, tool, *a) if tool["name"] == "desk" else None
         for _ in range(5):
-            self.assertEqual(self.run_at(AT6.replace(hour=2)), 0)
+            self.assertEqual(self.run_at(AT6), 0)
         self.assertEqual(self.st.rows("SELECT tries FROM articles")[0]["tries"], W.TRIES)
-        self.assertEqual(T.build_news_part(self.st)["news"][0]["s"], "קצר")    # the short summary stays
+        self.assertEqual(T.build_news_part(self.st)["news"], [])
 
-    def test_faulty_article_is_cleaned_then_written_again_once(self):
-        self.run_at(AT6.replace(hour=2))
-        b = json.loads(self.st.rows("SELECT body FROM articles")[0]["body"])
-        self.st.db.execute("UPDATE articles SET body=?", (json.dumps({**b, "market": "לחץ. </market> <stocks>[]", "bs": []}),))
-        self.assertEqual(T.build_news_part(self.st)["news"][0]["art"]["market"], "לחץ.")
-        self.st.kv_set("writers_redo", {})
-        good, self.call = self.call, lambda p, tool, *a: None
-        self.run_at(AT6.replace(day=22, hour=2))                               # the rewriting failed: the cleaned one stays
-        self.assertIn("art", T.build_news_part(self.st)["news"][0])
-        self.st.kv_set("writers_redo", {}); self.call = good
-        self.assertEqual(self.run_at(AT6.replace(day=22, hour=2)), 1)
-        self.assertTrue(T.build_news_part(self.st)["news"][0]["art"]["bs"])
-        self.assertEqual(self.run_at(AT6.replace(day=22, hour=2)), 0)
+    def test_the_daily_limit(self):
+        for n in range(12):
+            self.old(f"sec/x{n}", 1, "https://www.sec.gov/x")
+        self.st.db.execute("UPDATE articles SET day='2026-12-21'")
+        self.assertEqual(self.run_at(AT6), 0)                                 # 12 before 15:00
+        self.st.kv_set("releases", {"hour": "2026-12-21T17", "items": []})
+        self.assertEqual(self.run_at(AT6.replace(hour=17)), 1)                # and more for Wall Street's hours
 
-    def test_old_database_gets_the_column(self):
-        st = MonitorStore(":memory:")
-        st.db.executescript(T.SCHEMA); T.ensure_schema(st); T.ensure_schema(st)
-        self.assertIn("raw", {r["name"] for r in st.rows("PRAGMA table_info(tg_posts)")})
+    def test_purge(self):
+        self.st.db.executescript("CREATE TABLE tg_posts (key TEXT, raw TEXT); INSERT INTO tg_posts VALUES ('Bizportal_il/1', 'text'), ('interactiveil/2', 'text')")
+        self.old("Bizportal_il/1", 0, "https://t.me/Bizportal_il/1"); self.old("web/a", 1, "https://www.globes.co.il/x"); self.old("interactiveil/9", 0, "https://t.me/x", 3)
+        self.old("web/b", 1, "https://www.sec.gov/news/x"); self.old("radar/c", 1, "https://www.federalreserve.gov/x"); self.old("fact/1.0", 2, ""); self.old("op/2", 3, "")
+        shown = {x["id"] for x in T.build_news_part(self.st)["news"]}
+        self.assertEqual(shown, {"web/b", "radar/c", "fact/1.0", "op/2"})     # not shown even before the purge
+        self.assertEqual(SO.purge(self.st), 5)
+        self.assertEqual({r["key"] for r in self.st.rows("SELECT key FROM articles")}, shown)
+        self.assertEqual(self.st.rows("SELECT name FROM sqlite_master WHERE name LIKE 'tg_%'"), [])
+        self.assertEqual(SO.purge(self.st), 0)
 
+    def test_what_is_official(self):
+        for u in ("https://www.sec.gov/x", "https://www.whitehouse.gov/a"):
+            self.assertTrue(SO.official(u))
+        for u in ("https://sec.gov.evil.com/x", "https://notsec.gov/x", "http://www.sec.gov/x", "https://t.me/x", "https://www.bizportal.co.il/", "", None):
+            self.assertFalse(SO.official(u))
 
 
 class TestHot(unittest.TestCase):

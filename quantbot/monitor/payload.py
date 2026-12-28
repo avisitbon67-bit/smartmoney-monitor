@@ -280,13 +280,13 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
         parts["videos"] = vp                     # the owner's Instagram videos
     from .course import build_course_part
     parts["analyses"] = load_analyses()          # the owner's analyses (added from the in-app editor)
-    from .tgnews import build_news_part
+    from .news import build_news_part
     from .events import events_part
     try:
         parts["events"] = events_part(store)      # the companies' own 8-K filings, on the stock page
     except Exception as exc:  # noqa: BLE001  (never lose the panel over this section)
         log.warning("events: %s", exc)
-    parts["news"] = build_news_part(store)       # Telegram news as infographic cards
+    parts["news"] = build_news_part(store)       # the desks' articles
     parts["course"] = build_course_part(store)   # the digital course: titles and lengths only, no video IDs
     return {k: _clean(v) for k, v in parts.items()}
 

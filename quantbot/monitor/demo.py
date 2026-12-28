@@ -231,23 +231,19 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
     store.upsert("wide_rep", ["accession", "ticker", "form", "filing_date", "url"], wrep)
 
     store.kv_set("ig_username", "lordinvesting.demo")   # demo profile link
-    # news cards (made up; demo only)
-    from .tgnews import ensure_schema as _ns
-    _ns(store)
-    store.upsert("tg_news", ["id", "ts", "headline", "summary", "tickers", "figures", "url", "link", "ai"], [
-        {"id": 3, "ts": today.isoformat() + "T15:40:00", "headline": "ידיעת דוגמה: מניית שבבים מזנקת אחרי הדוחות (demo)",
-         "summary": "החברה דיווחה על הכנסות מעל הציפיות ועדכנה כלפי מעלה את התחזית לרבעון הבא. המניה מגיבה בעלייה חדה במסחר המוקדם.",
-         "tickers": '["NVDA"]', "figures": '[{"v": "+6.4%", "l": "המניה במסחר המוקדם", "d": "pos"}, {"v": "$39.3B", "l": "הכנסות ברבעון", "d": ""}]',
-         "url": "https://t.me/interactiveil", "link": "", "ai": 1},
-        {"id": 2, "ts": today.isoformat() + "T13:05:00", "headline": "ידיעת דוגמה: מדד המחירים לצרכן מעל הצפי (demo)",
-         "summary": "האינפלציה השנתית עלתה מעט יותר מהצפוי, והתשואות על אגרות החוב עולות.", "tickers": "[]",
-         "figures": '[{"v": "3.1%", "l": "אינפלציה שנתית", "d": ""}, {"v": "-0.8%", "l": "נאסד״ק בפתיחה", "d": "neg"}]',
-         "url": "https://t.me/interactiveil", "link": "", "ai": 1},
-        {"id": 4, "ts": today.isoformat() + "T08:00:00", "headline": "לוח הדוחות הכספיים לשבוע הקרוב (demo)",
-         "summary": "החברות הגדולות שמפרסמות דוחות השבוע.", "tickers": "[]", "figures": "[]", "url": "https://t.me/interactiveil", "link": "", "ai": 1},
-        {"id": 1, "ts": today.isoformat() + "T10:20:00", "headline": "ידיעת דוגמה בלי סיכום (demo)", "summary": "",
-         "tickers": '["AAPL", "MSFT"]', "figures": '[{"v": "-2.3%", "l": "", "d": "neg"}]',
-         "url": "https://t.me/interactiveil", "link": "", "ai": 0}])
+    # articles (made up; demo only)
+    from .writers import ensure_schema as _ws
+    _ws(store)
+
+    def art(n, hour, w, h, lead, t, name):
+        body = {"h": h, "lead": lead, "facts": [f"משפט עובדה לדוגמה מספר {i}." for i in range(1, 7)], "at": "זווית לדוגמה", "angle": "פרשנות לדוגמה.", "market": "השפעה אפשרית לדוגמה.",
+                "st": [{"n": name, "t": t, "d": "mixed", "w": "החברה שבידיעה."}], "bw": "", "bs": [], "ag": "", "img": None, "vi": 7}
+        return {"key": f"fact/9{n}.0", "created": f"{today.isoformat()}T{hour}:00Z", "day": today.isoformat(), "web": 2, "writer": w, "importance": 7, "headline": h, "src": "", "url": "",
+                "tries": 0, "body": json.dumps(body, ensure_ascii=False)}
+    demo_arts = [art(1, "10:20", "money", "כתבת דוגמה: אפל חותמת על הסכם אספקה גדול (demo)", "אירוע לדוגמה בלבד.", "AAPL", "אפל"),
+                 art(2, "13:05", "macro", "כתבת דוגמה: מדד המחירים לצרכן פורסם (demo)", "אירוע לדוגמה בלבד.", "", "המדד"),
+                 art(3, "15:40", "tech", "כתבת דוגמה: אנבידיה מדווחת על תוצאות (demo)", "אירוע לדוגמה בלבד.", "NVDA", "אנבידיה")]
+    store.upsert("articles", list(demo_arts[0]), demo_arts)
 
     # the course (made-up lessons; demo only)
     from .course import ensure_schema as _cs

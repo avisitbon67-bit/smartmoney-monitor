@@ -1863,7 +1863,7 @@ async function adLoad(){
     AD[k] = k === "set" ? Object.fromEntries(data.map(x => [x.key, x.value])) : k === "hid" ? new Set(data.map(x => x.key)) : k === "eds" ? Object.fromEntries(data.map(x => [x.key, x])) : data; });
 }
 const adP = () => P.admin || (EMBED && EMBED.admin) || {};
-const adNow = () => ({briefs_live:false, telegram:true, articles_day:20, events_day:20, brief_hours:2, paused:false, ...(adP().settings || {}), ...(AD.set || {})});
+const adNow = () => ({briefs_live:false, articles_day:20, events_day:20, brief_hours:2, paused:false, ...(adP().settings || {}), ...(AD.set || {})});
 const adTile = (n, l, x) => `<div class="adt"><b class="num">${n}</b><span>${l}</span>${x ? `<small>${x}</small>` : ""}</div>`;
 const adOff = () => AD.busy ? "disabled" : "";
 const adFld = (scope, k, l, v, o = {}) => `<label class="fxl">${l}${o.rows ? `<textarea data-${scope}="${k}" rows="${o.rows}" maxlength="${o.max || 900}" placeholder="${esc(o.ph || "")}">${esc(v || "")}</textarea>` : `<input data-${scope}="${k}" type="${o.type || "text"}" ${o.type === "number" ? 'inputmode="numeric"' : ""} maxlength="${o.max || 110}" value="${esc(v == null ? "" : v)}" placeholder="${esc(o.ph || "")}" ${o.x || ""}>`}</label>`;
@@ -1882,7 +1882,7 @@ function adHome(p){
   return `${stop}${bad.map(a => `<div class="adbad" role="alert"><b>${esc(a.text)}</b><small>מאז ${newsTime(a.at)}</small></div>`).join("")}
     ${todo.length ? `<div class="adtodo">${todo.map(([x, g]) => `<button ${g}>${x}<span>←</span></button>`).join("")}</div>` : bad.length ? "" : `<p class="adok">הכול עובד. עדכון אחרון של הבוט לפני ${run} דק׳.</p>`}${menu}
     ${F ? `<h3 class="adh">אנשים</h3><div class="adg">${adTile(o.users ?? "–", "רשומים", o.week ? `${o.week} חדשים השבוע` : "")}${adTile(pay, "מנויים משלמים", o.gifts ? `ועוד ${o.gifts} בחינם` : "")}${adTile("₪" + Math.round(o.month || 0).toLocaleString("en-US"), "הכנסות החודש")}${adTile(o.devices ?? "–", "מכשירים עם התראות")}</div>` : ""}
-    <h3 class="adh">תוכן היום</h3><div class="adg">${adTile(t.fact || 0, "מהעובדות שלך")}${adTile(t.opinion || 0, "דעות")}${adTile((t.telegram || 0) + (t.site || 0), "מהטלגרם", F ? `מתוך ${adNow().articles_day}` : "")}${F ? adTile(p.events_wait || 0, "דיווחי חברות מחכים") : ""}</div>
+    <h3 class="adh">תוכן היום</h3><div class="adg">${adTile(t.fact || 0, "מהעובדות שלך")}${adTile(t.opinion || 0, "דעות")}${adTile(t.official || 0, "ממקורות רשמיים", F ? `מתוך ${adNow().articles_day}` : "")}${F ? adTile(p.events_wait || 0, "דיווחי חברות מחכים") : ""}</div>
     ${F ? `<h3 class="adh">עלות ה-AI <span class="num">$${(p.month || 0).toFixed(2)} החודש</span></h3>${adBars(C.map(([d, v]) => [dm(d), v]), "עלות יומית ב-14 הימים האחרונים", v => "$" + v.toFixed(2))}
     <p class="mbs"><span class="num">${C.length ? dm(C[0][0]) + "–" + dm(C[C.length-1][0]) : ""}</span>. הערכה לפי השימוש${p.cost_since ? `, נמדדת מ-${dm(p.cost_since)}` : ""}. הסכום המדויק ב-<a href="https://platform.claude.com/cost" target="_blank" rel="noopener">Claude Console</a>.</p>` : ""}`;
 }
@@ -1895,7 +1895,7 @@ function adEdit(a){
       <div class="adb"><button data-adredo="${esc(a.k)}" ${adOff()}>לכתוב מחדש</button>${x.ed ? `<button class="g2" data-adundo="${esc(a.k)}" ${adOff()}>להחזיר לגרסה הראשונה</button>` : ""}</div></div>`;
 }
 function adContent(p){
-  const F = {telegram:"טלגרם", site:"אתר", fact:"עובדה שלך", opinion:"דעה"}, n = more.adm || 15, A = p.arts || [];
+  const F = {official:"מקור רשמי", fact:"עובדה שלך", opinion:"דעה"}, n = more.adm || 15, A = p.arts || [];
   return `${adFull() ? `<div class="adb"><button data-goto="facts">+ עובדה או דעה</button><button data-goto="aedit">+ ניתוח גרף</button><button data-adcm="1">הקהילה</button></div>` : ""}
     <h3 class="adh">סיכומים</h3>${(p.briefs || []).map(b => `<div class="adr"><div><b>${esc(b.h || b.n)}</b><small>${b.n}${b.at ? " · " + newsTime(b.at) : " · עוד לא נכתב"}</small></div></div>`).join("")}
     <h3 class="adh">כתבות</h3>${A.slice(0, n).map(a => { const h = AD.hid ? AD.hid.has(a.k) : a.hid, e = (AD.eds || {})[a.k], op = AD.ed && AD.ed.k === a.k;
@@ -1978,8 +1978,8 @@ function adSet(){
   return `<div class="adstop${v.paused ? "" : " go"}"><b>${v.paused ? "הפרסום עצור" : "עצירת פרסום"}</b><span>${v.paused ? "שום כתבה, סיכום או התראה חדשים לא יוצאים." : "עוצר כתבות, סיכומים, הודעות של הכתבים והתראות חדשות. המחירים ממשיכים להתעדכן, ומה שכבר פורסם נשאר."}</span><button data-adset="paused" ${adOff()}>${v.paused ? "להמשיך לפרסם" : AD.sure === "stop" ? "כן, לעצור עכשיו" : "לעצור הכול"}</button></div>
     <h3 class="adh">פס הודעה בראש האפליקציה</h3><form class="fx" onsubmit="return false">${adFld("adb", "text", "מה לכתוב?", b.text, {rows:2, max:140, ph:"למשל: יש תקלה במחירים, אנחנו מטפלים"})}<div class="adf">${adSel("adb", "kind", "סוג", b.kind, [["info","הודעה"],["warn","תקלה"],["sale","מבצע"]])}${adFld("adb", "until", "עד מתי (לא חובה)", b.until, {type:"datetime-local"})}</div>
     <div class="adb"><button type="button" id="adban" ${adOff()}>להציג לכולם</button>${v.banner && v.banner.text ? `<button type="button" class="g" id="adunban" ${adOff()}>להוריד את הפס</button>` : ""}</div></form>
-    <h3 class="adh">תוכן</h3>${sw("briefs_live", "סיכומים למנויים", "סיכום הבוקר וסיום המסחר. כבוי: רק אתה רואה אותם")}${sw("telegram", "חדשות מהטלגרם", "כבוי: נשארות רק הכתבות מהעובדות שלך והדעות")}
-    ${nm("articles_day", "כתבות מהטלגרם ביום", "הכתבות מהעובדות שלך לא נספרות כאן")}${nm("events_day", "דיווחי חברות ביום", "אירועים אחרונים בעמוד המניה")}${nm("brief_hours", "כמה שעות סיכום נשאר למעלה", "אחר כך הידיעה הכי חזקה עולה במקומו, עד הסיכום הבא", 1, 1, 9)}
+    <h3 class="adh">תוכן</h3>${sw("briefs_live", "סיכומים למנויים", "סיכום הבוקר וסיום המסחר. כבוי: רק אתה רואה אותם")}
+    ${nm("articles_day", "כתבות ממקורות רשמיים ביום", "דיווחי חברות, הפד, FDA, FTC ועוד. 0 עוצר אותן. הכתבות מהעובדות שלך לא נספרות כאן")}${nm("events_day", "דיווחי חברות ביום", "אירועים אחרונים בעמוד המניה")}${nm("brief_hours", "כמה שעות סיכום נשאר למעלה", "אחר כך הידיעה הכי חזקה עולה במקומו, עד הסיכום הבא", 1, 1, 9)}
     <p class="mbs">הפס מופיע מיד. שאר השינויים נכנסים לתוקף בריצה הבאה של הבוט, תוך כמה דקות.</p>`;
 }
 async function adminView(){
@@ -3078,7 +3078,7 @@ const newsZ = t => !t ? "1970-01-01T00:00:00Z" : t.endsWith("Z") || t.includes("
 async function news(){
   const [p, old] = await need("news", ...(mbOn() ? ["briefs"] : []));
   const top = mbGet(), BR = ((old && old.list) || []).filter(b => !top || mbKey(b) !== mbKey(top)).map(b => ({ts:b.at, h:b.h, s:b.y, br:b}));      // editions that left the top of the home screen
-  const N = ((p && p.news) || []).concat(BR).sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts))), src = (p && p.source) || "אינטראקטיב ישראל";
+  const N = ((p && p.news) || []).concat(BR).sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts))), src = (p && p.source) || "מקור רשמי";
   if (!N.length) return `<div class="wall"><div class="ic">📰</div><h2>חדשות – בקרוב</h2><p>מדור החדשות נבנה עכשיו ויופיע כאן אוטומטית.</p></div>`;
   const tracked = s => !!(D && D.companies && D.companies[s]);
   const hm = ts => { const d = new Date(ts.endsWith("Z")||ts.includes("+")?ts:ts+"Z"); return isNaN(d) ? "" : d.toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jerusalem"}); };
