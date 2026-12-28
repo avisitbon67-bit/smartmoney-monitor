@@ -14,5 +14,5 @@ jobs:
         env:
           TD: ${{ secrets.TWELVEDATA_API_KEY }}
           SI: ${{ secrets.SIFTINGIO_API_KEY }}
-          TDS: AAPL,QQQ,INFY,TRP,EUR/USD,BTC/USD,USD/JPY,ETH/BTC
+          TDS: AAPL,QQQ,TRP,EUR/USD,BTC/USD,NVDA,TSLA,SPY
         run: python3 ws.py $(cat dur)

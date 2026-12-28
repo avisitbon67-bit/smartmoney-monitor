@@ -16,7 +16,7 @@ R={}  # (feed,sym)->[(arrival, stamp, price)]
 def add(f,s,t,p): R.setdefault((f,s),[]).append((time.time(),t,float(p)))
 def ms(t):
     t=float(t)
-    while t>1e11: t/=10
+    while t>1e11: t/=1000
     return t
 async def td(end):
     async with websockets.connect("wss://ws.twelvedata.com/v1/quotes/price?apikey="+TD) as w:
