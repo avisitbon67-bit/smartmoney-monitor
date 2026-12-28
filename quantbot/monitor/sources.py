@@ -3,7 +3,7 @@
   official(url)               is this address on the site of an official body
   purge(store)                deletes every article and post that came from a news site or a Telegram channel, for good
   waiting(store, limit, ...)  what the desks write next: the companies' own 8-K filings and the releases of the official bodies,
-                              the ones most people will care about first
+                              the ones most people will care about first. All of them are written (the owner's rule, 28.12.2026): only a repeat is left out
 """
 from __future__ import annotations
 
@@ -17,8 +17,7 @@ from .db import MonitorStore
 HOSTS = ("sec.gov", "federalreserve.gov", "whitehouse.gov", "ftc.gov", "fda.gov", "justice.gov", "congress.gov", "house.gov", "senate.gov", "treasury.gov",
          "commerce.gov", "bis.gov", "energy.gov", "ferc.gov", "eia.gov", "bea.gov", "bls.gov", "census.gov", "dol.gov")
 OWN = ("fact/", "op/")                                    # written from the owner's facts and opinions
-DAYS = 3                                                  # how old a filing or a release may be, in Wall Street's working days: nobody files on a holiday
-LEAST = 10                                                # importance + how many will want to read (2-20): below this it is not written
+DAYS = 5                                                  # how old a filing or a release may be, in Wall Street's working days: nobody files on a holiday
 RUN, JUDGE = 2, 25                                        # articles in one bot run; subjects sorted in one call
 
 
@@ -60,7 +59,7 @@ def purge(store: MonitorStore) -> int:
 
 # ---------------------------------------------------------------- what to write next
 def since(now: datetime) -> datetime:
-    """The start of the third working day back, today included when it is one."""
+    """The start of the fifth working day back, today included when it is one."""
     from . import community as CM
     d, n = now.astimezone(CM.NY).date(), 0
     while True:
@@ -100,7 +99,7 @@ def releases(store: MonitorStore, now: datetime, http) -> list[dict]:
                   "sym": (i.get("syms") or [""])[0], "at": i["ts"].isoformat()} for i in got]
         kept = {"hour": hour, "items": items or kept.get("items") or []}
         store.kv_set("releases2", kept)
-    return [i for i in kept["items"] if i["at"] >= since(now).isoformat()]
+    return [i for i in kept["items"] if i["at"] >= since(now).isoformat() and (i["sym"] or i["src"] != "משרד המשפטים")]      # its cases that name no listed company are not market news
 
 
 def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, now: datetime | None = None) -> list[dict]:
@@ -120,7 +119,7 @@ def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, 
             marks[new[n]["key"]] = {**d, "at": now.isoformat()}
         store.kv_set("official_desk", marks)
     score = lambda i: marks[i["key"]]["importance"] + marks[i["key"]]["viral"]  # noqa: E731
-    L = sorted((i for i in L if i["key"] in marks and not marks[i["key"]]["duplicate"] and score(i) >= LEAST), key=score, reverse=True)
+    L = sorted((i for i in L if i["key"] in marks and not marks[i["key"]]["duplicate"]), key=score, reverse=True)
     out = []
     for i in L[:min(limit, RUN)]:
         text = i["text"]
@@ -136,5 +135,5 @@ def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, 
         out.append({"key": i["key"], "title": i["title"], "text": ("נתונים מהאפליקציה:\n" + "\n".join(figures) + "\n\n" if figures else "") + dated(text, i["day"]), "url": i["url"], "link": "",
                     "web": 1, "src": i["src"], "country": "", "fact": True, "long": len(text) > 700, "desk": marks[i["key"]]})
     if new or out:
-        print(f"sources: {len(new)} new subjects sorted, {len(L)} worth an article, {len(out)} written now", flush=True)
+        print(f"sources: {len(new)} new subjects sorted, {len(L)} waiting for an article, {len(out)} written now", flush=True)
     return out

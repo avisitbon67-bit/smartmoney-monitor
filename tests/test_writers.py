@@ -134,10 +134,10 @@ class TestJob(unittest.TestCase):
                            (key, web, url, tries, json.dumps({"h": "ישן", "lead": "ל", "facts": ["א"] * 8, "at": "", "angle": "", "market": "", "st": [], "bw": "", "bs": [], "ag": ""})))
 
     def test_only_what_is_worth_it_and_each_is_sorted_once(self):
-        self.assertEqual(self.run_at(AT6), 1)                                 # the big one; not the dull one, not the repeat
+        self.assertEqual(self.run_at(AT6), 2)                                 # the big one and the dull one, not the repeat
         self.assertEqual(self.run_at(AT6.replace(minute=6)), 0)
         self.assertEqual(self.sorted, [3])
-        x = T.build_news_part(self.st)["news"][0]
+        x = next(x for x in T.build_news_part(self.st)["news"] if x["id"] == "sec/0000")
         self.assertEqual((x["id"], x["url"], x["src"]), ("sec/0000", "https://www.sec.gov/Archives/0", "דיווח החברה ל-SEC"))
         self.assertEqual(x["art"]["img"]["lic"], "CC BY-SA 4.0")
         self.assertNotIn("sk-secret", json.dumps(x))
@@ -157,10 +157,10 @@ class TestJob(unittest.TestCase):
         self.st.db.execute("UPDATE articles SET day='2026-12-21'")
         self.assertEqual(self.run_at(AT6), 0)                                 # 12 before 15:00
         self.st.kv_set("releases2", {"hour": "2026-12-21T17", "items": []})
-        self.assertEqual(self.run_at(AT6.replace(hour=17)), 1)                # and more for Wall Street's hours
+        self.assertEqual(self.run_at(AT6.replace(hour=17)), 2)                # and more for Wall Street's hours
 
     def test_a_long_weekend_does_not_empty_the_news(self):
-        self.assertEqual(SO.since(datetime(2026, 12, 28, 9, tzinfo=timezone.utc)).date().isoformat(), "2026-12-23")      # Mon, Thu 24, Wed 23; Fri 25 is a holiday
+        self.assertEqual(SO.since(datetime(2026, 12, 28, 9, tzinfo=timezone.utc)).date().isoformat(), "2026-12-21")      # Mon, Thu 24, Wed 23, Tue 22, Mon 21; Fri 25 is a holiday
         self.assertIn("20.12.2026", SO.waiting(self.st, 5, "k", self.call, self.http, None, AT6)[0]["text"])
 
     def test_purge(self):
