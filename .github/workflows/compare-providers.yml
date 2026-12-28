@@ -1,0 +1,20 @@
+# Compares SiftingIO with Twelve Data for 30 minutes of US trading. Read-only, prints differences and never prices.
+# Runs only from its own branch, so main and the app are not touched.
+name: Compare price providers
+on:
+  push: {branches: [provider-compare]}
+permissions: {contents: read}
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -u scripts/compare_providers.py
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          SIFTINGIO_API_KEY: ${{ secrets.SIFTINGIO_API_KEY }}
+          MINUTES: "30"
+          OFFICIAL_CLOSES: ""
