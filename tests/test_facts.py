@@ -166,9 +166,11 @@ class TestFacts(unittest.TestCase):
             return lambda *a: left.pop(0)
         fix = {"added": ["חמקו כמעט שנה"], "headline": good}
         self.assertEqual(W.true_headline(good, src, "k", says_({"added": [], "headline": good})), good)
-        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, {"added": [], "headline": good})), good)
-        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, fix, fix)), "")                       # never clean: not published
-        self.assertEqual(W.true_headline(bad, src, "k", says_({**fix, "headline": "פרצו ל-900 עובדים"})), "")
+        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, fix, {"added": [], "headline": good})), good)
+        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, {"added": [], "headline": bad})), bad)      # the better model has the last word
+        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, None)), "")
+        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, fix, fix, fix)), "")                       # never clean: not published
+        self.assertEqual(W.true_headline(bad, src, "k", says_(fix, {**fix, "headline": "פרצו ל-900 עובדים"})), "")
         self.assertEqual(W.true_headline(good, src, "k", says_(None)), good)
         st = store()
         put(st, Rest([ROW]))

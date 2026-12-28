@@ -6,12 +6,12 @@ from .db import MonitorStore
 
 def job_news(store: MonitorStore) -> int:
     from .sources import purge
-    if store.kv_get("facts_again") != 1:              # 28.12.2026: the headline check turned down "Trump announced..." as if it were a claim of ours. One more try
+    if store.kv_get("facts_again") != 2:              # 28.12.2026: the headline check turned down "Trump announced..." as if it were a claim of ours. One more try
         from .writers import ensure_schema
         ensure_schema(store)
         store.db.execute("UPDATE articles SET tries=1 WHERE key LIKE 'fact/%' AND tries>1 AND day>='2026-12-27'")
         store.db.commit()
-        store.kv_set("facts_again", 1)
+        store.kv_set("facts_again", 2)
     return purge(store)
 
 

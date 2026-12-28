@@ -107,7 +107,7 @@ class TestJob(unittest.TestCase):
         W.ensure_schema(self.st)
         from quantbot.monitor import events
         events.ensure_schema(self.st)
-        self.st.kv_set("releases", {"hour": AT6.strftime("%Y-%m-%dT%H"), "items": []})
+        self.st.kv_set("releases2", {"hour": AT6.strftime("%Y-%m-%dT%H"), "items": []})
         for n, t in enumerate(("big", "small", "again")):
             self.st.db.execute("INSERT INTO co_events (accession, symbol, cik, filed, items, doc, status, t, x, url) VALUES (?,?,1,'2026-12-20','8.01','d.htm','show',?,?,?)",
                                (f"000{n}", "MU", t, SRC, f"https://www.sec.gov/Archives/{n}"))
@@ -156,8 +156,12 @@ class TestJob(unittest.TestCase):
             self.old(f"sec/x{n}", 1, "https://www.sec.gov/x")
         self.st.db.execute("UPDATE articles SET day='2026-12-21'")
         self.assertEqual(self.run_at(AT6), 0)                                 # 12 before 15:00
-        self.st.kv_set("releases", {"hour": "2026-12-21T17", "items": []})
+        self.st.kv_set("releases2", {"hour": "2026-12-21T17", "items": []})
         self.assertEqual(self.run_at(AT6.replace(hour=17)), 1)                # and more for Wall Street's hours
+
+    def test_a_long_weekend_does_not_empty_the_news(self):
+        self.assertEqual(SO.since(datetime(2026, 12, 28, 9, tzinfo=timezone.utc)).date().isoformat(), "2026-12-23")      # Mon, Thu 24, Wed 23; Fri 25 is a holiday
+        self.assertIn("20.12.2026", SO.waiting(self.st, 5, "k", self.call, self.http, None, AT6)[0]["text"])
 
     def test_purge(self):
         self.st.db.executescript("CREATE TABLE tg_posts (key TEXT, raw TEXT); INSERT INTO tg_posts VALUES ('Bizportal_il/1', 'text'), ('interactiveil/2', 'text')")

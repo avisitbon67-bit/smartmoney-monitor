@@ -10,14 +10,14 @@ from __future__ import annotations
 import hashlib
 import json
 import urllib.parse
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 from .db import MonitorStore
 
 HOSTS = ("sec.gov", "federalreserve.gov", "whitehouse.gov", "ftc.gov", "fda.gov", "justice.gov", "congress.gov", "house.gov", "senate.gov", "treasury.gov",
          "commerce.gov", "bis.gov", "energy.gov", "ferc.gov", "eia.gov", "bea.gov", "bls.gov", "census.gov", "dol.gov")
 OWN = ("fact/", "op/")                                    # written from the owner's facts and opinions
-FILING_DAYS, RELEASE_HOURS = 3, 48                        # how old a filing or a release may be when it is written up
+DAYS = 3                                                  # how old a filing or a release may be, in Wall Street's working days: nobody files on a holiday
 LEAST = 10                                                # importance + how many will want to read (2-20): below this it is not written
 RUN, JUDGE = 2, 25                                        # articles in one bot run; subjects sorted in one call
 
@@ -59,34 +59,48 @@ def purge(store: MonitorStore) -> int:
 
 
 # ---------------------------------------------------------------- what to write next
+def since(now: datetime) -> datetime:
+    """The start of the third working day back, today included when it is one."""
+    from . import community as CM
+    d, n = now.astimezone(CM.NY).date(), 0
+    while True:
+        n += CM.trading_day(d)
+        if n == DAYS:
+            return datetime.combine(d, time(0), CM.NY).astimezone(timezone.utc)
+        d -= timedelta(days=1)
+
+
+def dated(text: str, day: str) -> str:
+    return f"התאריך שבו זה פורסם: {day[8:10]}.{day[5:7]}.{day[:4]}. הכתבה אומרת מתי זה קרה, ולא מציגה את זה כידיעה של היום אם זה לא היום.\n{text}"
+
+
 def filings(store: MonitorStore, now: datetime) -> list[dict]:
     """The companies' events that already passed the check of the events section (a routine filing is not among them)."""
     from . import events
     events.ensure_schema(store)
     names = {c["symbol"]: c.get("title") or c["symbol"] for c in store.companies()}
     rows = store.rows("SELECT * FROM co_events WHERE status='show' AND filed >= ? ORDER BY filed DESC, accession DESC LIMIT 60",
-                      ((now - timedelta(days=FILING_DAYS)).date().isoformat(),))
-    return [{"key": "sec/" + r["accession"], "title": f"{names.get(r['symbol'], r['symbol'])} ({r['symbol']}): {r['t']}", "text": r["x"] or "", "url": r["url"],
+                      (since(now).date().isoformat(),))
+    return [{"key": "sec/" + r["accession"], "title": f"{names.get(r['symbol'], r['symbol'])} ({r['symbol']}): {r['t']}", "text": r["x"] or "", "day": r["filed"], "url": r["url"],
              "src": "דיווח החברה ל-SEC", "sym": r["symbol"], "filing": dict(r)} for r in rows]
 
 
 def releases(store: MonitorStore, now: datetime, http) -> list[dict]:
     """Releases of the official bodies, read once an hour."""
     from . import morning
-    hour, kept = now.strftime("%Y-%m-%dT%H"), store.kv_get("releases", {}) or {}
+    hour, kept = now.strftime("%Y-%m-%dT%H"), store.kv_get("releases2", {}) or {}
     if kept.get("hour") != hour:
         core = {"companies": {c["symbol"]: {"title": c.get("title") or ""} for c in store.companies()}}
         try:
-            got = morning.official(core, now, now - timedelta(hours=RELEASE_HOURS), http)
+            got = morning.official(core, now, since(now), http)
         except Exception as exc:  # noqa: BLE001
             print(f"sources: releases {type(exc).__name__}", flush=True)
             got = []
-        items = [{"key": "web/" + hashlib.sha1(i["url"].encode()).hexdigest()[:16], "title": i["title"], "text": i["text"], "url": i["url"], "src": i["src"],
+        items = [{"key": "web/" + hashlib.sha1(i["url"].encode()).hexdigest()[:16], "title": i["title"], "text": i["text"], "day": i["ts"].date().isoformat(), "url": i["url"], "src": i["src"],
                   "sym": (i.get("syms") or [""])[0], "at": i["ts"].isoformat()} for i in got]
         kept = {"hour": hour, "items": items or kept.get("items") or []}
-        store.kv_set("releases", kept)
-    since = (now - timedelta(hours=RELEASE_HOURS)).isoformat()
-    return [i for i in kept["items"] if i["at"] >= since]
+        store.kv_set("releases2", kept)
+    return [i for i in kept["items"] if i["at"] >= since(now).isoformat()]
 
 
 def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, now: datetime | None = None) -> list[dict]:
@@ -119,7 +133,7 @@ def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, 
         elif not i.get("filing"):
             text += "\n" + WR.page_text(i["url"], http)
         figures = facts.company_lines(store, i["sym"]) if i.get("sym") else []
-        out.append({"key": i["key"], "title": i["title"], "text": ("נתונים מהאפליקציה:\n" + "\n".join(figures) + "\n\n" if figures else "") + text, "url": i["url"], "link": "",
+        out.append({"key": i["key"], "title": i["title"], "text": ("נתונים מהאפליקציה:\n" + "\n".join(figures) + "\n\n" if figures else "") + dated(text, i["day"]), "url": i["url"], "link": "",
                     "web": 1, "src": i["src"], "country": "", "fact": True, "long": len(text) > 700, "desk": marks[i["key"]]})
     if new or out:
         print(f"sources: {len(new)} new subjects sorted, {len(L)} worth an article, {len(out)} written now", flush=True)
