@@ -701,6 +701,7 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .smbar button{all:unset;cursor:pointer;flex:1;min-height:44px;box-sizing:border-box;display:grid;place-items:center;grid-auto-flow:column;justify-content:center;gap:4px;border-radius:12px;font-size:14.5px;font-weight:800;color:#0b1a3a}.smbar button.on{color:#fff;background:var(--activeg);box-shadow:var(--activesh)}.smbar button:focus-visible,.hfh:focus-visible,.fam button:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
 .hf{margin-top:10px}.hfh{all:unset;cursor:pointer;box-sizing:border-box;width:100%;min-height:56px;padding:10px 16px;display:grid;grid-template-columns:auto minmax(0,1fr) 22px;align-items:center;gap:10px;border-radius:18px;border:1px solid #fff;background:var(--glass);box-shadow:var(--shadow)}
 .hfh b{font-size:16.5px;font-weight:800}.hfh>span{justify-self:end;font-size:13px;color:var(--sub);text-align:end}.hfh em{font-style:normal}.hfh svg{width:20px;height:20px;fill:none;stroke:#0549de;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.hf.open .hfh svg{transform:rotate(180deg)}.hfb{margin-top:10px}
+.lt{display:block;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis}
 .subh{margin:14px 0 4px;font-size:14.5px;font-weight:800;line-height:1.4}.subh small{display:block;font-size:12.5px;font-weight:500;color:var(--sub)}.hint{margin:4px 0 10px;font-size:14.5px;line-height:1.5;color:var(--sub)}
 .what summary{cursor:pointer;display:inline-block;padding:4px 0;font-size:13.5px;font-weight:700;color:#0549de}.what p{margin:4px 0 8px;font-size:14px;line-height:1.6}
 .fam{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:8px}.fam button{all:unset;cursor:pointer;box-sizing:border-box;position:relative;min-height:60px;padding:9px 12px;padding-inline-end:40px;border-radius:14px;background:#fff;border:1.5px solid #d5e0f2}.fam b{display:block;font-size:15px}.fam small{font-size:12.5px;color:var(--sub)}.fam .pl{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:#0549de;color:#fff;font:700 18px/23px Arial,sans-serif;text-align:center}
@@ -2310,26 +2311,28 @@ function bigBuys(N){
   else { const p = lazyPart("insiders");
     const R = p ? (p.insiders || []).filter(r => r.code === "P" && r.filing_date >= since && inScope(r.symbol)).sort((a, b) => b.value - a.value).slice(0, N) : [];
     ins = !p ? '<div class="empty">טוען…</div>' : !R.length ? '<div class="empty">אין קניות בשוק הפתוח ב-14 הימים האחרונים</div>' :
-      `<div class="list">${R.map(r => row(r.symbol, `${esc(r.symbol)} <span class="mute" style="font-weight:400;font-size:13.5px">${esc(r.owner)}</span>`,
+      `<div class="list">${R.map(r => row(r.symbol, `<span class="lt">${esc(r.owner)}</span>`,
         `${esc(r.title || r.role_he)} · ${dm(r.filing_date)}`, usd(r.value), r.first_in_12m ? '<span class="tag">ראשונה מזה שנה</span>' : r.stake_pct != null ? `<span class="num pos">+${pc0(r.stake_pct)} החזקה</span>` : '<span class="pos">קנייה</span>')).join("")}</div>`; }
   let fnd;
   if (GATE && LEVEL < 3) fnd = lockMini(3, "קרנות שפתחו או הגדילו פוזיציה");
   else { const p = lazyPart("inst");
-    const F = p ? (p.funds || []).filter(f => (f.kind === "new" || f.kind === "add") && inScope(f.symbol)) : [];
+    const F = p ? (p.funds || []).filter(f => (f.kind === "new" || (f.kind === "add" && f.change_pct >= 1)) && inScope(f.symbol)) : [];
+    /* what was really bought: the added shares at the reported price, not the rise in the price of what the fund already had */
+    const got = f => f.kind === "new" ? f.value : f.value * f.change_pct / (100 + f.change_pct);
     const last = F.reduce((m, f) => f.period > m ? f.period : m, "");
-    const R = F.filter(f => f.period === last).sort((a, b) => (b.value - (b.prev_value||0)) - (a.value - (a.prev_value||0))).slice(0, N);
+    const R = F.filter(f => f.period === last).sort((a, b) => got(b) - got(a)).slice(0, N);
     fnd = !p ? '<div class="empty">טוען…</div>' : !R.length ? '<div class="empty">אין דיווחי קרנות חדשים</div>' :
-      `<div class="list">${R.map(f => row(f.symbol, `${esc(f.symbol)} <span class="mute" style="font-weight:400;font-size:13.5px">${esc(f.fund)}</span>`,
-        `רבעון ${dm(f.period)}.${f.period.slice(2,4)}`, "+" + usd(f.value - (f.prev_value||0)), f.kind === "new" ? '<span class="tag">פוזיציה חדשה</span>' : `<span class="num pos">הגדלה ${pct(f.change_pct,0)}</span>`)).join("")}</div>`; }
+      `<div class="list">${R.map(f => row(f.symbol, `<span class="lt">${esc(f.fund)}</span>`,
+        `רבעון ${dm(f.period)}.${f.period.slice(2,4)}`, "+" + usd(got(f)), f.kind === "new" ? '<span class="tag">פוזיציה חדשה</span>' : `<span class="num pos">הגדלה ${pct(f.change_pct,0)}</span>`)).join("")}</div>`; }
   return {ins, fnd};
 }
 /* the home screen is short: what is happening, three stories, my stocks and the smart money. Everything else is one tap away, in place */
 const phone = () => window.matchMedia("(max-width: 619px)").matches;
-const HF = (() => { try { return JSON.parse(localStorage.getItem("lord_folds")) || {}; } catch(e) { return {}; } })();
-const isOpen = k => HF[k] ?? !narrow();
+const HF = (() => { try { return JSON.parse(localStorage.getItem("lord_folds2")) || {}; } catch(e) { return {}; } })();
+const isOpen = k => HF[k] ?? true;             // open until the reader closes it (the owner's choice, 28.12.2026); what he closed stays closed on his device
 const fold = (k, t, hint, body) => `<section class="hf ${isOpen(k) ? "open" : ""}"><button class="hfh" data-hf="${k}" aria-expanded="${isOpen(k)}"><b>${t}</b><span>${hint || ""}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>${isOpen(k) ? `<div class="hfb">${body()}</div>` : ""}</section>`;
 document.addEventListener("click", e => { const b = e.target.closest("[data-hf]"); if (!b) return;
-  const k = b.dataset.hf, on = !isOpen(k); HF[k] = on; lsSet("lord_folds", JSON.stringify(HF));
+  const k = b.dataset.hf, on = !isOpen(k); HF[k] = on; lsSet("lord_folds2", JSON.stringify(HF));
   view().then(() => { const n = document.querySelector(`[data-hf="${k}"]`); if (n) n.focus({preventScroll:true}); }); });
 /* the well-known stocks people look for first: one tap adds them. A shortcut for searching, not a recommendation */
 const FAMOUS = [["NVDA","אנבידיה"],["TSLA","טסלה"],["AAPL","אפל"],["PLTR","פלנטיר"],["META","מטא"],["AMZN","אמזון"],["GOOGL","גוגל"],["MSFT","מיקרוסופט"],["AMD","AMD"],["HOOD","רובינהוד"],["COIN","קוינבייס"],["NFLX","נטפליקס"]];

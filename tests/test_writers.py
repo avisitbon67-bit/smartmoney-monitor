@@ -134,7 +134,7 @@ class TestJob(unittest.TestCase):
                            (key, web, url, tries, json.dumps({"h": "ישן", "lead": "ל", "facts": ["א"] * 8, "at": "", "angle": "", "market": "", "st": [], "bw": "", "bs": [], "ag": ""})))
 
     def test_only_what_is_worth_it_and_each_is_sorted_once(self):
-        self.assertEqual(self.run_at(AT6), 2)                                 # the big one and the dull one, not the repeat
+        self.assertEqual(self.run_at(AT6), 1)                                 # the big one; the dull one waits for a quiet moment
         self.assertEqual(self.run_at(AT6.replace(minute=6)), 0)
         self.assertEqual(self.sorted, [3])
         x = next(x for x in T.build_news_part(self.st)["news"] if x["id"] == "sec/0000")
@@ -157,15 +157,33 @@ class TestJob(unittest.TestCase):
         self.st.db.execute("UPDATE articles SET day='2026-12-21'")
         self.assertEqual(self.run_at(AT6), 0)                                 # 12 before 15:00
         self.st.kv_set("releases2", {"hour": "2026-12-21T17", "items": []})
-        self.assertEqual(self.run_at(AT6.replace(hour=17)), 2)                # and more for Wall Street's hours
+        self.assertEqual(self.run_at(AT6.replace(hour=17)), 1)                # and more for Wall Street's hours
 
-    def test_the_last_places_wait_for_strong_stories(self):
-        go = lambda limit, hour: [i["key"] for i in SO.waiting(self.st, limit, "k", self.call, self.http, None, AT6.replace(hour=hour))]  # noqa: E731
-        self.st.kv_set("releases2", {"hour": "", "items": []})
+    def test_the_news_never_stands_still(self):
+        go = lambda minute, hour=10: [i["key"] for i in SO.waiting(self.st, 5, "k", self.call, self.http, None, AT6.replace(hour=hour, minute=minute))]  # noqa: E731
         with mock.patch.object(SO, "releases", lambda *a: []):
-            self.assertEqual(go(6, 10), ["sec/0000", "sec/0001"])              # the strong one first, then the dull one
-            self.assertEqual(go(4, 10), ["sec/0000"])                          # few places left: only the strong one
-            self.assertEqual(go(4, 20), ["sec/0000", "sec/0001"])              # 22:00 in Israel: what is left is used
+            self.assertEqual(go(0), ["sec/0000"])                              # the strong one at once, alone
+            self.old("sec/0000", 1, "https://www.sec.gov/Archives/0")
+            self.st.db.execute("UPDATE articles SET created=?", (AT6.replace(hour=10).isoformat(),))
+            self.assertEqual(go(20), [])                                       # 20 minutes later the dull one still waits
+            self.assertEqual(go(45), ["sec/0001"])                             # 45 minutes without a story: its turn
+            self.assertEqual(go(45, 23), [])                                   # not in the middle of the night
+
+    def test_an_hour_without_news_goes_above_the_daily_number(self):
+        for n in range(20):
+            self.old(f"sec/x{n}", 1, "https://www.sec.gov/x")
+        self.st.db.execute("UPDATE articles SET day='2026-12-21', created='2026-12-21T16:00:00'")
+        with mock.patch.object(SO, "releases", lambda *a: []):
+            self.assertEqual(self.run_at(AT6.replace(hour=16, minute=30)), 0)
+            self.assertEqual(self.run_at(AT6.replace(hour=17, minute=5)), 1)
+
+    def test_big_insider_purchases(self):
+        self.st.db.execute("INSERT INTO companies (symbol, sector, cik, title) VALUES ('MU', 'x', 723125, 'Micron')")
+        q = "INSERT INTO insider_txn (accession, idx, symbol, issuer_cik, owner_name, is_director, officer_title, txn_date, filing_date, code, acq_disp, shares, price, value, owned_after) VALUES (?,0,'MU','723125','DOE JOHN',1,'','2026-12-17','2026-12-18',?,'A',?,?,?,5000)"
+        self.st.db.execute(q, ("0000723125-26-000001", "P", 6000, 100, 600000)); self.st.db.execute(q, ("0000723125-26-000002", "A", 9000, 0, 0))
+        x = SO.insiders(self.st, AT6)
+        self.assertEqual([(i["key"], SO.official(i["url"])) for i in x], [("ins/MU-2026-12-18", True)])
+        self.assertIn("600,000", x[0]["text"])
 
     def test_a_long_weekend_does_not_empty_the_news(self):
         self.assertEqual(SO.since(datetime(2026, 12, 28, 9, tzinfo=timezone.utc)).date().isoformat(), "2026-12-21")      # Mon, Thu 24, Wed 23, Tue 22, Mon 21; Fri 25 is a holiday

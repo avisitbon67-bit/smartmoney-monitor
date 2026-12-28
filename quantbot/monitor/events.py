@@ -265,7 +265,11 @@ def job_events(store: MonitorStore, client, cfg=None, write=write_event, now: da
     first = [e for e in wait if e["accession"] in again][:RESCUE_RUN]
     if first:
         budget_s = max(budget_s, RESCUE_S)
-    todo = first or [e for e in wait if e["accession"] not in again][:max(0, min(PER_RUN, left))]
+    # the backlog of the last two months uses half of the day's number at most: the other half waits for what companies file today
+    spare = left - setting(store, "events_day") // 2
+    ready = [e for e in wait if e["accession"] not in again]
+    ready = [e for e in ready if e["filed"] >= recent] + [e for e in ready if e["filed"] < recent][:max(0, spare)]
+    todo = first or ready[:max(0, min(PER_RUN, left))]
     for e in todo if key or write is not write_event else []:
         if time.monotonic() - t0 > budget_s:
             break

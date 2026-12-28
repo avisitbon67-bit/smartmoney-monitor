@@ -548,8 +548,10 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
     from . import facts as FX, radar, sources           # the owner's own facts come first and have a daily number of their own
     n_own = store.db.execute("SELECT COUNT(*) FROM articles WHERE day=? AND tries=0 AND web=2", (day,)).fetchone()[0]
     items = FX.waiting(store, now, min(PER_RUN, FX.FACT_DAY - n_own))
-    room = max(0, min(room, PER_RUN - len(items)))
-    if room:                                            # then subjects the finance sites talk about that have an official source, then the rest of the official ones
+    room = min(room, PER_RUN - len(items))
+    if room <= 0 < all_day and len(items) < PER_RUN and n_all < all_day + sources.EXTRA and il.hour in sources.HOURS and sources.quiet(store, now) >= sources.QUIET:
+        room = 1                                        # an hour without a story: one more, also above the daily number
+    if room > 0:                                        # then subjects the finance sites talk about that have an official source, then the rest of the official ones
         hot_now = radar.waiting(store, room)
         items += hot_now + sources.waiting(store, room - len(hot_now), key, call, http, client, now)
     if not items:
