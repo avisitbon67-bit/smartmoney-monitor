@@ -4785,7 +4785,7 @@ async function cmLoad(bottom){
     if (CM.f === "ai") q = q.eq("role", "ai").neq("writer", "scan"); else if (CM.f !== "all") q = q.eq("kind", CM.f);
     const r = await q; if (n !== CM.seq) return;
     if (r.error) { if (!CM.posts) { CM.err = "ההודעות לא נטענו. בדקו את החיבור לאינטרנט."; cmFoot(); } return; }
-    const posts = r.data.filter(p => p.kind !== "learn" || (p.data || {}).url).reverse(), ids = posts.map(p => p.id), have = new Set(ids), miss = posts.map(p => p.reply_to).filter(i => i && !have.has(i));
+    const posts = r.data.filter(p => p.kind !== "learn" || (p.data || {}).url || (p.data || {}).id).reverse(), ids = posts.map(p => p.id), have = new Set(ids), miss = posts.map(p => p.reply_to).filter(i => i && !have.has(i));
     const [lk, rf] = await Promise.all([ids.length ? sb.from("community_likes").select("post_id").in("post_id", ids) : {data:[]}, miss.length ? sb.from("community_posts").select("id,nick,body").in("id", miss) : {data:[]}]);
     if (n !== CM.seq) return;
     CM.posts = posts; CM.likes = new Set((lk.data || []).map(x => x.post_id)); CM.refs = Object.fromEntries(posts.concat(rf.data || []).map(p => [p.id, p]));
@@ -4821,7 +4821,7 @@ function cmPost(p){
     ${re ? `<button class="cmq" data-cm="goto" data-id="${re.id}"><b>${esc(re.nick)}:</b> ${esc(re.body.slice(0, 90))}</button>` : ""}
     ${d && d.t ? `<h3 dir="rtl">${esc(d.t)}</h3>` : ""}<p dir="${/[א-ת]/.test(p.body) ? "rtl" : "auto"}">${cmText(p.body)}</p>
     ${cmSym(p) ? `<button class="cmch" data-cm="big" data-id="${p.id}" aria-label="הגדלת גרף הנרות של ${esc(cmSym(p))}">${CMH[p.id] || '<span class="cap">טוען גרף…</span>'}</button>` : ""}
-    ${d && d.url ? `<div class="cmsrc">${d.id ? `<button class="tk" style="direction:rtl" data-art="${esc(d.id)}">לכתבה המלאה ←</button>` : ""}${(d.tk || []).map(cmTk).join("")}<a href="${esc(webUrl(d.url))}" target="_blank" rel="noopener">מקור: ${esc(d.src)} ↗</a></div>` : ""}
+    ${d && (d.url || d.id) ? `<div class="cmsrc">${d.id ? `<button class="tk" style="direction:rtl" data-art="${esc(d.id)}">לכתבה המלאה ←</button>` : ""}${(d.tk || []).map(cmTk).join("")}${d.url ? `<a href="${esc(webUrl(d.url))}" target="_blank" rel="noopener">מקור: ${esc(d.src)} ↗</a>` : ""}</div>` : ""}
     ${d && d.hits ? `<div class="cmset">${d.hits.map(h => `<div><b class="pos" aria-hidden="true">✓</b> ${esc(h)}</div>`).join("")}</div><div class="cmsrc"><span>סריקה אוטומטית. לא דעה ולא המלצה.</span></div>` : ""}
     <div class="cma"><button data-cm="like" data-id="${p.id}" class="${CM.likes.has(p.id) ? "on" : ""}" aria-pressed="${CM.likes.has(p.id)}" aria-label="אהבתי">${cmSvg("heart")}${p.likes || ""}</button><button data-cm="reply" data-id="${p.id}" aria-label="תגובה אל ${esc(p.nick)}">${cmSvg("reply")}</button><button class="mo" data-cm="menu" data-id="${p.id}" aria-label="עוד פעולות" aria-expanded="${CM.menu === p.id}">${cmSvg("more")}</button></div>${menu}
   </div></article>`;
