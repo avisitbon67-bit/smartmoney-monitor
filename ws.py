@@ -8,10 +8,11 @@ def clean(x):
         if k: x=x.replace(k,"***")
     return x[:300]
 def say(*a): print("CHECK",*map(clean,a),flush=True)
-US=["AAPL","QQQ","INFY","TRP","NVDA","TSLA","SPY","F","VST","MU"]
+US=["AAPL","QQQ","INFY","TRP","NVDA","TSLA","SPY","F","VST","MU","AMD","PLTR","ED","KMB"]
 TDS=os.environ["TDS"].split(",")
 MAP={"EUR/USD":"EURUSD","USD/JPY":"USDJPY","BTC/USD":"BTCUSD","ETH/USD":"ETHUSD"}
 YM={"EURUSD=X":"EURUSD","USDJPY=X":"USDJPY","JPY=X":"USDJPY","BTC-USD":"BTCUSD","ETH-USD":"ETHUSD"}
+H={}
 R={}  # (feed,sym)->[(arrival, stamp, price)]
 def add(f,s,t,p): R.setdefault((f,s),[]).append((time.time(),t,float(p)))
 def ms(t):
@@ -60,6 +61,7 @@ async def yh(end):
                 except asyncio.TimeoutError: break
                 if not m.get("message"): continue
                 d=PricingData(); d.ParseFromString(base64.b64decode(m["message"]))
+                H[(d.id,d.market_hours)]=H.get((d.id,d.market_hours),0)+1
                 add("YAHOO",YM.get(d.id,d.id),ms(d.time),d.price)
         finally: h.cancel()
 async def guard(n,f,end):
@@ -98,3 +100,14 @@ for A,B in (("TWELVE","YAHOO"),("SIFTING","YAHOO"),("TWELVE","SIFTING")):
         if not d: continue
         best=min(range(-90 if DUR>300 else -20,(91 if DUR>300 else 21)),key=lambda l:st.mean(diff(a,b,l) or [9]))
         say(f"{s:7} {A} vs {B} | gap % median {st.median(d):.4f} p95 {q(d,.95):.4f} max {max(d):.4f} | best match when {A} is {best}s behind, gap then {st.mean(diff(a,b,best)):.4f}")
+
+import yfinance as yf
+say("yahoo session codes (0 pre 1 regular 2 post)",{c:sum(v for (_,x),v in H.items() if x==c) for c in {x for _,x in H}})
+for s in US:
+    try: c=float(yf.Ticker(s).get_history_metadata()["regularMarketPrice"])
+    except Exception as e: say(s,"close failed",type(e).__name__); continue
+    o=[]
+    for f in ("SIFTING","YAHOO","TWELVE"):
+        v=[x[2] for x in R.get((f,s),[])]
+        if v: o.append(f"{f} last vs close {(v[-1]/c-1)*100:+.3f}% range {(max(v)/min(v)-1)*100:.3f}% distinct {len(set(v))}")
+    say(f"{s:5}"," | ".join(o))
