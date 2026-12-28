@@ -159,6 +159,14 @@ class TestJob(unittest.TestCase):
         self.st.kv_set("releases2", {"hour": "2026-12-21T17", "items": []})
         self.assertEqual(self.run_at(AT6.replace(hour=17)), 2)                # and more for Wall Street's hours
 
+    def test_the_last_places_wait_for_strong_stories(self):
+        go = lambda limit, hour: [i["key"] for i in SO.waiting(self.st, limit, "k", self.call, self.http, None, AT6.replace(hour=hour))]  # noqa: E731
+        self.st.kv_set("releases2", {"hour": "", "items": []})
+        with mock.patch.object(SO, "releases", lambda *a: []):
+            self.assertEqual(go(6, 10), ["sec/0000", "sec/0001"])              # the strong one first, then the dull one
+            self.assertEqual(go(4, 10), ["sec/0000"])                          # few places left: only the strong one
+            self.assertEqual(go(4, 20), ["sec/0000", "sec/0001"])              # 22:00 in Israel: what is left is used
+
     def test_a_long_weekend_does_not_empty_the_news(self):
         self.assertEqual(SO.since(datetime(2026, 12, 28, 9, tzinfo=timezone.utc)).date().isoformat(), "2026-12-21")      # Mon, Thu 24, Wed 23, Tue 22, Mon 21; Fri 25 is a holiday
         self.assertIn("20.12.2026", SO.waiting(self.st, 5, "k", self.call, self.http, None, AT6)[0]["text"])

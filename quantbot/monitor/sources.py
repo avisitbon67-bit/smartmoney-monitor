@@ -18,6 +18,7 @@ HOSTS = ("sec.gov", "federalreserve.gov", "whitehouse.gov", "ftc.gov", "fda.gov"
          "commerce.gov", "bis.gov", "energy.gov", "ferc.gov", "eia.gov", "bea.gov", "bls.gov", "census.gov", "dol.gov")
 OWN = ("fact/", "op/")                                    # written from the owner's facts and opinions
 DAYS = 5                                                  # how old a filing or a release may be, in Wall Street's working days: nobody files on a holiday
+HIGH, KEEP_FOR_HIGH, UNTIL = 10, 4, 21                    # importance + how many will want to read (2-20) of a strong story; the last places of the daily limit wait for such stories until this hour in Israel
 RUN, JUDGE = 2, 25                                        # articles in one bot run; subjects sorted in one call
 
 
@@ -120,8 +121,9 @@ def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, 
         store.kv_set("official_desk", marks)
     score = lambda i: marks[i["key"]]["importance"] + marks[i["key"]]["viral"]  # noqa: E731
     L = sorted((i for i in L if i["key"] in marks and not marks[i["key"]]["duplicate"]), key=score, reverse=True)
+    ready = L if limit > KEEP_FOR_HIGH or now.astimezone(WR.IL).hour >= UNTIL else [i for i in L if score(i) >= HIGH]
     out = []
-    for i in L[:min(limit, RUN)]:
+    for i in ready[:min(limit, RUN)]:
         text = i["text"]
         if i.get("filing") and client is not None:
             from .events import filing_text
