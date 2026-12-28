@@ -405,7 +405,8 @@ def build_payload(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
     out["news"] = (parts.get("news") or {}).get("news") or []
     out["events"] = (parts.get("events") or {}).get("events") or {}
     out["wpx"] = parts.get("wpx") or {}
-    out["heads"] = [{"h": n.get("h"), "ts": n.get("ts")} for n in out["news"][:2]]
+    from .publish import taste
+    out["heads"] = taste(out["news"])
     out["wide"] = {k[5:]: v for k, v in parts.items() if k.startswith("wide/")}
     return out
 
@@ -487,7 +488,7 @@ def build_alerts(p: dict, cfg: MonitorConfig, today: date) -> list[dict]:
                else "medium" if abs(net) >= max(4, 0.08 * n_funds) else "low")
         side = "צבירה" if net > 0 else "מימוש"
         add(g["date"], sym, "funds_flow", sev,
-            f"13F {period}: {side} – {len(g['up'])} קרנות הגדילו/פתחו, {len(g['down'])} הקטינו/יצאו "
+            f"דיווח קרנות {period}: {side} – {len(g['up'])} קרנות הגדילו/פתחו, {len(g['down'])} הקטינו/יצאו "
             f"({', '.join((g['up'] if net > 0 else g['down'])[:3])})")
         out[-1]["period"] = period
     # options

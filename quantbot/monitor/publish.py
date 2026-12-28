@@ -86,6 +86,14 @@ def widget_file(core: dict, heads: list[dict]) -> dict:
             "heads": [{"h": n["h"], "t": _ms(n.get("ts"))} for n in heads if n.get("h")]}
 
 
+def taste(news: list[dict]) -> list[dict]:
+    """What free accounts see of the news: five headlines with their time, and of the newest article its picture and opening sentence."""
+    out = [{"id": n.get("id"), "h": n.get("h"), "ts": n.get("ts")} for n in news[:5]]
+    if out and (a := news[0].get("art")):
+        out[0].update({"s": a.get("lead"), "k": a.get("k")}, **({"img": {"u": a["img"]["u"]}} if a.get("img") else {}))
+    return out
+
+
 def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str, dict]:
     core = dict(parts["core"])
     if next_run is not None:
@@ -99,12 +107,11 @@ def tier_files(parts: dict[str, dict], next_run: dict | None = None) -> dict[str
                      "sell": sum((v or {}).get("sell") or 0 for v in isum.values())}
     # "התיק שלי" is free: last close and day change of every listed company (no scores, no indicators)
     base["px1"] = {s: {k: t.get(k) for k in ("close", "ret_1d", "date")} for s, t in (core.get("tech") or {}).items()}
-    # a taste of the news for free accounts: the two latest headlines and their time (no body, no figures)
-    base["heads"] = [{"id": n.get("id"), "h": n.get("h"), "ts": n.get("ts")} for n in ((parts.get("news") or {}).get("news") or [])[:2]]
+    base["heads"] = taste((parts.get("news") or {}).get("news") or [])
     scores = core.get("scores") or {}
     files = {
         "free/base.json": base,
-        "free/widget.json": widget_file(core, base["heads"]),   # the home-screen widgets of the phone apps
+        "free/widget.json": widget_file(core, base["heads"][:2]),   # the home-screen widgets of the phone apps
         "news/news.json": {**(parts.get("news") or {"news": []}), "generated_at": core.get("generated_at")},
         "insiders/insiders.json": {
             **parts["insiders"],
