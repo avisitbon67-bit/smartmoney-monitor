@@ -1,4 +1,4 @@
-name: Coverage check
+name: Index check
 on:
   push:
     branches: [sifting-check]
@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q websockets
+      - run: pip install -q websockets yfinance
       - env:
           SI: ${{ secrets.SIFTINGIO_API_KEY }}
-        run: python3 cov.py
+        run: python3 idx.py
