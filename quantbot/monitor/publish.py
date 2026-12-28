@@ -87,10 +87,10 @@ def widget_file(core: dict, heads: list[dict]) -> dict:
 
 
 def taste(news: list[dict]) -> list[dict]:
-    """What free accounts see of the news: five headlines with their time, and of the newest article its picture and opening sentence."""
+    """What free accounts see of the news: five headlines with their time, and of the newest article its graphic and opening sentence."""
     out = [{"id": n.get("id"), "h": n.get("h"), "ts": n.get("ts")} for n in news[:5]]
     if out and (a := news[0].get("art")):
-        out[0].update({"s": a.get("lead"), "k": a.get("k")}, **({"img": {"u": a["img"]["u"]}} if a.get("img") else {}))
+        out[0].update({"s": a.get("lead"), "k": a.get("k")}, **({"g": a["g"]} if a.get("g") else {"img": {"u": a["img"]["u"]}} if a.get("img") else {}))
     return out
 
 

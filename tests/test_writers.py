@@ -20,16 +20,11 @@ def draft(**kw):
             "stocks": [{"name": "מיקרון", "name_en": "Micron", "ticker": "MU", "direction": "mixed", "why": "הדוח שלה."}],
             "bottleneck": {"what": "ציוד לייצור זיכרון", "stocks": [{"name": "לאם", "name_en": "Lam Research", "ticker": "LRCX", "direction": "up", "why": "מוכרת ציוד."},
                                                                          {"name": "חברה לא קיימת", "name_en": "Nope", "ticker": "META", "direction": "up", "why": "טעות."}]},
-            "against": "אם הביקוש ייחלש.", "image_queries": ["Micron fab", "memory chip"], **kw}
+            "against": "אם הביקוש ייחלש.", **kw}
 
 
 FEED = """<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>{}</channel></rss>"""
 ITEM = "<item><title>{t}</title><link>https://site.test/{n}</link><description>&lt;p&gt;{t}&lt;/p&gt;</description><pubDate>{d}</pubDate></item>"
-COMMONS = {"query": {"pages": [
-    {"title": "File:Bratislava building.jpg", "index": 1, "imageinfo": [{"mime": "image/jpeg", "width": 2000, "height": 1200, "thumburl": "https://thumb.test/b.jpg", "extmetadata": {"LicenseShortName": {"value": "CC0"}}}]},
-    {"title": "File:Micron fab.jpg", "index": 2, "imageinfo": [{"mime": "image/jpeg", "width": 2000, "height": 1200, "thumburl": "https://thumb.test/m.jpg?utm=1", "descriptionurl": "https://commons.test/m",
-                                                               "extmetadata": {"LicenseShortName": {"value": "CC BY-SA 4.0"}, "Artist": {"value": "<a href='x'>Dana</a>"}}}]},
-    {"title": "File:Micron logo.jpg", "index": 3, "imageinfo": [{"mime": "image/jpeg", "width": 2000, "height": 1200, "thumburl": "https://thumb.test/l.jpg", "extmetadata": {"LicenseShortName": {"value": "Fair use"}}}]}]}}
 
 
 class TestChecks(unittest.TestCase):
@@ -82,10 +77,6 @@ class TestChecks(unittest.TestCase):
         http = lambda u, *a: b"User-agent: *\nDisallow: /srv/"  # noqa: E731
         self.assertFalse(W.allowed("https://a.test/srv/x", http)); self.assertTrue(W.allowed("https://a.test/x", http))
 
-    def test_picture_free_and_related(self):
-        got = W.commons("Micron fab", http=lambda u: json.dumps(COMMONS).encode())
-        self.assertEqual([(g["u"], g["by"]) for g in got], [("https://thumb.test/m.jpg", "Dana")])
-
 
 class TestRequest(unittest.TestCase):
     def test_only_the_desk_model_is_forced(self):
@@ -114,7 +105,7 @@ class TestJob(unittest.TestCase):
         self.sorted, self.written = [], 0
 
     def http(self, u, *a):
-        return json.dumps(COMMONS).encode() if "commons" in u else b""
+        return b""
 
     def call(self, prompt, tool, key, model, max_tokens=0):
         if tool["name"] == "desk":
@@ -123,7 +114,7 @@ class TestJob(unittest.TestCase):
             return {"items": [{"i": i, "writer": "tech", "importance": 2 if "small" in l else 9, "viral": 2 if "small" in l else 8, "duplicate": "again" in l} for i, l in enumerate(n)]}
         if tool["name"] == "headline":
             return {"added": [], "headline": "x"}
-        return {"i": 0} if tool["name"] == "pick" else draft()
+        return draft()
 
     def run_at(self, now):
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-secret"}):
@@ -139,7 +130,6 @@ class TestJob(unittest.TestCase):
         self.assertEqual(self.sorted, [3])
         x = next(x for x in T.build_news_part(self.st)["news"] if x["id"] == "sec/0000")
         self.assertEqual((x["id"], x["url"], x["src"]), ("sec/0000", "https://www.sec.gov/Archives/0", "דיווח החברה ל-SEC"))
-        self.assertEqual(x["art"]["img"]["lic"], "CC BY-SA 4.0")
         self.assertNotIn("sk-secret", json.dumps(x))
         self.assertEqual(len(W.push_items(self.st, "2000")), 1)
 
