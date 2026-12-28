@@ -1,0 +1,18 @@
+name: Compare live streams
+on:
+  push:
+    branches: [sifting-check]
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q yfinance websockets
+      - name: Streams
+        env:
+          TD: ${{ secrets.TWELVEDATA_API_KEY }}
+          SI: ${{ secrets.SIFTINGIO_API_KEY }}
+          TDS: AAPL,QQQ,INFY,TRP,EUR/USD,BTC/USD,USD/JPY,ETH/BTC
+        run: python3 ws.py $(cat dur)
