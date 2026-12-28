@@ -716,24 +716,19 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .apic{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;background:linear-gradient(135deg,#0b2a6b,#1c6fd6);border-radius:14px}
 .apic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .apic>svg{position:absolute;inset:0;margin:auto;width:76px;height:76px;fill:none;stroke:#ffffffd9;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-/* the articles' graphics: sized by their own width, so the same drawing fits the page, the card and the small row */
-.apic.gx{container-type:inline-size;color:#fff;direction:rtl;font-family:Arial,sans-serif;--ga:#ffd15c}
-.apic.gx.k-macro{background:linear-gradient(150deg,#0a2a78,#1465d8);--ga:#ffd15c}.apic.gx.k-tech{background:linear-gradient(150deg,#1a1650,#4a52e0);--ga:#5ff0d0}.apic.gx.k-energy{background:linear-gradient(150deg,#4a1d06,#c4640f);--ga:#ffdc6b}
-.apic.gx.k-health{background:linear-gradient(150deg,#043c3a,#0f9079);--ga:#ffd98a}.apic.gx.k-money{background:linear-gradient(150deg,#101c38,#3d5a94);--ga:#6fd8ff}.apic.gx.k-israel{background:linear-gradient(150deg,#0a3d91,#3d8fe6);--ga:#ffe08a}
-.apic.gx>.gs{position:absolute;inset:auto auto 0 3%;margin:0;width:42%;height:auto;stroke:none;fill:none}
-.gs .a{fill:#fff}.gs .b{fill:#ffffff9e}.gs .c{fill:#ffffff38}.gs .d{fill:var(--ga)}.gs .k{fill:#0b1a3a}.gs .l,.gs .la,.gs .ld,.gs .lk{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.gs .l{stroke:#ffffff80}.gs .la{stroke:#fff;stroke-width:4}.gs .ld{stroke:var(--ga);stroke-width:4}.gs .lk{stroke:#0b1a3a;stroke-width:4}
-.gm{position:absolute;inset:0 5cqw 0 46%;display:flex;flex-direction:column;justify-content:center;gap:1.6cqw;text-align:right}
-.gh{font-size:4.7cqw;font-weight:700;line-height:1.28}.gm strong{font-size:11cqw;font-weight:800;line-height:1.05;color:var(--ga);letter-spacing:-.02em}.gm bdi{unicode-bidi:isolate}
-.g-number .gm{gap:2.4cqw}.g-number strong{font-size:14cqw}
-.g-bars .gs,.g-steps .gs,.g-flow .gs{width:32%!important;opacity:.95}.g-bars .gm,.g-steps .gm{inset-inline-end:37%}
-.g-bars strong,.g-steps strong{font-size:9cqw}
-.gb{display:grid;gap:2cqw}.gb>span{display:flex;flex-wrap:wrap;align-items:center;column-gap:1.8cqw}.gb small{flex:0 0 100%;font-size:4cqw;line-height:1.3;color:#ffffffe0}.gb i{height:5.4cqw;border-radius:.8cqw;background:#ffffff80}.gb b{font-size:4.3cqw;white-space:nowrap}.gb .hot i{background:var(--ga)}.many .gb{gap:1.2cqw}.many .gb small{font-size:3.6cqw;line-height:1.2}.many .gb i{height:4cqw}.many .gb b{font-size:3.9cqw}
-.gt{position:relative;display:grid;gap:1.5cqw;padding-inline-start:4.6cqw}.gt::before{content:"";position:absolute;inset-block:2cqw;inset-inline-start:1.2cqw;width:.6cqw;background:#ffffff70}.gt>span{position:relative;display:block;font-size:4cqw;line-height:1.3}.gt>span::before{content:"";position:absolute;inset-inline-start:-4.4cqw;top:1.2cqw;width:2.6cqw;height:2.6cqw;border-radius:50%;background:#fff}.gt>span:last-child::before{background:var(--ga)}.gt b{color:var(--ga);margin-inline-end:1.4cqw}.gt small{font-size:4cqw}
-.g-flow .gm{inset:5cqw 5cqw auto;justify-content:flex-start}.g-flow .gh{max-width:88cqw}.g-flow strong{position:absolute;inset-inline-start:0;top:33cqw;font-size:9.5cqw}.gf{display:flex;align-items:center;gap:1.6cqw;margin-top:1.4cqw}.gf>span{flex:1 1 0;min-width:0;padding:2cqw 1.6cqw;border-radius:2cqw;background:#ffffff2b;text-align:center}.gf>span:last-of-type{background:#fff;color:#0b1a3a}.gf b{display:block;font-size:4.1cqw;line-height:1.2;overflow-wrap:anywhere}.gf small{font-size:3.5cqw}.gf em{font-style:normal;font-size:5.4cqw;font-weight:800;color:var(--ga)}
-.apic.gx>.gm>.gr{width:27cqw;transform:rotate(-90deg)}.gr circle{fill:none;stroke:#ffffff33;stroke-width:14}.gr .v{stroke:var(--ga)}.g-share .gm{display:grid;grid-template-columns:auto 1fr;column-gap:3cqw;align-content:center;inset-inline-end:36%}.g-share .gs{width:32%!important}.g-share .gh{grid-column:1/-1}.g-share strong{align-self:center;grid-column:2;grid-row:2;font-size:9.6cqw}.g-share .gr{grid-column:1;grid-row:2}
-.g-scene .gs{width:56%!important;left:22%!important}.g-scene .gm{display:none}
-/* the small row: the drawing, and the number when there is one */
-.nmini .gx .gs{width:84%!important;left:8%!important;bottom:2px}.nmini .gx .gm{inset:auto 0 0;display:block;text-align:center}.nmini .gx .gm>*{display:none}
+/* the articles' graphics: four fixed colours beside the desk's own, so the parts of the story are told apart */
+.apic.gx{color:#fff;--ga:#ffd15c}
+.apic.gx.k-macro{background:linear-gradient(150deg,#08205e,#1560cf);--ga:#ffd15c}.apic.gx.k-tech{background:linear-gradient(150deg,#17124a,#4249cf);--ga:#5ff0d0}.apic.gx.k-energy{background:linear-gradient(150deg,#3d1704,#b0560b);--ga:#ffdc6b}
+.apic.gx.k-health{background:linear-gradient(150deg,#033230,#0d8570);--ga:#ffd98a}.apic.gx.k-money{background:linear-gradient(150deg,#0e1830,#38568e);--ga:#6fd8ff}.apic.gx.k-israel{background:linear-gradient(150deg,#0a3d91,#3d8fe6);--ga:#ffe08a}
+.apic.gx>svg{stroke:none;fill:none;stroke-linecap:butt;margin:0;inset:0;width:100%;height:100%}.apic.gx>.gs{display:none}
+.gx .gc0{--gd:var(--ga)}.gx .gc1{--gd:#ff8f70}.gx .gc2{--gd:#8fe388}.gx .gc3{--gd:#b9cdf5}
+.gx .a{fill:#fff}.gx .b{fill:#ffffff9e}.gx .c{fill:#ffffff38}.gx .d{fill:var(--gd,var(--ga))}.gx .k{fill:#0b1a3a}.gx .l,.gx .la,.gx .ld,.gx .lk{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.gx .l{stroke:#ffffff80}.gx .la{stroke:#fff;stroke-width:4}.gx .ld{stroke:var(--gd,var(--ga));stroke-width:4}.gx .lk{stroke:#0b1a3a;stroke-width:4}
+.gg{stroke:#ffffff0f;stroke-width:1}.gp{fill:#ffffff17;stroke:var(--gd);stroke-opacity:.75;stroke-width:2}.gd{fill:#ffffff2e;stroke:var(--gd);stroke-width:3}.gx .gd{fill:#1b2f66}.gl{stroke:#ffffff70;stroke-width:2.500;stroke-linecap:round}
+.gv{fill:var(--gd)}.gw{fill:#ffffff40}.gn{fill:#0b1a3ae6;stroke:var(--gd);stroke-width:1.800}.gf text{fill:#fff;font-family:Arial,sans-serif;font-weight:800;text-anchor:middle;direction:ltr}
+.ga{stroke:#fff;stroke-width:4;stroke-linecap:round}.gh{fill:#fff}.gj{stroke:#ffffff80;stroke-width:2.500;stroke-dasharray:1 7;stroke-linecap:round}.gt{stroke:#ffffff2e;stroke-width:20}.apic.gx .gq{stroke:var(--ga);stroke-width:20;stroke-linecap:butt}
+.gr{stroke:#ffffff26;stroke-width:24;stroke-linejoin:round}.gr2{stroke:#ffffffb0;stroke-width:2;stroke-dasharray:8 8}
+/* the small row shows the main drawing alone */
+.nmini .gx>.gf{display:none}.nmini .gx>.gs{display:block;inset:8% 6% 6%;width:88%;height:86%}
 .apic.k-tech{background:linear-gradient(135deg,#1b1f5e,#3f6df0)}.apic.k-israel{background:linear-gradient(135deg,#0a3d91,#5fb0ff)}
 .apic.k-energy{background:linear-gradient(135deg,#5a2a08,#d98a1f)}.apic.k-health{background:linear-gradient(135deg,#064b45,#1fae93)}.apic.k-money{background:linear-gradient(135deg,#202a3f,#64789d)}
 .aby{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);font-weight:600;flex-wrap:wrap}
@@ -3122,7 +3117,7 @@ function videoSheet(i){
 const DESK_IC = {macro:'<path d="M4 20h16M6 20V10M12 20V4M18 20v-7"/>', tech:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4M10 10h4v4h-4z"/>',
   israel:'<path d="M3 21h18M5 21V9l5-3v15M10 21V4l5 3v14M15 21v-9l4 2v7"/>', energy:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/>',
   health:'<path d="M10 3h4M11 3v6l-6 9a2 2 0 0 0 1.700 3h10.600a2 2 0 0 0 1.700-3l-6-9V3M8 15h8"/>', money:'<path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>'};
-/* ---------- a graphic for every article: a drawing of the subject and the story's own numbers (graphics.py chooses and checks) ----------
+/* ---------- a graphic for every article: an infographic without words, drawings, arrows, columns and the story's own numbers (graphics.py chooses and checks) ----------
    a = light, b = middle, c = faint, d = the desk's accent, l = a line */
 const SCN = {
 chip:'<path class="l" d="M38 8v14M52 8v14M66 8v14M80 8v14M38 78v14M52 78v14M66 78v14M80 78v14M10 34h16M10 48h16M10 62h16M94 34h16M94 48h16M94 62h16"/><rect class="b" x="26" y="20" width="68" height="60" rx="8"/><rect class="a" x="38" y="31" width="44" height="38" rx="5"/><rect class="d" x="50" y="41" width="20" height="18" rx="3"/>',
@@ -3159,16 +3154,39 @@ lock:'<path class="c" d="M60 2l46 16v30q0 32-46 48-46-16-46-48V18z"/><path class
 globe:'<circle class="b" cx="58" cy="50" r="42"/><path class="a" d="M30 26q12-14 26-12 2 10-8 12 2 10-8 14-2 12-12 8-6-12 2-22zM62 44q14-6 26 4 6 14-6 22-4 14-12 10-2-12-8-16-8-10 0-20zM74 16q12 6 16 16-10 4-16-4z"/><path class="l" d="M16 50h84M58 8q-26 42 0 84M58 8q26 42 0 84"/><path class="d" d="M82 66h34v26H82z"/><path class="k" d="M88 66h5v26h-5zM105 66h5v26h-5z" opacity=".4"/>',
 film:'<path class="c" d="M4 88h112v5H4z"/><path class="a" d="M12 40h84v46H12z"/><path class="b" d="M10 24l82-16 3 14-82 16z"/><path class="k" d="M22 22l12-2 6 12-12 2zM48 17l12-2 6 12-12 2zM74 12l10-2 6 12-10 2z" opacity=".55"/><path class="d" d="M46 50l22 13-22 13z"/><path class="b" d="M98 52l16-9v40l-16-9z"/>',
 food:'<path class="c" d="M4 88h112v5H4z"/><path class="la" d="M36 88V30M60 88V22M84 88V30"/><g class="a"><ellipse cx="60" cy="16" rx="6" ry="11"/><ellipse cx="50" cy="32" rx="6" ry="11" transform="rotate(-35 50 32)"/><ellipse cx="70" cy="32" rx="6" ry="11" transform="rotate(35 70 32)"/><ellipse cx="50" cy="50" rx="6" ry="11" transform="rotate(-35 50 50)"/><ellipse cx="70" cy="50" rx="6" ry="11" transform="rotate(35 70 50)"/></g><g class="d"><ellipse cx="36" cy="26" rx="5" ry="10"/><ellipse cx="28" cy="42" rx="5" ry="10" transform="rotate(-35 28 42)"/><ellipse cx="28" cy="58" rx="5" ry="10" transform="rotate(-35 28 58)"/><ellipse cx="84" cy="26" rx="5" ry="10"/><ellipse cx="92" cy="42" rx="5" ry="10" transform="rotate(35 92 42)"/><ellipse cx="92" cy="58" rx="5" ry="10" transform="rotate(35 92 58)"/></g>',
-document:'<path class="c" d="M42 4h52l16 16v64H42z"/><path class="a" d="M18 12h50l18 18v62H18z"/><path class="b" d="M68 12v18h18z"/><path class="k" d="M28 42h48v5H28zM28 54h48v5H28zM28 66h26v5H28z" opacity=".5"/><circle class="d" cx="78" cy="78" r="15"/><path class="lk" d="M71 78l5 6 10-11"/>'};
+document:'<path class="c" d="M42 4h52l16 16v64H42z"/><path class="a" d="M18 12h50l18 18v62H18z"/><path class="b" d="M68 12v18h18z"/><path class="k" d="M28 42h48v5H28zM28 54h48v5H28zM28 66h26v5H28z" opacity=".5"/><circle class="d" cx="78" cy="78" r="15"/><path class="lk" d="M71 78l5 6 10-11"/>',
+calendar:'<rect class="b" x="18" y="16" width="84" height="76" rx="9"/><path class="d" d="M18 25q0-9 9-9h66q9 0 9 9v13H18z"/><path class="la" d="M38 8v16M82 8v16"/><g class="a"><rect x="28" y="47" width="14" height="11" rx="2"/><rect x="53" y="47" width="14" height="11" rx="2"/><rect x="78" y="47" width="14" height="11" rx="2"/><rect x="28" y="67" width="14" height="11" rx="2"/></g><circle class="d" cx="60" cy="73" r="11"/>',
+gate:'<path class="c" d="M4 88h112v5H4z"/><path class="b" d="M10 34h24v54H10z"/><path class="c" d="M15 42h14v14H15z"/><g transform="rotate(-9 24 40)"><path class="a" d="M22 34h92v13H22z"/><path class="d" d="M36 34h14l-7 13H29zM62 34h14l-7 13H55zM88 34h14l-7 13H81z"/></g><circle class="a" cx="24" cy="41" r="7"/><path class="b" d="M100 40h7v48h-7z"/>',
+search:'<path class="a" d="M20 6h44l16 16v68H20z"/><path class="b" d="M64 6v16h16z"/><path class="k" d="M30 32h36v5H30zM30 44h28v5H30zM30 56h20v5H30z" opacity=".45"/><path class="ld" d="M88 80l16 14" style="stroke-width:9"/><circle class="b" cx="74" cy="64" r="22"/><circle class="k" cx="74" cy="64" r="16" opacity=".55"/><path class="la" d="M65 62q2-8 10-8"/>',
+fire:'<path class="c" d="M10 88h100v5H10z"/><path class="d" d="M58 4q4 18 20 32 14 14 14 30 0 26-32 26T28 66q0-14 10-24 2 10 9 12-3-26 11-50z"/><path class="a" d="M60 50q4 8 10 14t6 14q0 14-16 14T44 78q0-8 6-13 2 6 6 6-2-12 4-21z"/>'};
 const scn = s => `<svg class="gs" viewBox="0 0 120 100" aria-hidden="true">${SCN[s] || SCN.chart}</svg>`;
-const gfxAlt = g => [g.t, g.x, ...(g.i || []).map(i => `${i.l} ${i.v || ""}`)].filter(Boolean).join(", ");
+/* one drawing inside the picture: centre, width, its colour, and the round plate behind it */
+const gIc = (s, x, y, w, c = 0) => `<svg class="gc${c}" x="${x - w / 2}" y="${y - w * 5 / 12}" width="${w}" height="${w * 5 / 6}" viewBox="0 0 120 100">${SCN[s] || SCN.chart}</svg>`;
+const gDot = (s, x, y, r, c, solid) => `<circle class="${solid ? "gd" : "gp"} gc${c}" cx="${x}" cy="${y}" r="${r}"/>${gIc(s, x, y, r * 1.36, c)}`;
+const gNum = (t, x, y, size, c = 0) => { const w = t.length * size * .6 + size * .9; return `<rect class="gn gc${c}" x="${x - w / 2}" y="${y - size * .8}" width="${w}" height="${size * 1.6}" rx="${size * .8}"/><text x="${x}" y="${y + size * .36}" font-size="${size}">${esc(t)}</text>`; };
+const gArrow = (x1, x2, y) => { const d = Math.sign(x2 - x1); return `<path class="ga" d="M${x1} ${y}H${x2 - d * 7}"/><path class="gh" d="M${x2} ${y}l${-d * 11} -8v16z"/>`; };
+/* read from right to left, like the page */
+const GDRAW = {
+  bars(g){ const I = g.i, n = I.length, side = n < 3 ? 104 : n < 4 ? 74 : 0, W = 320 - side - 24, step = W / n, bw = Math.min(50, step * .62), base = 160, H = 74;
+    const X = i => 320 - 14 - step * (i + .5), top = i => base - Math.max(6, I[i].p / 100 * H);
+    return `${side ? `<circle class="gp gc0" cx="${side / 2 + 8}" cy="104" r="${side * .47}"/>${gIc(g.s, side / 2 + 8, 104, side * .76)}` : ""}<path class="gl" d="M${side + 16} ${base}H308"/>`
+      + I.map((o, i) => `<rect class="gv gc${i === n - 1 ? 0 : 3}" x="${X(i) - bw / 2}" y="${top(i)}" width="${bw}" height="${base - top(i)}" rx="5"/><rect class="gw" x="${X(i) - bw / 2}" y="${top(i)}" width="${bw * .3}" height="${base - top(i)}" rx="5"/>${gIc(o.s, X(i), top(i) - 44, n < 4 ? 42 : 36, i === n - 1 ? 0 : i + 1)}${gNum(o.v, X(i), top(i) - 14, n < 3 ? 15 : n < 4 ? 12.5 : 11, i === n - 1 ? 0 : 3)}`).join("")
+      + (g.q ? I.slice(1).map((_, i) => gArrow(X(i) - bw / 2 - 3, X(i + 1) + bw / 2 + 3, base - 14)).join("") : ""); },
+  flow(g){ const I = g.i, n = I.length, r = n < 3 ? 44 : n < 4 ? 36 : 28, gap = (320 - 24 - 2 * r * n) / (n - 1), X = i => 320 - 12 - r - i * (2 * r + gap), y = 80;
+    return I.slice(1).map((_, i) => gArrow(X(i) - r - 5, X(i + 1) + r + 5, y)).join("") + I.map((o, i) => gDot(o.s, X(i), y, r, i === n - 1 ? 0 : i + 1, i === n - 1) + (o.v ? gNum(o.v, X(i), y + r + 6, 13, i === n - 1 ? 0 : i + 1) : "")).join("") + (g.x && !I.some(o => o.v === g.x) ? gNum(g.x, 160, 156, 17) : ""); },
+  steps(g){ const I = g.i, n = I.length, r = n < 4 ? 33 : 27, X = i => 320 - 18 - r - i * (320 - 36 - 2 * r) / (n - 1), Y = i => 122 - i * (62 / (n - 1));
+    return `<path class="gr" d="M326 ${Y(0) + 26}${I.map((_, i) => ` L${X(i)} ${Y(i)}`).join("")} L-6 ${Y(n - 1) - 22}"/><path class="gr2" d="M326 ${Y(0) + 26}${I.map((_, i) => ` L${X(i)} ${Y(i)}`).join("")} L-6 ${Y(n - 1) - 22}"/>`
+      + I.map((o, i) => gDot(o.s, X(i), Y(i), r, i === n - 1 ? 0 : i + 1, true) + (o.v ? gNum(o.v, X(i), Y(i) + r + 5, 12.5, i === n - 1 ? 0 : i + 1) : "")).join(""); },
+  share(g){ const C = 2 * Math.PI * 62; return `<circle class="gt" cx="214" cy="90" r="62"/><circle class="gq" cx="214" cy="90" r="62" stroke-dasharray="${C * g.p / 100} ${C}" transform="rotate(-90 214 90)"/>${gIc(g.s, 214, 90, 78)}
+      ${gNum(g.x, 74, 62, 32)}${(g.m || []).slice(0, 2).map((m, i, L) => gDot(m, L.length < 2 ? 74 : 44 + i * 60, 126, 25, i + 1)).join("")}`; },
+  scene(g){ const M = (g.m || []).slice(0, 3), P = [[272, 44], [48, 48], [274, 134]], big = !!g.x, cx = 160, cy = big ? 76 : 90, R = big ? 60 : 68;
+    const from = p => { const dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy); return [cx + dx / l * (R + 12), cy + dy / l * (R + 12), p[0] - dx / l * 31, p[1] - dy / l * 31].map(v => v.toFixed(1)); };
+    return M.map((_, i) => { const [a, b, c, d] = from(P[i]); return `<path class="gj" d="M${a} ${b}L${c} ${d}"/>`; }).join("") + `<circle class="gp gc0" cx="${cx}" cy="${cy}" r="${R + 9}"/><circle class="gp gc0" cx="${cx}" cy="${cy}" r="${R}"/>${gIc(g.s, cx, cy, R * 1.44)}`
+      + M.map((m, i) => gDot(m, P[i][0], P[i][1], 29, i + 1)).join("") + (big ? gNum(g.x, 160, 150, 26) : ""); }};
+GDRAW.number = GDRAW.scene;
 function gfx(g, k){
-  const num = s => `<bdi${/[א-ת]/.test(s) ? ' dir="rtl"' : ""}>${esc(s)}</bdi>`, I = g.i || [], many = g.k === "bars" && I.length > 2;
-  const chart = g.k === "bars" ? `<span class="gb">${I.map((i, n) => `<span class="${n === I.length - 1 ? "hot" : ""}"><small>${num(i.l)}</small><i style="width:${Math.max(4, i.p * .44)}%"></i><b>${num(i.v)}</b></span>`).join("")}</span>`
-    : g.k === "flow" ? `<span class="gf">${I.map(i => `<span><b>${num(i.l)}</b>${i.v ? `<small>${num(i.v)}</small>` : ""}</span>`).join('<em aria-hidden="true">←</em>')}</span>`
-    : g.k === "steps" ? `<span class="gt">${I.map(i => `<span><b>${num(i.l)}</b><small>${num(i.v)}</small></span>`).join("")}</span>`
-    : g.k === "share" ? `<svg class="gr" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="39"/><circle class="v" cx="50" cy="50" r="39" pathLength="100" stroke-dasharray="${g.p} 100"/></svg>` : "";
-  return `<span class="apic gx k-${esc(k)} g-${esc(g.k)}${many ? " many" : ""}" role="img" aria-label="${esc(gfxAlt(g) || "איור לכתבה")}">${scn(g.s)}<span class="gm">${g.t ? `<span class="gh">${esc(g.t)}</span>` : ""}${g.x && !many ? `<strong>${num(g.x)}</strong>` : ""}${chart}</span></span>`;
+  const n = (g.i || []).length;
+  return `<span class="apic gx k-${esc(k)}" aria-hidden="true"><svg class="gf" viewBox="0 0 320 180"><path class="gg" d="M0 36H320M0 72H320M0 108H320M0 144H320M40 0V180M80 0V180M120 0V180M160 0V180M200 0V180M240 0V180M280 0V180"/>${(GDRAW[g.k] || GDRAW.scene)(g)}</svg>${scn(g.s)}</span>`;
 }
 const artPic = (a, eager) => a.g && a.g.s ? gfx(a.g, a.k) : `<span class="apic k-${esc(a.k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[a.k]||DESK_IC.money}</svg>${a.img?`<img src="${esc(a.img.u)}" alt="" ${eager?"":'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`;
 const artBy = a => `<span class="aby">${((P.news || EMBED || {}).desks || {})[a.k] ? `<img class="abi" src="${esc((P.news || EMBED).desks[a.k])}" alt="">` : ""}<b>${esc(a.w)}</b><i>כתב AI</i><span>${esc(a.b)}</span></span>`;
@@ -3201,7 +3219,7 @@ async function articleSheet(id){
   else dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2 style="direction:rtl">כתבה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}${a.ed ? ` · תוקנה ${newsTime(a.ed)}` : ""}</div></div></div>
     <article class="artp">${artPic(a, true)}
-      ${a.g?'<div class="cred">גרפיקה: Lord’s Alerts. המספרים מתוך הכתבה.</div>':""}${a.img && !a.g?`<div class="cred">צילום להמחשה: ${esc(a.img.by)}, <a href="${esc(webUrl(a.img.p))}" target="_blank" rel="noopener">${esc(a.img.lic)}</a></div>`:""}
+      ${a.g?'<div class="cred">גרפיקה: Lord’s Alerts</div>':""}${a.img && !a.g?`<div class="cred">צילום להמחשה: ${esc(a.img.by)}, <a href="${esc(webUrl(a.img.p))}" target="_blank" rel="noopener">${esc(a.img.lic)}</a></div>`:""}
       <h1>${esc(a.h)}</h1>${artBy(a)}
       <p class="lead">${link(a.lead)}</p>${a.cr?`<p class="srcl"><b>מקור:</b> ${srcLine(a.cr)}</p>`:""}
       ${[0,1,2].map(i => F.slice(i*third, (i+1)*third).join(" ")).filter(Boolean).map(t => `<p>${link(t)}</p>`).join("")}

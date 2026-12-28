@@ -8,20 +8,22 @@ from quantbot.monitor import graphics as G, writers as W
 from quantbot.monitor.db import MonitorStore
 
 TEXT = "המכס על רכב קנדי הוא 25%. טראמפ מאיים להעלות אותו ל-50% ב-1 בינואר 2027. ההכנסות היו 1.5 מיליארד דולר מול 900 מיליון דולר."
-spec = lambda **k: {"scene": "car", "kind": "bars", "title": "המכס על רכב קנדי", "big": "50%", "items": [{"label": "היום", "value": "25%"}, {"label": "לפי האיום", "value": "50%"}], **k}  # noqa: E731
+spec = lambda **k: {"scene": "car", "more": ["gate", "car", "logo"], "kind": "bars", "big": "50%", "sequence": True, "items": [{"icon": "car", "value": "25%"}, {"icon": "gate", "value": "50%"}], **k}  # noqa: E731
+PLAIN = {"s": "car", "m": ["gate"], "k": "scene", "v": G.VERSION}
 
 
 class TestCheck(unittest.TestCase):
-    def test_bars_are_measured_by_the_code(self):
+    def test_columns_are_measured_by_the_code_and_have_no_words(self):
         g = G.check(spec(), TEXT)
-        self.assertEqual([i["p"] for i in g["i"]], [50.0, 100.0])
-        g = G.check(spec(big="", items=[{"label": "קודם", "value": "900 מיליון $"}, {"label": "עכשיו", "value": "1.5 מיליארד $"}]), TEXT)
-        self.assertEqual([i["p"] for i in g["i"]], [60.0, 100.0])
+        self.assertEqual([(i["v"], i["p"]) for i in g["i"]], [("25%", 50.0), ("50%", 100.0)])
+        g = G.check(spec(big="", items=[{"icon": "coins", "value": "900 מיליון דולר"}, {"icon": "coins", "value": "1.5 מיליארד $"}]), TEXT)
+        self.assertEqual([(i["v"], i["p"]) for i in g["i"]], [("$900M", 60.0), ("$1.5B", 100.0)])
+        self.assertNotRegex(json.dumps(g, ensure_ascii=False), "[א-ת]")
 
-    def test_only_the_drawing_is_left(self):
-        for bad in (spec(big="60%"), spec(title="הזדמנות ברכב"), spec(title="<b>25%"), spec(items=[{"label": "היום", "value": "25%"}]), spec(kind="pie"),
-                    spec(items=[{"label": "היום", "value": "25%"}, {"label": "הכנסות", "value": "1.5 מיליארד $"}]), spec(kind="share", big="1.5"), spec(kind="steps"), spec(kind="number", big="")):
-            self.assertEqual(G.check(bad, TEXT), {"s": "car", "k": "scene", "v": G.VERSION}, bad)
+    def test_only_the_drawings_are_left(self):
+        for bad in (spec(big="60%"), spec(big="הרבה"), spec(items=[{"icon": "car", "value": "25%"}]), spec(kind="pie"), spec(items=[{"icon": "car", "value": "25%"}, {"icon": "gate", "value": "עולה"}]),
+                    spec(items=[{"icon": "car", "value": "25%"}, {"icon": "coins", "value": "1.5 מיליארד $"}]), spec(kind="share", big="1.5"), spec(kind="steps"), spec(kind="number", big="")):
+            self.assertEqual(G.check(bad, TEXT), PLAIN, bad)
         self.assertIsNone(G.check(spec(scene="logo"), TEXT)); self.assertIsNone(G.check(None, TEXT))
 
     def test_share(self):
