@@ -347,6 +347,7 @@ def edits(cfg, store, rest=None, call=None, key: str | None = None, now: datetim
                 orig = store.rows("SELECT * FROM article_orig WHERE key=?", (row["key"],))[0]
                 out = json.loads(orig["body"])
             if out:
+                out.pop("g", None)                      # its graphic was made from the old text: a new one is drawn in this run
                 if e.get("patch") or e.get("redo"):
                     out["ed"] = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
                 store.db.execute("UPDATE articles SET headline=?, body=? WHERE key=?", (out["h"], json.dumps(out, ensure_ascii=False), row["key"]))
