@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 from . import community as CM
 
 log = logging.getLogger(__name__)
-DEFAULTS = {"briefs_live": False, "articles_day": 20, "events_day": 20, "brief_hours": 2, "paused": False}
+DEFAULTS = {"briefs_live": False, "articles_day": 50, "events_day": 40, "brief_hours": 2, "paused": False}
 WRITING = {"news", "writers", "events", "earn", "ai", "ratings"}      # the jobs that publish text: they rest while he pressed stop
 LIMITS = {"articles_day": (0, 60), "events_day": (0, 60), "brief_hours": (1, 9)}
 PRICE = {"sonnet": (2.0, 10.0), "haiku": (1.0, 5.0)}      # dollars per million tokens, in and out. An estimate: the bill is in the Console

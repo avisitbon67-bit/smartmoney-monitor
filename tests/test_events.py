@@ -87,6 +87,7 @@ class TestEvents(unittest.TestCase):
         with self.st.db as db:
             db.execute("UPDATE co_events SET status='drop', tries=3, done_at='2026-12-23T03:00:00Z' WHERE accession < '0000000001-26-000030'")
             db.execute("UPDATE co_events SET status='drop', tries=3, done_at='2026-12-22T21:00:00Z' WHERE accession = '0000000001-26-000059'")      # before it: stays
+        self.st.kv_set("settings", {"events_day": CE.PER_DAY})
         at, done = datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc), []
         for _ in range(12):
             CE.job_events(self.st, Client(), MonitorConfig(), write=lambda *a: {"show": False}, now=at)

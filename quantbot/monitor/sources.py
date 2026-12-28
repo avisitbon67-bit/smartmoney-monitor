@@ -19,9 +19,8 @@ HOSTS = ("sec.gov", "federalreserve.gov", "whitehouse.gov", "ftc.gov", "fda.gov"
 OWN = ("fact/", "op/")                                    # written from the owner's facts and opinions
 DAYS = 5                                                  # how old a filing or a release may be, in Wall Street's working days: nobody files on a holiday
 HIGH = 10                                                 # importance + how many will want to read (2-20): such a story is written at once
-GAP, QUIET = 40, 60                                       # minutes since the last article of any kind: then the next one in line is written, and later even above the daily number
-EXTRA, HOURS = 10, range(7, 24)                           # how many above it, and the hours in Israel in which the news must not stand still
-BIG_BUY = 500_000                                         # a company's insiders bought for this much on one filing day
+EVERY, HOURS = 28, range(7, 24)                           # a regular story every half hour, on top of the strong ones (the owner's rule, 28.12.2026): minutes since the last regular one, a little less because the bot runs every few minutes; and the hours in Israel
+BIG_BUY, BIG_SALE = 100_000, 5_000_000                    # a company's insiders bought or sold for this much on one filing day (a sale planned in advance is not a story)
 RUN, JUDGE = 2, 25                                        # articles in one bot run; subjects sorted in one call
 
 
@@ -107,29 +106,34 @@ def releases(store: MonitorStore, now: datetime, http) -> list[dict]:
 
 
 def insiders(store: MonitorStore, now: datetime) -> list[dict]:
-    """Open-market purchases by the companies' own people, from their Form 4 filings: one subject for a company and a day."""
+    """Open-market purchases and large sales by the companies' own people, from their Form 4 filings: one subject for a company and a day."""
     from .events import index_url
-    rows = store.rows("SELECT * FROM insider_txn WHERE code='P' AND acq_disp='A' AND filing_date >= ? AND value > 0 ORDER BY value DESC", (since(now).date().isoformat(),))
+    rows = store.rows("SELECT * FROM insider_txn WHERE (code='P' AND acq_disp='A' OR code='S' AND acq_disp='D' AND COALESCE(is_10b5_1, 0)=0) AND filing_date >= ? AND value > 0 ORDER BY value DESC",
+                      (since(now).date().isoformat(),))
     comp, days = {c["symbol"]: c for c in store.companies()}, {}
     for r in rows:
         if r["symbol"] in comp:
-            days.setdefault((r["symbol"], r["filing_date"]), []).append(r)
+            days.setdefault((r["symbol"], r["filing_date"], r["code"]), []).append(r)
     out = []
-    for (sym, day), L in days.items():
-        total, name = sum(r["value"] for r in L), comp[sym].get("title") or sym
-        if total < BIG_BUY:
+    for (sym, day, code), L in days.items():
+        total, name, buy = sum(r["value"] for r in L), comp[sym].get("title") or sym, code == "P"
+        if total < (BIG_BUY if buy else BIG_SALE):
             continue
-        lines = [f"{r['owner_name']} ({r['officer_title'] or ('דירקטור' if r['is_director'] else 'מחזיק מעל 10%' if r['is_ten_pct'] else 'בעל עניין')}): קנה בשוק הפתוח {r['shares']:,.0f} מניות במחיר {r['price']:,.2f} דולר, "
-                 f"סך הכול {r['value']:,.0f} דולר, בתאריך {r['txn_date']}." + (f" אחרי הקנייה הוא מחזיק {r['owned_after']:,.0f} מניות." if r["owned_after"] else "") for r in L[:8]]
-        out.append({"key": f"ins/{sym}-{day}", "title": f"{name} ({sym}): בעלי עניין קנו מניות של החברה ב-{total:,.0f} דולר", "text": "\n".join(lines), "day": day,
+        lines = [f"{r['owner_name']} ({r['officer_title'] or ('דירקטור' if r['is_director'] else 'מחזיק מעל 10%' if r['is_ten_pct'] else 'בעל עניין')}): {'קנה' if buy else 'מכר'} בשוק הפתוח {r['shares']:,.0f} מניות במחיר {r['price']:,.2f} דולר, "
+                 f"סך הכול {r['value']:,.0f} דולר, בתאריך {r['txn_date']}." + (f" אחרי העסקה הוא מחזיק {r['owned_after']:,.0f} מניות." if r["owned_after"] else "") for r in L[:8]]
+        out.append({"key": f"ins/{sym}-{day}" + ("" if buy else "-s"), "title": f"{name} ({sym}): בעלי עניין {'קנו' if buy else 'מכרו'} מניות של החברה ב-{total:,.0f} דולר", "text": "\n".join(lines), "day": day,
                     "url": index_url(L[0]["issuer_cik"], L[0]["accession"]), "src": "דיווח בעלי עניין ל-SEC", "sym": sym, "ready": True})
     return out
 
 
-def quiet(store: MonitorStore, now: datetime) -> float:
-    """Minutes since the last article, whoever wrote it."""
-    last = store.rows("SELECT MAX(created) m FROM articles WHERE tries=0")[0]["m"]
-    return (now - datetime.fromisoformat(last.replace("Z", "+00:00")[:19]).replace(tzinfo=timezone.utc)).total_seconds() / 60 if last else 1e6
+def owners(store: MonitorStore, now: datetime) -> list[dict]:
+    """Somebody new holds more than 5% of a company: the first filing of a 13D or a 13G, not its updates."""
+    names = {c["symbol"]: c.get("title") or c["symbol"] for c in store.companies()}
+    rows = store.rows("SELECT * FROM holders13 WHERE filing_date >= ? AND form NOT LIKE '%/A' AND holder IS NOT NULL AND pct >= 5 ORDER BY filing_date DESC", (since(now).date().isoformat(),))
+    return [{"key": "own/" + r["accession"], "title": f"{names[r['symbol']]} ({r['symbol']}): {r['holder']} מחזיק {r['pct']:g}% מהמניות", "day": r["filing_date"], "url": r["url"], "src": "דיווח מחזיקים ל-SEC", "sym": r["symbol"], "ready": True,
+             "text": f"{r['holder']} דיווח שהוא מחזיק {r['pct']:g}% ממניות {names[r['symbol']]}" + (f", {r['shares']:,.0f} מניות" if r["shares"] else "") + ". "
+                     + ("זה טופס 13D, של מחזיק שעשוי לנסות להשפיע על החברה." if "13D" in r["form"] else "זה טופס 13G, של מחזיק שמצהיר שההחזקה פסיבית.")}
+            for r in rows if r["symbol"] in names]
 
 
 def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, now: datetime | None = None) -> list[dict]:
@@ -139,7 +143,7 @@ def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, 
     now = now or datetime.now(timezone.utc)
     done = {r["key"]: r["tries"] for r in store.rows("SELECT key, tries FROM articles")}
     urls = {r["url"] for r in store.rows("SELECT url FROM articles WHERE url<>''")} | {t["url"] for t in (store.kv_get("radar", {}) or {}).get("write") or []}
-    L = [i for i in [*filings(store, now), *insiders(store, now), *releases(store, now, http)] if official(i["url"])
+    L = [i for i in [*filings(store, now), *insiders(store, now), *owners(store, now), *releases(store, now, http)] if official(i["url"])
          and (i["key"] not in done and i["url"] not in urls or 0 < done.get(i["key"], 0) < WR.TRIES)]
     marks = {k: v for k, v in (store.kv_get("official_desk", {}) or {}).items() if v["at"] > (now - timedelta(days=7)).isoformat()}
     new = [i for i in L if i["key"] not in marks][:JUDGE]
@@ -150,11 +154,13 @@ def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, 
         store.kv_set("official_desk", marks)
     score = lambda i: marks[i["key"]]["importance"] + marks[i["key"]]["viral"]  # noqa: E731
     L = sorted((i for i in L if i["key"] in marks and not marks[i["key"]]["duplicate"]), key=score, reverse=True)
-    # a strong story is written at once. The others are spread over the day, one whenever the news stood still: never all of them in the morning and none in the evening
-    strong = [i for i in L if score(i) >= HIGH]
-    ready = strong or (L[:1] if quiet(store, now) >= GAP and now.astimezone(WR.IL).hour in HOURS else [])
+    # a strong story is written at once. On top of it, one regular story every half hour: the strong ones do not take its turn
+    strong, regular = [i for i in L if score(i) >= HIGH], [i for i in L if score(i) < HIGH]
+    mine = [r["created"] for r in store.rows("SELECT key, created FROM articles WHERE tries=0 AND web=1") if r["key"] in marks and marks[r["key"]]["importance"] + marks[r["key"]]["viral"] < HIGH]
+    due = not mine or (now - datetime.fromisoformat(max(mine)[:19]).replace(tzinfo=timezone.utc)).total_seconds() >= EVERY * 60
+    ready = (regular[:1] if due and now.astimezone(WR.IL).hour in HOURS else []) + strong[:RUN]
     out = []
-    for i in ready[:min(limit, RUN)]:
+    for i in ready[:limit]:
         text = i["text"]
         if i.get("filing") and client is not None:
             from .events import filing_text
@@ -168,5 +174,5 @@ def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, 
         out.append({"key": i["key"], "title": i["title"], "text": ("נתונים מהאפליקציה:\n" + "\n".join(figures) + "\n\n" if figures else "") + dated(text, i["day"]), "url": i["url"], "link": "",
                     "web": 1, "src": i["src"], "country": "", "fact": True, "long": len(text) > 700, "desk": marks[i["key"]]})
     if new or out:
-        print(f"sources: {len(new)} new subjects sorted, {len(L)} waiting for an article, {len(out)} written now", flush=True)
+        print(f"sources: {len(new)} new subjects sorted, {len(L)} waiting for an article ({len(strong)} strong), {len(out)} written now", flush=True)
     return out

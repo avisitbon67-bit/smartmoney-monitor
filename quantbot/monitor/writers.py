@@ -36,8 +36,8 @@ from .db import MonitorStore, now_utc
 IL = ZoneInfo("Asia/Jerusalem")
 WRITE_MODEL = os.environ.get("WRITERS_MODEL") or "claude-sonnet-5-5"     # the articles
 DESK_MODEL = "claude-haiku-5-5"                                          # sorting stories, choosing a picture, fallback
-ALL_DAY = 20                                        # articles from official sources per Israel day (since 23.12.2026, to save API credits)
-EARLY_DAY, EARLY_TO = 12, 15                        # at most this many of them before 15:00, so some are left for Wall Street's hours
+ALL_DAY = 50                                        # the ceiling of articles from official sources per Israel day: one every half hour from 07:00 to midnight, and the strong ones
+EARLY_DAY, EARLY_TO = 30, 15                        # at most this many of them before 15:00, so some are left for Wall Street's hours
 PER_RUN = 6                                         # at most this many articles in one bot run
 TRIES = 3
 MIN_SENT, MAX_SENT = 8, 10
@@ -549,8 +549,6 @@ def job_writers(store: MonitorStore, cfg=None, http=_http, call=ask, now: dateti
     n_own = store.db.execute("SELECT COUNT(*) FROM articles WHERE day=? AND tries=0 AND web=2", (day,)).fetchone()[0]
     items = FX.waiting(store, now, min(PER_RUN, FX.FACT_DAY - n_own))
     room = min(room, PER_RUN - len(items))
-    if room <= 0 < all_day and len(items) < PER_RUN and n_all < all_day + sources.EXTRA and il.hour in sources.HOURS and sources.quiet(store, now) >= sources.QUIET:
-        room = 1                                        # an hour without a story: one more, also above the daily number
     if room > 0:                                        # then subjects the finance sites talk about that have an official source, then the rest of the official ones
         hot_now = radar.waiting(store, room)
         items += hot_now + sources.waiting(store, room - len(hot_now), key, call, http, client, now)

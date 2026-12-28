@@ -1888,7 +1888,7 @@ async function adLoad(){
     AD[k] = k === "set" ? Object.fromEntries(data.map(x => [x.key, x.value])) : k === "hid" ? new Set(data.map(x => x.key)) : k === "eds" ? Object.fromEntries(data.map(x => [x.key, x])) : data; });
 }
 const adP = () => P.admin || (EMBED && EMBED.admin) || {};
-const adNow = () => ({briefs_live:false, articles_day:20, events_day:20, brief_hours:2, paused:false, ...(adP().settings || {}), ...(AD.set || {})});
+const adNow = () => ({briefs_live:false, articles_day:50, events_day:40, brief_hours:2, paused:false, ...(adP().settings || {}), ...(AD.set || {})});
 const adTile = (n, l, x) => `<div class="adt"><b class="num">${n}</b><span>${l}</span>${x ? `<small>${x}</small>` : ""}</div>`;
 const adOff = () => AD.busy ? "disabled" : "";
 const adFld = (scope, k, l, v, o = {}) => `<label class="fxl">${l}${o.rows ? `<textarea data-${scope}="${k}" rows="${o.rows}" maxlength="${o.max || 900}" placeholder="${esc(o.ph || "")}">${esc(v || "")}</textarea>` : `<input data-${scope}="${k}" type="${o.type || "text"}" ${o.type === "number" ? 'inputmode="numeric"' : ""} maxlength="${o.max || 110}" value="${esc(v == null ? "" : v)}" placeholder="${esc(o.ph || "")}" ${o.x || ""}>`}</label>`;

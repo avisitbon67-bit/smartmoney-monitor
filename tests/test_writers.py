@@ -134,7 +134,7 @@ class TestJob(unittest.TestCase):
                            (key, web, url, tries, json.dumps({"h": "ישן", "lead": "ל", "facts": ["א"] * 8, "at": "", "angle": "", "market": "", "st": [], "bw": "", "bs": [], "ag": ""})))
 
     def test_only_what_is_worth_it_and_each_is_sorted_once(self):
-        self.assertEqual(self.run_at(AT6), 1)                                 # the big one; the dull one waits for a quiet moment
+        self.assertEqual(self.run_at(AT6), 1)                                 # 06:00: only the big one; the regular ones start at 07:00
         self.assertEqual(self.run_at(AT6.replace(minute=6)), 0)
         self.assertEqual(self.sorted, [3])
         x = next(x for x in T.build_news_part(self.st)["news"] if x["id"] == "sec/0000")
@@ -152,30 +152,23 @@ class TestJob(unittest.TestCase):
         self.assertEqual(T.build_news_part(self.st)["news"], [])
 
     def test_the_daily_limit(self):
-        for n in range(12):
+        for n in range(30):
             self.old(f"sec/x{n}", 1, "https://www.sec.gov/x")
         self.st.db.execute("UPDATE articles SET day='2026-12-21'")
-        self.assertEqual(self.run_at(AT6), 0)                                 # 12 before 15:00
-        self.st.kv_set("releases2", {"hour": "2026-12-21T17", "items": []})
-        self.assertEqual(self.run_at(AT6.replace(hour=17)), 1)                # and more for Wall Street's hours
-
-    def test_the_news_never_stands_still(self):
-        go = lambda minute, hour=10: [i["key"] for i in SO.waiting(self.st, 5, "k", self.call, self.http, None, AT6.replace(hour=hour, minute=minute))]  # noqa: E731
         with mock.patch.object(SO, "releases", lambda *a: []):
-            self.assertEqual(go(0), ["sec/0000"])                              # the strong one at once, alone
-            self.old("sec/0000", 1, "https://www.sec.gov/Archives/0")
+            self.assertEqual(self.run_at(AT6), 0)                             # 30 before 15:00
+            self.assertEqual(self.run_at(AT6.replace(hour=17)), 2)            # and more for Wall Street's hours
+
+    def test_a_regular_story_every_half_hour_on_top_of_the_strong_ones(self):
+        go = lambda hour, minute: [i["key"] for i in SO.waiting(self.st, 5, "k", self.call, self.http, None, AT6.replace(hour=hour, minute=minute))]  # noqa: E731
+        with mock.patch.object(SO, "releases", lambda *a: []):
+            self.assertEqual(go(10, 0), ["sec/0001", "sec/0000"])              # the regular one and the strong one together
+            self.old("sec/0001", 1, "https://www.sec.gov/Archives/1")
             self.st.db.execute("UPDATE articles SET created=?", (AT6.replace(hour=10).isoformat(),))
-            self.assertEqual(go(20), [])                                       # 20 minutes later the dull one still waits
-            self.assertEqual(go(45), ["sec/0001"])                             # 45 minutes without a story: its turn
-            self.assertEqual(go(45, 23), [])                                   # not in the middle of the night
-
-    def test_an_hour_without_news_goes_above_the_daily_number(self):
-        for n in range(20):
-            self.old(f"sec/x{n}", 1, "https://www.sec.gov/x")
-        self.st.db.execute("UPDATE articles SET day='2026-12-21', created='2026-12-21T16:00:00'")
-        with mock.patch.object(SO, "releases", lambda *a: []):
-            self.assertEqual(self.run_at(AT6.replace(hour=16, minute=30)), 0)
-            self.assertEqual(self.run_at(AT6.replace(hour=17, minute=5)), 1)
+            self.st.db.execute("INSERT INTO co_events (accession, symbol, cik, filed, items, doc, status, t, x, url) VALUES ('0009','MU',1,'2026-12-20','8.01','d.htm','show','small two','x','https://www.sec.gov/Archives/9')")
+            self.assertEqual(go(10, 15), ["sec/0000"])                         # a strong one never waits
+            self.assertEqual(go(10, 30), ["sec/0009", "sec/0000"])             # half an hour later: the next regular one, whatever else was written
+            self.assertEqual(go(23, 30), ["sec/0000"])                         # not in the middle of the night
 
     def test_big_insider_purchases(self):
         self.st.db.execute("INSERT INTO companies (symbol, sector, cik, title) VALUES ('MU', 'x', 723125, 'Micron')")
@@ -183,6 +176,8 @@ class TestJob(unittest.TestCase):
         self.st.db.execute(q, ("0000723125-26-000001", "P", 6000, 100, 600000)); self.st.db.execute(q, ("0000723125-26-000002", "A", 9000, 0, 0))
         x = SO.insiders(self.st, AT6)
         self.assertEqual([(i["key"], SO.official(i["url"])) for i in x], [("ins/MU-2026-12-18", True)])
+        self.st.db.execute("INSERT INTO holders13 VALUES ('0001', 'MU', 'SCHEDULE 13D', '2026-12-18', 'Fund X', 6.2, 1000000, 'https://www.sec.gov/a'), ('0002', 'MU', 'SCHEDULE 13G/A', '2026-12-18', 'Fund Y', 7, 1, 'https://www.sec.gov/b')")
+        self.assertEqual([i["key"] for i in SO.owners(self.st, AT6)], ["own/0001"])
         self.assertIn("600,000", x[0]["text"])
 
     def test_a_long_weekend_does_not_empty_the_news(self):

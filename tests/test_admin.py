@@ -29,9 +29,9 @@ class Rest:
 class TestAdmin(unittest.TestCase):
     def test_switches(self):
         st = MonitorStore(":memory:")
-        self.assertEqual((A.setting(st, "briefs_live"), A.setting(st, "articles_day")), (False, 20))
+        self.assertEqual((A.setting(st, "briefs_live"), A.setting(st, "articles_day")), (False, 50))
         rows = [{"key": "briefs_live", "value": True}, {"key": "articles_day", "value": 900}, {"key": "telegram", "value": "no"}, {"key": "x", "value": 1}]
-        self.assertEqual(A.load(CFG, st, Rest(admin_settings=rows, hidden_articles=[{"key": "a/1"}])), {"briefs_live": True, "articles_day": 60, "events_day": 20, "brief_hours": 2, "paused": False})
+        self.assertEqual(A.load(CFG, st, Rest(admin_settings=rows, hidden_articles=[{"key": "a/1"}])), {"briefs_live": True, "articles_day": 60, "events_day": 40, "brief_hours": 2, "paused": False})
         self.assertEqual(A.hidden(st), {"a/1"})
 
     def test_hidden_articles(self):
