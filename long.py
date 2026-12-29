@@ -99,7 +99,7 @@ def report(t0, t1):
         bad = []
         for a, b in gaps:
             yc, ym = moves(R["Y"][s], a, b); sc, sm = moves(R["S"][s], a, b)
-            if yc >= 2 or (sc >= 2 and sm >= .05): bad.append((a, b, yc, ym, sc, sm))
+            if (yc >= 2 and ym >= .05) or (sc >= 2 and sm >= .05): bad.append((a, b, yc, ym, sc, sm))
         g = tot.setdefault(GROUP[s], [0, 0, 0.0]); g[0] += 1; g[1] += bool(bad); g[2] += sum(b - a for a, b, *_ in bad)
         gridgap = far(s, t0, t1)
         say(f"{s:5} {GROUP[s]:6} | updates T {len(v)} Y {len(R['Y'][s])} S {len(R['S'][s])} | T sec between: median {st.median(d):.1f} longest {max(d):.0f} | quiet over {GAP}s: {len(gaps)}, of them the market moved: {len(bad)}, minutes {sum(b - a for a, b, *_ in bad) / 60:.0f} | gap to Yahoo % median {gridgap[0]} p95 {gridgap[1]}")
