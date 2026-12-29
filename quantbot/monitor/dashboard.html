@@ -2337,12 +2337,22 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-hf]"
 const FAMOUS = [["NVDA","אנבידיה"],["TSLA","טסלה"],["AAPL","אפל"],["PLTR","פלנטיר"],["META","מטא"],["AMZN","אמזון"],["GOOGL","גוגל"],["MSFT","מיקרוסופט"],["AMD","AMD"],["HOOD","רובינהוד"],["COIN","קוינבייס"],["NFLX","נטפליקס"]];
 const famous = (n = 12) => `<div class="fam">${FAMOUS.filter(([s]) => D.companies[s] && !inWL(s)).slice(0, n).map(([s, he]) => { const [p, ch] = quoteOf(s);
   return `<button data-wstar="${s}" aria-label="הוספת ${he} לתיק"><span class="pl" aria-hidden="true">+</span><b>${he}</b><small>${s}${p != null ? ` · <span class="num ${cls(ch)}">${pct(ch)}</span>` : ""}</small></button>`; }).join("")}</div>`;
-function homeStocks(){
+/* a stock outside full tracking has its price and name in two separate files. The home screen is drawn at once and
+   these rows are filled when the files arrive; a file that failed is asked for again the next time the screen is drawn */
+let hsBusy = false;
+async function homeLite(){
+  if (hsBusy || (P.wpx && SRCH && SRCH.length)) return;
+  hsBusy = true;
+  try { await Promise.all([part("wpx"), loadSearch()]); if (SRCH && !SRCH.length) SRCH = null; } catch(e) {} finally { hsBusy = false; }
+  const n = document.querySelector(".hstocks"); if (n && tab === "overview") n.outerHTML = homeStocks(true);
+}
+function homeStocks(filled){
   const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>המניות שלי${WL.length ? `<span class="r">${WL.length} מניות</span>` : ""}</div>`;
   if (!WL.length) return `<section class="sec" aria-label="המניות שלי">${head}<p class="hint">בחרו מניה בלחיצה, והיא תופיע כאן.</p>${famous(6)}<button class="more" data-tab="watch">לכל המניות המוכרות ←</button></section>`;
+  if (!filled && WL.slice(0, 4).some(s => !D.companies[s])) homeLite();
   const rows = WL.slice(0, 4).map(s => { const c = D.companies[s], [p, ch] = quoteOf(s);
-    return `<div class="row" ${c ? `data-sym="${esc(s)}" data-wfull="1"` : `data-wlite="${esc(s)}"`}><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(c ? c.title : "")}</div></div><div class="v"><div class="a num">${p != null ? px2(p) : "–"}</div><div class="b num ${cls(ch)}">${pct(ch)}</div></div></div>`; }).join("");
-  return `<section class="sec" aria-label="המניות שלי">${head}<div class="list">${rows}</div><button class="more" data-tab="watch">לתיק שלי ←</button></section>`;
+    return `<div class="row" ${c ? `data-sym="${esc(s)}" data-wfull="1"` : `data-wlite="${esc(s)}"`}><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(c ? c.title : wideName(s).n)}</div></div><div class="v"><div class="a num">${p != null ? px2(p) : "–"}</div><div class="b num ${cls(ch)}">${pct(ch)}</div></div></div>`; }).join("");
+  return `<section class="sec hstocks" aria-label="המניות שלי">${head}<div class="list">${rows}</div><button class="more" data-tab="watch">לתיק שלי ←</button></section>`;
 }
 const WHAT_13F = `<details class="what"><summary>מה זה?</summary><p>קרן גדולה בארה״ב חייבת לדווח פעם ברבעון אילו מניות היא מחזיקה. הדיווח מתפרסם עד 45 יום אחרי סוף הרבעון, ולכן הוא מראה מה היה, ולא בהכרח מה הקרן מחזיקה היום. השם הרשמי: טופס 13F.</p></details>`;
 function smartHome(){
