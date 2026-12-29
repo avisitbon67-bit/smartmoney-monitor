@@ -54,7 +54,7 @@ class TestMake(unittest.TestCase):
         ok, no = {"wrong": []}, {"wrong": ["הפוך"]}
         self.assertEqual(self.run_(spec(), ok)[0]["c"], "SEC")
         self.assertEqual(self.run_(spec(), no, ok)[0]["t"], spec()["title"])            # the better model had no objection
-        self.assertEqual(self.run_(spec(), no, no, spec(), no, no), (PLAIN, []))
+        self.assertEqual(self.run_(*[spec(), no, no] * 3), (PLAIN, []))
         self.assertEqual(self.run_(spec(big="99%"), spec(), ok)[0]["n"], "באסיפת 2027")
         self.assertIsNone(self.run_(spec(), None)[0])
 
@@ -68,7 +68,7 @@ class TestJob(unittest.TestCase):
         calls = []
         def call(prompt, tool, key, model):
             calls.append(1)
-            return None if len(calls) <= 2 else spec() if tool is G.TOOL else {"wrong": []}
+            return None if len(calls) <= 3 else spec() if tool is G.TOOL else {"wrong": []}
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
             self.assertEqual([G.job_graphics(st, call) for _ in range(3)], [2, 1, 0])
         a = json.loads(st.rows("SELECT body FROM articles WHERE key='fact/0.0'")[0]["body"])
