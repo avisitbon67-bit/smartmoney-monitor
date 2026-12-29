@@ -405,6 +405,13 @@ class TestCloud(unittest.TestCase):
         self.store.close()
         self.tmp.cleanup()
 
+    def test_cloud_run_after_a_job_was_taken_out(self):
+        from datetime import datetime, timezone
+        from quantbot.monitor.cli import cloud_run
+        self.store.kv_set("cloud_last_run", {"ratings": "2026-12-22T14:00:00+00:00"})
+        cloud_run(self.cfg, self.store, self.sched, now=datetime(2026, 12, 22, 15, 0, tzinfo=timezone.utc))
+        self.assertNotIn("ratings", self.store.kv_get("cloud_next_run"))
+
     def test_cloud_run_respects_intervals(self):
         from datetime import datetime, timezone
         from quantbot.monitor.cli import cloud_run

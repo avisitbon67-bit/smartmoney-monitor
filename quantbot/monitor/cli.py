@@ -222,7 +222,7 @@ def cloud_run(cfg, store, sched, now=None, force: set[str] | None = None) -> lis
     from datetime import datetime, timedelta, timezone
 
     now = now or datetime.now(timezone.utc)
-    last = store.kv_get("cloud_last_run", {})
+    last = {j: t for j, t in (store.kv_get("cloud_last_run", {}) or {}).items() if j in JOBS}      # a job that was taken out leaves its last run behind
     ran = []
     for job in JOBS:
         prev = last.get(job)
