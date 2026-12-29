@@ -98,6 +98,13 @@ class TestPortfolio(unittest.TestCase):
 
 
 class TestHelpers(unittest.TestCase):
+    def test_the_explained_weights_are_the_real_ones(self):
+        from pathlib import Path
+        from quantbot.monitor.scoring import WEIGHTS
+        page = Path(ideas.__file__).with_name("dashboard.html").read_text(encoding="utf-8")
+        for k, he in {"insider": "בעלי עניין", "technical": "טכני", "fundamental": "פונדמנטלי", "options": "אופציות חריגות", "institutional": "קרנות"}.items():
+            self.assertIn(f"<b>{he}, {WEIGHTS[k]:.0%}:</b>", page)
+
     def test_tags_side(self):
         p = {"insider": 0.6, "institutional": -0.5, "technical": 0.1}
         self.assertEqual(ideas.tags_of(p, "buy"), ["בעלי עניין קונים"])

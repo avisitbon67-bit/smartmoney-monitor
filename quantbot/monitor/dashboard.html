@@ -1574,9 +1574,18 @@ function overview(){
       <section class="sec"><div class="sech">הכי חיוביים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(0,8).map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
       <section class="sec"><div class="sech">הכי שליליים<span class="r">ציון משולב</span></div><div class="list">${ranked.slice(-8).reverse().map(rrow).join("")||'<div class="empty">אין נתונים</div>'}</div></section>
     </div>
-    <div class="scorenote"><b>מה זה הציון המשולב?</b> שקלול של בעלי עניין (30%), טכני (25%), פונדמנטלי (25%), אופציות (10%) ודיווחי קרנות (10%). זה כלי מיון, לא המלצה. המשקלות עוד לא הוכחו, ראו "ביצועים".</div>`)}
+    <div class="scorenote">${scoreHow()}</div>`)}
     ${fold("ht", "מפת חום", "כל המניות במבט אחד", () => `<section class="sec"><div class="sech">מפת חום<span class="r">${sector==="all"?"15 הגדולות בכל סקטור · ":""}<button class="lnk ${heatBy==="chg"?"on":""}" data-heat="chg">שינוי יומי</button> · <button class="lnk ${heatBy==="score"?"on":""}" data-heat="score">ציון משולב</button></span></div>${heat()}</section>`)}`;
 }
+/* how the combined score is made. The weights are WEIGHTS in scoring.py: a change there is a change here (tests/test_ai_ideas.py checks) */
+const scoreHow = () => `<details class="aihow"><summary>איך מחושב הציון המשולב?</summary>
+    <p style="margin:4px 0">ממוצע משוקלל של 5 ציונים. כל אחד נע בין <span dir="ltr">-1</span> (שלילי) ל-<span dir="ltr">+1</span> (חיובי):</p><ul>
+      <li><b>בעלי עניין, 30%:</b> קניות ומכירות של מנהלים, דירקטורים ובעלי מניות גדולים ב-45 הימים האחרונים, לפי הסכום, התפקיד, מספר הקונים והזמן שעבר. מכירה נחשבת פחות מקנייה.</li>
+      <li><b>טכני, 25%:</b> המגמה לפי הממוצעים הנעים, והתשואה ב-3 חודשים מול הסקטור.</li>
+      <li><b>פונדמנטלי, 25%:</b> צמיחה בהכנסות, שינוי ברווחיות, תזרים, חוב, שינוי במספר המניות, ומכפיל הרווח מול העבר של החברה.</li>
+      <li><b>אופציות חריגות, 10%:</b> הכיוון המשוער של העסקאות החריגות. עסקה שאומתה למחרת נחשבת יותר.</li>
+      <li><b>קרנות, 10%:</b> כמה קרנות הגדילו או פתחו החזקה, מול כמה הקטינו או יצאו, לפי הדיווח הרבעוני שלהן.</li></ul>
+    <p style="margin:6px 0 0">נתון שחסר לא נספר, והמשקל שלו מתחלק בין השאר. לכן ציון יכול להתבסס על מעט נתונים. המשקלים נקבעו לפי שיקול דעת, ולא הוכח שציון גבוה מנבא עלייה. זה כלי מיון, לא המלצה לקנות או למכור.</p></details>`;
 /* smart money: two 3D bars, height = value / max(values); values always shown as text */
 /* bulls vs bears in the unusual options flow: premium on flagged calls vs puts, drawn like the smart-money bars;
    follows the sector chosen in the top chips */
@@ -3507,7 +3516,7 @@ function aiView(){
   if (!aiScr && SC.length) aiScr = SC[0].k;
   const scCard = SC.length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.tech}</svg>סריקות מוכנות<span class="r">החליקו ←</span></div>
     <div class="aiscr">${SC.map(s => `<div><h4>${esc(s.t)}</h4><p>${esc(s.d)}</p><div class="list">${(s.rows||[]).slice(0, full ? 5 : 2).map(r => `<div class="row" data-sym="${esc(r.s)}"><div class="nm"><div class="t">${esc(r.s)}</div><div class="s">${nm(r.s)}</div></div><div class="v"><div class="a">${aiVal(s.f, r.v)}</div></div></div>`).join("") || '<div class="empty" style="padding:10px 0">אין כרגע מניות שעומדות בתנאים</div>'}</div>
-      ${!full && s.n > 2 ? aiLock(`עוד ${s.n - 2} מניות`) : full && s.n > 5 ? `<div class="note" style="padding:6px 0 8px">${s.n} מניות עומדות בתנאים</div>` : ""}</div>`).join("")}</div></section>` : "";
+      ${!full && s.n > 2 ? aiLock(`עוד ${s.n - 2} מניות`) : full && s.n > 5 ? `<div class="note" style="padding:6px 0 8px">${s.n} מניות עומדות בתנאים</div>` : ""}</div>`).join("")}</div>${scoreHow()}</section>` : "";
   const now = Date.now(), wk = now + 7*864e5;
   const ev = ((D.econ||{}).events||[]).filter(e => (e.imp === "high" || e.imp === "medium") && Date.parse(e.t) > now && Date.parse(e.t) < wk)
     .map(e => ({t: Date.parse(e.t), html: `<button data-tab="econ"><span class="k e">כלכלי</span><small>${new Date(e.t).toLocaleString("he-IL",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Jerusalem"})}</small><b>${impBars(e.imp)}${esc(e.he||e.en)}</b></button>`}))
@@ -4535,7 +4544,7 @@ async function spMore(sym){
       const sc = D.scores[sym] || {}, t = (D.tech||{})[sym] || {}, f = (D.fundamentals||{})[sym] || {}, o = (D.options||[]).find(x => x.symbol === sym), med = (D.sector_medians||{})[c.sector] || {};
       const bd = [["insider","בעלי עניין"],["technical","טכני"],["fundamental","פונדמנטלי"],["options","אופציות"],["institutional","קרנות"]]
         .map(([k,l])=>`<div><span>${l}</span>${sbar(sc[k],200)}<span class="num ${cls(sc[k])}">${sc[k]==null?"–":sc[k].toFixed(2)}</span></div>`).join("");
-      out.unshift(spSec(`ציון משולב <span class="num ${cls(sc.total)}" style="margin-inline-start:6px">${sc.total==null?"–":(sc.total>0?"+":"")+sc.total.toFixed(2)}</span>`, `<div class="bd">${bd}</div>`));
+      out.unshift(spSec(`ציון משולב <span class="num ${cls(sc.total)}" style="margin-inline-start:6px">${sc.total==null?"–":(sc.total>0?"+":"")+sc.total.toFixed(2)}</span>`, `<div class="bd">${bd}</div>${scoreHow()}`));
       const F = pn ? (pn.funds||[]).filter(x => x.symbol === sym && x.kind !== "hold" && x.kind !== "first_report") : [], H = pn ? (pn.holders||[]).filter(h => h.symbol === sym) : [];
       const B = pn && pn.breadth ? pn.breadth[sym] || {} : null;
       const up = B ? (B.new||0)+(B.add||0) : F.filter(x => x.kind === "new" || x.kind === "add").length, dn = B ? (B.trim||0)+(B.exit||0) : F.filter(x => x.kind === "trim" || x.kind === "exit").length;
