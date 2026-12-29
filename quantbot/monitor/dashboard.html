@@ -1801,9 +1801,9 @@ function rdView(){
   const L = rdAsks(); if (!L.length) return "";
   return `<section class="sec fx"><div class="sech">מחכים לעובדות שלך<span class="r num">${L.length}</span></div>
     <p class="mbs">על זה כותבים עכשיו באתרי הכלכלה, ולא מצאנו לזה מקור רשמי. הנושא לקוח מכותרות ועוד לא נבדק.</p>
-    ${L.map(t => `<div class="fxr rd"><h3>${esc(t.title)}</h3><div class="fxm">${t.sym ? `<button class="ntk" data-full="${esc(t.sym)}">${esc(t.sym)}</button>` : ""}<span>${t.n} אתרים</span><span class="num">${newsTime(t.at)}</span></div>
+    ${L.map(t => `<div class="fxr rd"><h3>${esc(t.title)}</h3><div class="fxm">${t.sym ? `<button class="ntk" data-full="${esc(t.sym)}">${esc(t.sym)}</button>` : ""}<span>${t.n > 1 ? t.n + " אתרים" : "אתר אחד"}</span><span class="num">${newsTime(t.at)}</span></div>
       ${(t.ask || []).length ? `<ul>${t.ask.map(q => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
-      <div class="fxm">לקריאה: ${(t.links || []).map(l => webUrl(l.u) === "#" ? "" : `<a href="${esc(webUrl(l.u))}" target="_blank" rel="noopener"><bdi>${esc(l.s)}</bdi> ↗</a>`).join("")}</div>
+      ${(t.links || []).length ? `<div class="fxm">לקריאה: ${t.links.map(l => webUrl(l.u) === "#" ? "" : `<a href="${esc(webUrl(l.u))}" target="_blank" rel="noopener"><bdi>${esc(l.s)}</bdi> ↗</a>`).join("")}</div>` : ""}
       <label class="fxl">מה קרה, במילים שלך<textarea data-rd="${t.id}" rows="3" maxlength="40000">${esc((FX.rd || {})[t.id] || "")}</textarea></label>
       <div class="rdb"><button class="fxb" data-rdsend="${t.id}">שליחה לכתבים</button><button class="fxb g" data-rdskip="${t.id}">לא מעניין</button></div><div class="edmsg" role="status">${esc((FX.rdm || {})[t.id] || "")}</div></div>`).join("")}
     <p class="mbs">איתור הנושאים: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">The GDELT Project</a></p></section>`;

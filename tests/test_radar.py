@@ -37,12 +37,19 @@ def packed(rows, junk=""):
     return gzip.compress(("\n".join(json.dumps(r) for r in rows) + "\n" + junk).encode())
 
 
-def desk(*topics, seen=None):
+def desk(*topics, seen=None, fit=None):
     def call(prompt, tool, key, model, *a):
+        if tool is R.FIT:
+            return {"fit": list(range(len(topics))) if fit is None else fit}
         if seen is not None:
             seen.append(prompt)
-        n = {k: i for i, k in ((int(x.split("]")[0]), x.split("] ")[1].split(" (")[0]) for x in prompt.split("\n[")[1:] if "אתרים)" in x.split("\n")[0])}
-        return {"topics": [{"title": "נושא", "ask": ["מה קרה?"], "official": -1, "duplicate": False, "hot": 8, **t, "g": n.get(t["g"], 99)} for t in topics]}
+        n, k = {}, ""
+        for x in prompt.split("הכותרות:\n")[1].split("\nמקורות")[0].splitlines():
+            if x.startswith("  ["):
+                n.setdefault(k, []).append(int(x[3:].split("]")[0]))
+            else:
+                k = x.split(" (")[0]
+        return {"topics": [{"title": "נושא", "ask": ["מה קרה?"], "official": -1, "duplicate": False, "hot": 8, "heads": sum((n.get(g, [99]) for g in t["g"].split("+")), []), **t} for t in topics]}
     return call
 
 
@@ -97,6 +104,23 @@ class TestRadar(unittest.TestCase):
         W.ensure_schema(st)
         st.db.execute("INSERT INTO articles (key, created, day, web, writer, importance, headline, tries, body) VALUES (?,?,?,1,'money',5,'x',0,'{}')", (w[0]["key"], NOW.isoformat(), "2026-12-28"))
         self.assertEqual(R.waiting(st, 5), [])
+
+    def test_a_subject_on_another_subjects_headlines_is_not_sent(self):
+        st = store(); st.kv_set("radar", {"heads": []})
+        self.assertEqual(go(st, desk({"g": "NVDA", "title": "טסלה מחזירה מכוניות"}, fit=[])), [])
+        self.assertEqual(go(store(), desk({"g": "NVDA+TSLA"})), [])                              # headlines of two companies are not one event
+        self.assertEqual(go(store(), desk({"g": "NVDA", "heads": []})), [])
+        half = lambda p, tool, *a: None if tool is R.FIT else desk({"g": "NVDA"})(p, tool, *a)    # noqa: E731
+        st = store()
+        self.assertEqual(go(st, half), [])                                                        # no second reading: nothing is sent, the hour stays open
+        self.assertEqual(len(go(st, desk({"g": "NVDA"}))), 1)
+
+    def test_a_request_from_before_the_second_reading_loses_its_company(self):
+        st = store()
+        st.kv_set("radar", {"asks": [{"id": "a" * 10, "at": NOW.isoformat(), "day": "2026-12-28", "title": "מכסים על רכב", "sym": "NVDA", "name": "NVIDIA", "ask": [], "n": 2, "links": [{"s": "x", "u": "https://x"}]}]})
+        f = R.file(st, NOW)["asks"][0]
+        self.assertEqual((f["title"], f["sym"], f["links"]), ("מכסים על רכב", "", []))
+        self.assertEqual(R.strip_mark([{"id": 1, "body": "⟦n:" + "a" * 10 + "⟧ נקבע מכס חדש"}], st)[0]["body"], "נקבע מכס חדש")
 
     def test_the_second_address(self):
         good = web([packed(HEADS)])
