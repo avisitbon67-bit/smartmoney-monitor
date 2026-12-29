@@ -727,8 +727,9 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .gv{fill:var(--gd)}.gw{fill:#ffffff40}.gn{fill:#0b1a3ae6;stroke:var(--gd);stroke-width:1.800}.gf text{fill:#fff;font-family:Arial,sans-serif;font-weight:800;text-anchor:middle;direction:ltr}
 .ga{stroke:#fff;stroke-width:4;stroke-linecap:round}.gh{fill:#fff}.gj{stroke:#ffffff80;stroke-width:2.500;stroke-dasharray:1 7;stroke-linecap:round}.gt{stroke:#ffffff2e;stroke-width:20}.apic.gx .gq{stroke:var(--ga);stroke-width:20;stroke-linecap:butt}
 .gr{stroke:#ffffff26;stroke-width:24;stroke-linejoin:round}.gr2{stroke:#ffffffb0;stroke-width:2;stroke-dasharray:8 8}
-/* the small row shows the main drawing alone */
-.nmini .gx>.gf{display:none}.nmini .gx>.gs{display:block;inset:8% 6% 6%;width:88%;height:86%}
+/* the small row has an infographic of its own: the same story in fewer parts, with numbers large enough to read */
+.nmini .gx>.gf{display:none}.nmini .gx>.gs{display:block}.nmini:has(.gx){grid-template-columns:132px minmax(0,1fr)}.nmini .apic.gx{width:132px;height:92px}.nmini:has(.gx) b{-webkit-line-clamp:5}
+.gs text{fill:#fff;font-family:Arial,sans-serif;font-weight:800;text-anchor:middle;direction:ltr}.gs .ga{stroke-width:3}.gs .gt,.apic.gx .gs .gq{stroke-width:9}
 .apic.k-tech{background:linear-gradient(135deg,#1b1f5e,#3f6df0)}.apic.k-israel{background:linear-gradient(135deg,#0a3d91,#5fb0ff)}
 .apic.k-energy{background:linear-gradient(135deg,#5a2a08,#d98a1f)}.apic.k-health{background:linear-gradient(135deg,#064b45,#1fae93)}.apic.k-money{background:linear-gradient(135deg,#202a3f,#64789d)}
 .aby{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);font-weight:600;flex-wrap:wrap}
@@ -3167,13 +3168,13 @@ document:'<path class="c" d="M42 4h52l16 16v64H42z"/><path class="a" d="M18 12h5
 calendar:'<rect class="b" x="18" y="16" width="84" height="76" rx="9"/><path class="d" d="M18 25q0-9 9-9h66q9 0 9 9v13H18z"/><path class="la" d="M38 8v16M82 8v16"/><g class="a"><rect x="28" y="47" width="14" height="11" rx="2"/><rect x="53" y="47" width="14" height="11" rx="2"/><rect x="78" y="47" width="14" height="11" rx="2"/><rect x="28" y="67" width="14" height="11" rx="2"/></g><circle class="d" cx="60" cy="73" r="11"/>',
 gate:'<path class="c" d="M4 88h112v5H4z"/><path class="b" d="M10 34h24v54H10z"/><path class="c" d="M15 42h14v14H15z"/><g transform="rotate(-9 24 40)"><path class="a" d="M22 34h92v13H22z"/><path class="d" d="M36 34h14l-7 13H29zM62 34h14l-7 13H55zM88 34h14l-7 13H81z"/></g><circle class="a" cx="24" cy="41" r="7"/><path class="b" d="M100 40h7v48h-7z"/>',
 search:'<path class="a" d="M20 6h44l16 16v68H20z"/><path class="b" d="M64 6v16h16z"/><path class="k" d="M30 32h36v5H30zM30 44h28v5H30zM30 56h20v5H30z" opacity=".45"/><path class="ld" d="M88 80l16 14" style="stroke-width:9"/><circle class="b" cx="74" cy="64" r="22"/><circle class="k" cx="74" cy="64" r="16" opacity=".55"/><path class="la" d="M65 62q2-8 10-8"/>',
+fall:'<path class="c" d="M6 86h108v5H6z"/><path class="a" d="M14 30h15v56H14z"/><path class="b" d="M38 42h15v44H38zM62 52h15v34H62zM86 66h15v20H86z"/><path class="ld" d="M14 12l24 14 24-4 40 30"/><circle class="d" cx="14" cy="12" r="4"/><circle class="d" cx="38" cy="26" r="4"/><circle class="d" cx="62" cy="22" r="4"/><circle class="d" cx="102" cy="52" r="5"/>',
 fire:'<path class="c" d="M10 88h100v5H10z"/><path class="d" d="M58 4q4 18 20 32 14 14 14 30 0 26-32 26T28 66q0-14 10-24 2 10 9 12-3-26 11-50z"/><path class="a" d="M60 50q4 8 10 14t6 14q0 14-16 14T44 78q0-8 6-13 2 6 6 6-2-12 4-21z"/>'};
-const scn = s => `<svg class="gs" viewBox="0 0 120 100" aria-hidden="true">${SCN[s] || SCN.chart}</svg>`;
 /* one drawing inside the picture: centre, width, its colour, and the round plate behind it */
 const gIc = (s, x, y, w, c = 0) => `<svg class="gc${c}" x="${x - w / 2}" y="${y - w * 5 / 12}" width="${w}" height="${w * 5 / 6}" viewBox="0 0 120 100">${SCN[s] || SCN.chart}</svg>`;
 const gDot = (s, x, y, r, c, solid) => `<circle class="${solid ? "gd" : "gp"} gc${c}" cx="${x}" cy="${y}" r="${r}"/>${gIc(s, x, y, r * 1.36, c)}`;
 const gNum = (t, x, y, size, c = 0) => { const w = t.length * size * .6 + size * .9; return `<rect class="gn gc${c}" x="${x - w / 2}" y="${y - size * .8}" width="${w}" height="${size * 1.6}" rx="${size * .8}"/><text x="${x}" y="${y + size * .36}" font-size="${size}">${esc(t)}</text>`; };
-const gArrow = (x1, x2, y) => { const d = Math.sign(x2 - x1); return `<path class="ga" d="M${x1} ${y}H${x2 - d * 7}"/><path class="gh" d="M${x2} ${y}l${-d * 11} -8v16z"/>`; };
+const gArrow = (x1, x2, y) => { const d = Math.sign(x2 - x1); if (Math.abs(x2 - x1) < 16) return `<path class="gh" d="M${x2} ${y}l${-d * 9} -6v12z"/>`; return `<path class="ga" d="M${x1} ${y}H${x2 - d * 7}"/><path class="gh" d="M${x2} ${y}l${-d * 11} -8v16z"/>`; };
 /* read from right to left, like the page */
 const GDRAW = {
   bars(g){ const I = g.i, n = I.length, side = n < 3 ? 104 : n < 4 ? 74 : 0, W = 320 - side - 24, step = W / n, bw = Math.min(50, step * .62), base = 160, H = 74;
@@ -3193,9 +3194,20 @@ const GDRAW = {
     return M.map((_, i) => { const [a, b, c, d] = from(P[i]); return `<path class="gj" d="M${a} ${b}L${c} ${d}"/>`; }).join("") + `<circle class="gp gc0" cx="${cx}" cy="${cy}" r="${R + 9}"/><circle class="gp gc0" cx="${cx}" cy="${cy}" r="${R}"/>${gIc(g.s, cx, cy, R * 1.44)}`
       + M.map((m, i) => gDot(m, P[i][0], P[i][1], 29, i + 1)).join("") + (big ? gNum(g.x, 160, 150, 26) : ""); }};
 GDRAW.number = GDRAW.scene;
+/* the same graphic for a small row (132 x 92): two or three parts and one or two numbers */
+const GMINI = {
+  bars(g){ const I = g.i.length > 3 ? [g.i[0], g.i[g.i.length - 1]] : g.i, n = I.length, two = n < 3, W = two ? 84 : 126, step = W / n, bw = two ? 24 : 22, base = 84, X = i => 130 - step * (i + .5), top = i => base - Math.max(5, I[i].p / 100 * 50);
+    return (two ? gIc(g.s, 24, 58, 42) : "") + `<path class="gl" d="M${two ? 48 : 5} ${base}H128"/>` + I.map((o, i) => { const c = i === n - 1 ? 0 : 3; return `<rect class="gv gc${c}" x="${X(i) - bw / 2}" y="${top(i)}" width="${bw}" height="${base - top(i)}" rx="3"/><text x="${X(i)}" y="${top(i) - 6}" font-size="${o.v.length > 6 ? 10 : 12}">${esc(o.v)}</text>`; }).join(""); },
+  flow(g){ const I = g.i, a = I[0], b = I[I.length - 1], mid = I.length > 2 ? I[1] : null, v = g.x || (I.find(o => o.v) || {}).v, y = v ? 34 : 46, r = mid ? 16 : 25, L = mid ? [a, mid, b] : [a, b], X = i => 130 - r - i * (128 - 2 * r) / (L.length - 1);
+    return L.slice(1).map((_, i) => gArrow(X(i) - r - 2, X(i + 1) + r + 2, y)).join("") + L.map((o, i) => gDot(o.s, X(i), y, r, i === L.length - 1 ? 0 : i + 1, true)).join("") + (v ? gNum(v, 66, 76, 14) : ""); },
+  share(g){ const C = 2 * Math.PI * 32; return `<circle class="gt" cx="91" cy="46" r="32"/><circle class="gq" cx="91" cy="46" r="32" stroke-dasharray="${C * g.p / 100} ${C}" transform="rotate(-90 91 46)"/>${gIc(g.s, 91, 46, 40)}<text x="27" y="52" font-size="${g.x.length > 3 ? 14 : 19}">${esc(g.x)}</text>`; },
+  scene(g){ const M = (g.m || []).slice(0, 2), v = g.x, y = v ? 34 : 46, r = v ? 30 : 38, X = M.length ? 94 : 66;
+    return M.map((_, i) => `<path class="gj" d="M${X - r - 2} ${y}L38 ${M.length < 2 ? y : y - 16 + i * 34}"/>`).join("") + `<circle class="gp gc0" cx="${X}" cy="${y}" r="${r}"/>${gIc(g.s, X, y, r * 1.45)}`
+      + M.map((m, i) => gDot(m, 22, M.length < 2 ? y : y - 16 + i * 34, 15, i + 1, true)).join("") + (v ? gNum(v, 94, 77, 14) : ""); }};
+GMINI.steps = GMINI.flow; GMINI.number = GMINI.scene;
 function gfx(g, k){
   const n = (g.i || []).length;
-  return `<span class="apic gx k-${esc(k)}" aria-hidden="true"><svg class="gf" viewBox="0 0 320 180"><path class="gg" d="M0 36H320M0 72H320M0 108H320M0 144H320M40 0V180M80 0V180M120 0V180M160 0V180M200 0V180M240 0V180M280 0V180"/>${(GDRAW[g.k] || GDRAW.scene)(g)}</svg>${scn(g.s)}</span>`;
+  return `<span class="apic gx k-${esc(k)}" aria-hidden="true"><svg class="gf" viewBox="0 0 320 180"><path class="gg" d="M0 36H320M0 72H320M0 108H320M0 144H320M40 0V180M80 0V180M120 0V180M160 0V180M200 0V180M240 0V180M280 0V180"/>${(GDRAW[g.k] || GDRAW.scene)(g)}</svg><svg class="gs" viewBox="0 0 132 92">${(GMINI[g.k] || GMINI.scene)(g)}</svg></span>`;
 }
 const artPic = (a, eager) => a.g && a.g.s ? gfx(a.g, a.k) : `<span class="apic k-${esc(a.k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[a.k]||DESK_IC.money}</svg>${a.img?`<img src="${esc(a.img.u)}" alt="" ${eager?"":'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`;
 const artBy = a => `<span class="aby">${((P.news || EMBED || {}).desks || {})[a.k] ? `<img class="abi" src="${esc((P.news || EMBED).desks[a.k])}" alt="">` : ""}<b>${esc(a.w)}</b><i>כתב AI</i><span>${esc(a.b)}</span></span>`;
