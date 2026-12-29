@@ -754,6 +754,7 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .aopen:focus-visible{outline:3px solid #0959e8;outline-offset:3px;border-radius:14px}
 .aopen .go{font-size:13.5px;font-weight:800;color:#0549de}
 .artp{max-width:720px;margin:0 auto;overflow-wrap:anywhere}
+.cpart{all:unset;box-sizing:border-box;cursor:pointer;margin-inline-start:auto;flex:none;min-width:92px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;border-radius:12px;background:#fff;color:#0549de;font-weight:800;font-size:14px;border:1px solid #c9d8f2}.cpart.ok{background:#0549de;color:#fff;border-color:#0549de}.cpart:focus-visible{outline:3px solid #0959e8;outline-offset:2px}
 .artp h1{font-size:24px;line-height:1.3;font-weight:800;margin:14px 0 8px;text-wrap:balance}
 .artp .lead{font-size:16.5px;line-height:1.6;font-weight:600;color:var(--ink);margin:12px 0}
 .artp p{font-size:16px;line-height:1.75;margin:0 0 12px;color:var(--text)}
@@ -2255,7 +2256,7 @@ function morningSheet(){
   const ln = x => x && x.url && webUrl(x.url) !== "#" ? `<a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)} ↗</a>` : esc((x && x.src) || "");
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-      <div><h2 style="direction:rtl">${mbName(b)}</h2><div class="sub" style="font-size:13px"><span class="num">${dm(b.d)} ${mbHm(b.at)}</span></div></div></div>
+      <div><h2 style="direction:rtl">${mbName(b)}</h2><div class="sub" style="font-size:13px"><span class="num">${dm(b.d)} ${mbHm(b.at)}</span></div></div>${copyBtn()}</div>
     <article class="artp mbrief" data-k="${esc(mbKey(b) + !!b.stub)}"><h1 id="mbh">${esc(b.h)}</h1>${b.stub ? "" : `<span class="aby"><b>אורי</b><i>כתב AI</i><span>מאקרו וריבית</span></span>`}
       <div id="mbfig">${mbFig(b)}</div>
       ${b.stub ? `<section class="abox"><p>${b.ed !== "closing" ? "המחירים הראשונים מהבורסה מגיעים בעיכוב של כ-15 דקות, ואז עולה כאן הכתבה המלאה." : b.late ? "הדוח המלא של סיום המסחר לא עלה הלילה." : "הדוח המלא של סיום המסחר עולה כאן כשמחירי הסגירה מוכנים, בערך חצי שעה אחרי סוף המסחר."}</p></section>` : ""}<div id="mbupd">${mbUpd(b)}</div>
@@ -3241,6 +3242,32 @@ try { document.fonts.load("900 20px HB", "אA1"); document.fonts.load("700 20px 
 const artPic = (a, eager) => a.g && a.g.bg ? photo(a.g, a.k) : a.g && a.g.s ? gfx(a.g, a.k) : `<span class="apic k-${esc(a.k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[a.k]||DESK_IC.money}</svg>${a.img?`<img src="${esc(a.img.u)}" alt="" ${eager?"":'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`;
 const artBy = a => `<span class="aby">${((P.news || EMBED || {}).desks || {})[a.k] ? `<img class="abi" src="${esc((P.news || EMBED).desks[a.k])}" alt="">` : ""}<b>${esc(a.w)}</b><i>כתב AI</i><span>${esc(a.b)}</span></span>`;
 const webUrl = u => /^https?:\/\//.test(u || "") ? u : "#";
+/* the owner's copy button: the whole open article (or brief) as clean text, read off the page, so whatever the article shows is in it. Without the picture and its credit */
+const copyBtn = () => OWNER && MEMBERS ? `<button class="cpart" data-cpart="1" aria-live="polite">העתק</button>` : "";
+function articleText(art){
+  const h1 = art.querySelector("h1"), walk = n => {
+    if (n.nodeType === 3) return n.data.replace(/\s+/g, " ");
+    if (n.nodeType !== 1 || n.matches(".apic,svg,img") || (n.parentNode === art && h1 && n.compareDocumentPosition(h1) & 4)) return "";
+    const c = getComputedStyle(n); if (c.display === "none") return "";
+    const K = [...n.childNodes].map(walk), row = c.display.includes("flex") && !c.flexDirection.startsWith("column");
+    const t = row ? K.map(k => k.trim()).filter(Boolean).join(n.matches(".aby") ? " · " : " ") : K.join("");
+    return c.display.startsWith("inline") ? t : "\n" + t.trim() + (/^(P|H1|SECTION|DL)$/.test(n.tagName) || n.matches(".aby") ? "\n\n" : "\n");
+  };
+  return walk(art).replace(/ ?↗/g, "").replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch(_) {}
+  const a = document.createElement("textarea"); a.value = t; a.readOnly = true; a.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";      // an older phone, or the installed app's own window
+  document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length);
+  let ok = false; try { ok = document.execCommand("copy"); } catch(_) {}
+  a.remove(); return ok;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-cpart]"), art = b && $("#drawer .artp"); if (!art || !(OWNER && MEMBERS)) return;
+  const ok = await copyText(articleText(art));
+  b.textContent = ok ? "הועתק ✓" : "לא הועתק"; b.classList.toggle("ok", ok);
+  clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = "העתק"; b.classList.remove("ok"); }, 2200);
+});
 async function articleSheet(id){
   const [p] = await need("news");
   const x = ((p && p.news) || []).find(n => n.id === id), a = x && x.art;
@@ -3257,7 +3284,7 @@ async function articleSheet(id){
   const both = `<p class="both">ההשפעה, במידה ותהיה, יכולה להיות חיובית או שלילית. תחקרו בעצמכם.</p>`;
   const dr = $("#drawer");
   if (a.op) dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-      <div><h2 style="direction:rtl">דעה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}${a.ed ? ` · תוקנה ${newsTime(a.ed)}` : ""}</div></div></div>
+      <div><h2 style="direction:rtl">דעה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}${a.ed ? ` · תוקנה ${newsTime(a.ed)}` : ""}</div></div>${copyBtn()}</div>
     <article class="artp">${artPic(a, true)}<h1>${esc(a.h)}</h1>${artBy(a)}<p class="lead">${link(a.lead)}</p>
       <p>${link(F.join(" "))}</p>
       ${(a.st||[]).length ? `<p>${a.st.map(s => `<button class="ntk" ${tracked(s.t)?`data-full="${esc(s.t)}"`:`data-wlite="${esc(s.t)}"`}>${esc(s.t)}</button>`).join(" ")}</p>${both}` : ""}
@@ -3267,7 +3294,7 @@ async function articleSheet(id){
       <p class="cred">זו פרשנות, לא ידיעה. הרעיון הגיע מעורך האפליקציה, והכתבה נכתבה בידי AI. ייתכנו טעויות. אין לראות בה ייעוץ השקעות או המלצה לקנות או למכור.</p>
     </article><div style="height:40px"></div>`;
   else dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-      <div><h2 style="direction:rtl">כתבה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}${a.ed ? ` · תוקנה ${newsTime(a.ed)}` : ""}</div></div></div>
+      <div><h2 style="direction:rtl">כתבה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}${a.ed ? ` · תוקנה ${newsTime(a.ed)}` : ""}</div></div>${copyBtn()}</div>
     <article class="artp">${artPic(a, true)}
       ${a.g && !a.g.t?'<div class="cred">גרפיקה: Lord’s Alerts</div>':""}${a.img && !a.g?`<div class="cred">צילום להמחשה: ${esc(a.img.by)}, <a href="${esc(webUrl(a.img.p))}" target="_blank" rel="noopener">${esc(a.img.lic)}</a></div>`:""}
       <h1>${esc(a.h)}</h1>${artBy(a)}
