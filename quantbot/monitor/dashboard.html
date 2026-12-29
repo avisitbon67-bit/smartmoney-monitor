@@ -707,7 +707,7 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 .fam{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:8px}.fam button{all:unset;cursor:pointer;box-sizing:border-box;position:relative;min-height:60px;padding:9px 12px;padding-inline-end:40px;border-radius:14px;background:#fff;border:1.5px solid #d5e0f2}.fam b{display:block;font-size:15px}.fam small{font-size:12.5px;color:var(--sub)}.fam .pl{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:#0549de;color:#fff;font:700 18px/23px Arial,sans-serif;text-align:center}
 .nmini{all:unset;cursor:pointer;box-sizing:border-box;display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:center;padding:9px;border-radius:16px;background:linear-gradient(160deg,#fff,#eef4ff);border:1px solid #fff;box-shadow:0 3px 10px #26427018}.nmini:focus-visible{outline:3px solid #0959e8}.nmini .apic{display:block;width:92px;height:76px;min-height:0;margin:0;border-radius:11px;aspect-ratio:auto}.nmini b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:15px;line-height:1.38;font-weight:800}.nmini small{display:block;margin-top:4px;font-size:12.5px;color:var(--sub)}.nmini.ed{grid-template-columns:minmax(0,1fr);padding:12px 14px;background:var(--eb);color:var(--ei);border-color:transparent}.nmini.ed small{color:var(--es)}
 .nminis{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:9px;margin-top:10px}
-.tst1{position:relative;max-height:330px;overflow:hidden}.tst1 h3{margin:10px 0 6px;font-size:18px;line-height:1.35}.tst1 p{margin:0;font-size:15px;line-height:1.65}.tst1 i{position:absolute;inset:auto 0 0;height:54px;background:linear-gradient(#eef4ff00,#eaf1fb)}
+.tst1{position:relative;max-height:330px;overflow:hidden}.tst1 .apic{aspect-ratio:auto;height:min(46vw,196px)}.tst1 h3{margin:10px 0 6px;font-size:18px;line-height:1.35}.tst1 p{margin:0;font-size:15px;line-height:1.65}.tst1 i{position:absolute;inset:auto 0 0;height:54px;background:linear-gradient(#eef4ff00,#eaf1fb)}
 .tst2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}.tst2>div{padding:14px;border-radius:16px;background:#fff;border:1px solid #e3eaf6}.tst2 small{display:block;font-size:13px;color:var(--sub)}.tst2 b{font-size:25px}
 .tstx{margin-top:12px;text-align:center}.tstx h3{margin:0 0 4px;font-size:19px}.tstx p{margin:0 0 12px;font-size:15px;line-height:1.55}.tstx .cta{width:100%;max-width:420px;margin:0 auto}
 .mxg .lb small,.mxq .lb small{display:block;font-size:12px;font-weight:500;color:var(--sub)}
@@ -1245,7 +1245,9 @@ async function cgetT(p){ try { if (!("caches" in window)) return null; const r =
 function cputT(p, t){ try { if ("caches" in window) caches.open(DC).then(c => c.put(ckey(p), new Response(t, {headers:{"content-type":"application/json"}}))).catch(()=>{}); } catch(e) {} }
 function cclear(){ for (const k in PIMG) { URL.revokeObjectURL(PIMG[k]); delete PIMG[k]; } try { if ("caches" in window) caches.delete(DC); } catch(e) {} try { for (const k of Object.keys(localStorage)) if (k.startsWith("lord_sub_")) localStorage.removeItem(k); } catch(e) {} }
 async function sgetT(path){
-  const {data, error} = await sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
+  const get = () => sb.storage.from("data").download(path + "?t=" + Math.floor(Date.now()/60000));
+  let {data, error} = await get();
+  if (error && !/^4/.test(String(error.status || (error.originalError || {}).status || error.statusCode || ""))) { await new Promise(r => setTimeout(r, 900)); ({data, error} = await get()); }      // the storage answers 503 for a moment now and then
   if (error || !data) return null;
   return await data.text();
 }
@@ -2355,9 +2357,9 @@ const famous = (n = 12) => `<div class="fam">${FAMOUS.filter(([s]) => D.companie
    these rows are filled when the files arrive; a file that failed is asked for again the next time the screen is drawn */
 let hsBusy = false;
 async function homeLite(){
-  if (hsBusy || (P.wpx && SRCH && SRCH.length)) return;
+  if (hsBusy || (P.wpx && SRCH)) return;
   hsBusy = true;
-  try { await Promise.all([part("wpx"), loadSearch()]); if (SRCH && !SRCH.length) SRCH = null; } catch(e) {} finally { hsBusy = false; }
+  try { await Promise.all([part("wpx"), loadSearch()]); } catch(e) {} finally { hsBusy = false; }
   const n = document.querySelector(".hstocks"); if (n && tab === "overview") n.outerHTML = homeStocks(true);
 }
 function homeStocks(filled){
@@ -4777,7 +4779,7 @@ $("#q").setAttribute("placeholder", "שם או סימבול של מניה");
 $("#q").setAttribute("enterkeyhint", "go");
 /* search: any tracked company by symbol or name; a suggestion (or Enter) opens its full profile */
 let qSel = 0, qHits = [], SRCH = null;
-async function loadSearch(){ if (SRCH) return SRCH; const j = await part("search"); SRCH = j && j.rows ? j.rows : []; return SRCH; }
+async function loadSearch(){ if (SRCH) return SRCH; const j = await part("search"); if (j && j.rows && j.rows.length) SRCH = j.rows; return SRCH || []; }      /* a list that did not arrive is not an empty list: it is asked for again */
 const shardOf = t => "wide/" + (/^[A-Z]/.test(t) ? t[0] : "0");
 function qMatches(text, big){                             // big: {symbol: place in its sector}, the largest companies first
   const t = text.trim().toUpperCase().replace(/\./g, "-"); if (!t || !D) return [];
