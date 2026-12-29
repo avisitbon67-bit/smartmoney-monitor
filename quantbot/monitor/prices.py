@@ -87,13 +87,19 @@ class YFinancePrices:
         from yfinance.data import YfData  # lazy
 
         out: dict[str, tuple[float, float, str]] = {}
+        failed = 0
         for i in range(0, len(symbols), 500):
             try:
                 js = YfData().get_raw_json("https://query1.finance.yahoo.com/v7/finance/quote", timeout=30, params={
                     "symbols": ",".join(symbols[i:i + 500]), "fields": "regularMarketPrice,regularMarketPreviousClose,regularMarketTime"})
                 rows = js["quoteResponse"]["result"]
+                failed = 0
             except Exception as exc:  # noqa: BLE001  (one batch that fails leaves its stocks on their last price)
-                log.warning("list quotes %d: %s", i, type(exc).__name__)
+                code = getattr(getattr(exc, "response", None), "status_code", None)
+                log.warning("list quotes %d: %s %s", i, type(exc).__name__, code or "")
+                failed += 1
+                if code == 429 or failed == 2:           # Yahoo asks to slow down, or does not answer: stop, the next run tries again
+                    break
                 continue
             for q in rows:
                 px, pc, at = q.get("regularMarketPrice"), q.get("regularMarketPreviousClose"), q.get("regularMarketTime")
