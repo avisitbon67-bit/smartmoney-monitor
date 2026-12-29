@@ -1793,7 +1793,7 @@ function rdView(){
 }
 async function rdSend(id, skip){
   const text = skip ? RD_SKIP : ((FX.rd || {})[id] || "").trim(), say = m => { (FX.rdm = FX.rdm || {})[id] = m; view(); };
-  if (text.length < 10) return say("כתוב כמה מילים על מה שקרה.");
+  if (!skip && text.length < 10) return say("כתוב כמה מילים על מה שקרה.");
   if (FX.busy) return; FX.busy = true;
   const body = `⟦n:${id}⟧ ${text}`; let ok = true;
   if (EMBED) EMBED.facts.unshift({kind:"fact", body, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", arts:[]});
