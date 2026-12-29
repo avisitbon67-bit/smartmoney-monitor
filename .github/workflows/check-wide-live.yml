@@ -2,8 +2,6 @@
 name: Check live prices
 on:
   workflow_dispatch:
-  push:
-    branches: [wide-live-check]
 permissions: {contents: read}
 jobs:
   check:
