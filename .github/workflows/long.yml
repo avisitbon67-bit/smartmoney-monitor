@@ -1,0 +1,18 @@
+name: Venture long check
+on:
+  push:
+    branches: [venture-long]
+permissions: {contents: read}
+concurrency: {group: venture-long, cancel-in-progress: true}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q yfinance websockets
+      - name: Long check
+        env:
+          TD: ${{ secrets.TWELVEDATA_API_KEY }}
+          SI: ${{ secrets.SIFTINGIO_API_KEY }}
+        run: python3 -u long.py $(cat window.txt)
