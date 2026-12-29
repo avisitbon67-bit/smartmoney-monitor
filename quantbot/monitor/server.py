@@ -161,7 +161,7 @@ class Scheduler:
 
 
 STATIC = Path(__file__).with_name("static")
-STATIC_TYPES = {".png": "image/png", ".webmanifest": "application/manifest+json", ".js": "text/javascript"}
+STATIC_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".js": "text/javascript"}
 COOKIE = "smm_token"
 
 

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- start the connections the app needs while the page is still loading -->
+<link rel="preload" as="font" type="font/woff2" href="static/heebo-900.woff2" crossorigin>
 <link rel="preconnect" href="https://xzdgzpgijnvzygcmsjly.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous">
@@ -730,6 +731,21 @@ button.icard:active{transform:scale(.98)}button.icard:focus-visible{outline:3px 
 /* the small row has an infographic of its own: the same story in fewer parts, with numbers large enough to read */
 .nmini .gx>.gf{display:none}.nmini .gx>.gs{display:block}.nmini:has(.gx){grid-template-columns:132px minmax(0,1fr)}.nmini .apic.gx{width:132px;height:92px}.nmini:has(.gx) b{-webkit-line-clamp:5}
 .gs text{fill:#fff;font-family:Arial,sans-serif;font-weight:800;text-anchor:middle;direction:ltr}.gs .ga{stroke-width:3}.gs .gt,.apic.gx .gs .gq{stroke-width:9}
+/* the article's picture: a realistic background of ours, and on it the big number and three facts that the article says (photo) */
+@font-face{font-family:HB;font-weight:700;font-display:swap;src:url(static/heebo-700.woff2) format("woff2")}@font-face{font-family:HB;font-weight:900;font-display:swap;src:url(static/heebo-900.woff2) format("woff2")}
+.apic.ph{container-type:inline-size;background:#07090c;color:#fff;font-family:HB,Arial,sans-serif;direction:rtl;text-align:right;line-height:1.15}
+.ph span{display:block;white-space:nowrap}.ph .pf,.ph .ps,.ph .pi,.ph .pi::after{position:absolute;inset:0;background-size:cover;background-position:center}.ph .ps{display:none}
+.ph .pi::after{content:""}.ph .pf.tx .pi::after{background:linear-gradient(270deg,rgba(4,5,6,.96) 0 42%,rgba(4,5,6,.72) 56%,rgba(4,5,6,.12) 72%,transparent 80%),linear-gradient(0deg,rgba(4,5,6,.95) 0 9%,rgba(4,5,6,.45) 24%,transparent 40%)}
+.ph .au{width:max-content;background:linear-gradient(180deg,#fff3c4,#f3cf6b 45%,#c8922c);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:900}
+.ph .pbr{position:absolute;left:3.2cqw;top:2.1cqw;direction:ltr;font-size:2.05cqw;letter-spacing:.18cqw}
+.ph .pm{position:absolute;right:4cqw;top:3.4cqw;width:60cqw}.ph .pban{margin-top:1.4cqw;width:53cqw;height:11.9cqw;display:flex;align-items:center;justify-content:center;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);background:linear-gradient(100deg,#c08a26,#f6d778 32%,#ffefb5 50%,#efc65c 70%,#b9801f);color:#0a0a0a;font-weight:900}
+.ph .pu{margin-top:1.7cqw;font-weight:700;width:max-content}
+.ph .pbx{position:absolute;left:3.2cqw;right:3.2cqw;bottom:4.9cqw;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4cqw}
+.ph .pb{height:13cqw;border-radius:1.3cqw;border:.13cqw solid rgba(233,190,92,.75);background:linear-gradient(180deg,rgba(24,26,29,.94),rgba(9,10,12,.96));padding:0 1.7cqw;display:flex;flex-direction:column;justify-content:center;gap:.5cqw}.ph .pb>span{width:max-content}.ph .pl{font-weight:700;color:#f1f2f4}
+.ph .psr{position:absolute;left:4cqw;right:4cqw;bottom:1.3cqw;display:flex;justify-content:space-between;gap:2cqw;font-weight:700;font-size:1.85cqw;color:#d4d7db}.ph .psr>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.nmini .ph>.pf{display:none}.nmini .ph>.ps{display:block}.nmini:has(.ph){grid-template-columns:132px minmax(0,1fr)}.nmini .apic.ph{width:132px;height:92px}.nmini:has(.ph) b{-webkit-line-clamp:5}
+.ph .ps.tx .pi::after{background:linear-gradient(0deg,rgba(4,5,6,.95) 0 26%,rgba(4,5,6,.3) 52%,transparent 70%)}.ph .px{position:absolute;left:0;right:0;bottom:5px;margin:auto;direction:ltr}
+.tst1 .apic.ph{aspect-ratio:16/9;height:auto;max-width:520px;margin:0 auto}
 .apic.k-tech{background:linear-gradient(135deg,#1b1f5e,#3f6df0)}.apic.k-israel{background:linear-gradient(135deg,#0a3d91,#5fb0ff)}
 .apic.k-energy{background:linear-gradient(135deg,#5a2a08,#d98a1f)}.apic.k-health{background:linear-gradient(135deg,#064b45,#1fae93)}.apic.k-money{background:linear-gradient(135deg,#202a3f,#64789d)}
 .aby{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);font-weight:600;flex-wrap:wrap}
@@ -3211,7 +3227,18 @@ function gfx(g, k){
   const n = (g.i || []).length;
   return `<span class="apic gx k-${esc(k)}" aria-hidden="true"><svg class="gf" viewBox="0 0 320 180"><path class="gg" d="M0 36H320M0 72H320M0 108H320M0 144H320M40 0V180M80 0V180M120 0V180M160 0V180M200 0V180M240 0V180M280 0V180"/>${(GDRAW[g.k] || GDRAW.scene)(g)}</svg><svg class="gs" viewBox="0 0 132 92">${(GMINI[g.k] || GMINI.scene)(g)}</svg></span>`;
 }
-const artPic = (a, eager) => a.g && a.g.s ? gfx(a.g, a.k) : `<span class="apic k-${esc(a.k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[a.k]||DESK_IC.money}</svg>${a.img?`<img src="${esc(a.img.u)}" alt="" ${eager?"":'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`;
+/* the picture of an article: the words are measured, so that each line is as large as its place allows */
+const phW = (() => { let c; return (t, w) => { c = c || document.createElement("canvas").getContext("2d"); c.font = `${w} 100px HB,Arial`; return c.measureText(t).width / 100 || 1; }; })();
+const phT = (t, cls, max, room, w = 900, unit = "cqw") => `<span class="${cls}" style="font-size:${Math.min(max, room * .97 / phW(t, w)).toFixed(2)}${unit}">${esc(t).replace(/\d[\d.,]*%?\s?[–-]\s?\d[\d.,]*%?/g, m => `<bdi dir="ltr">${m}</bdi>`)}</span>`;
+function photo(g, k){
+  const pic = s => `<span class="pi" style="background-image:url(static/bg-${esc(g.bg)}${s}.jpg)"></span>`, B = g.b || [];
+  const box = ([l, v]) => `<span class="pb">${phT(l, "pl", 2.55, 26.4, 700)}${phT(v, "au", 4.25, 26.4)}</span>`;
+  return `<span class="apic ph k-${esc(k)}" aria-hidden="true"><span class="pf${g.t ? " tx" : ""}">${pic("")}<span class="pbr au">LORD INVESTING</span>${g.t ? `<span class="pm">${phT(g.t, "au", 6, 59.4)}<span class="pban">${phT(g.n, "", 8, 45.5)}</span>${phT(g.u, "pu", 3.75, 59.4, 700)}</span>
+    <span class="pbx">${B.map(box).join("")}</span><span class="psr"><span>${g.op ? "פרשנות, לא ידיעה" : g.c ? "מקור: " + esc(g.c) : ""}</span><span>תמונת המחשה · לא ייעוץ השקעות</span></span>` : ""}</span>
+    <span class="ps${g.x ? " tx" : ""}">${pic("-s")}${g.x ? phT(g.x, "px au", 27, 118, 900, "px") : ""}</span></span>`;
+}
+try { document.fonts.load("900 20px HB", "אA1"); document.fonts.load("700 20px HB", "אA1"); } catch (_) {}
+const artPic = (a, eager) => a.g && a.g.bg ? photo(a.g, a.k) : a.g && a.g.s ? gfx(a.g, a.k) : `<span class="apic k-${esc(a.k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[a.k]||DESK_IC.money}</svg>${a.img?`<img src="${esc(a.img.u)}" alt="" ${eager?"":'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`;
 const artBy = a => `<span class="aby">${((P.news || EMBED || {}).desks || {})[a.k] ? `<img class="abi" src="${esc((P.news || EMBED).desks[a.k])}" alt="">` : ""}<b>${esc(a.w)}</b><i>כתב AI</i><span>${esc(a.b)}</span></span>`;
 const webUrl = u => /^https?:\/\//.test(u || "") ? u : "#";
 async function articleSheet(id){
@@ -3242,7 +3269,7 @@ async function articleSheet(id){
   else dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2 style="direction:rtl">כתבה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}${a.ed ? ` · תוקנה ${newsTime(a.ed)}` : ""}</div></div></div>
     <article class="artp">${artPic(a, true)}
-      ${a.g?'<div class="cred">גרפיקה: Lord’s Alerts</div>':""}${a.img && !a.g?`<div class="cred">צילום להמחשה: ${esc(a.img.by)}, <a href="${esc(webUrl(a.img.p))}" target="_blank" rel="noopener">${esc(a.img.lic)}</a></div>`:""}
+      ${a.g && !a.g.t?'<div class="cred">גרפיקה: Lord’s Alerts</div>':""}${a.img && !a.g?`<div class="cred">צילום להמחשה: ${esc(a.img.by)}, <a href="${esc(webUrl(a.img.p))}" target="_blank" rel="noopener">${esc(a.img.lic)}</a></div>`:""}
       <h1>${esc(a.h)}</h1>${artBy(a)}
       <p class="lead">${link(a.lead)}</p>${a.cr?`<p class="srcl"><b>מקור:</b> ${srcLine(a.cr)}</p>`:""}
       ${[0,1,2].map(i => F.slice(i*third, (i+1)*third).join(" ")).filter(Boolean).map(t => `<p>${link(t)}</p>`).join("")}
