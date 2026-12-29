@@ -19,6 +19,7 @@ from . import collectors as C
 from . import wide as W
 from . import videos as V
 from . import course as CO
+from . import graphics as GR
 from . import news as NW
 from . import events as CE
 from . import writers as WR
@@ -115,7 +116,7 @@ class Scheduler:
                  "videos": lambda: V.job_videos(store, self.cfg),
                  "course": lambda: CO.job_course(store, self.cfg),
                  "news": lambda: NW.job_news(store),
-                 "writers": lambda: WR.job_writers(store, self.cfg, client=client),
+                 "writers": lambda: (WR.job_writers(store, self.cfg, client=client), GR.job_graphics(store))[0],
                  "indices": lambda: C.job_indices(store, self.cfg, self.price_provider),
                  "econ": lambda: EC.job_econ(store, self.cfg),
                  "earn": lambda: ER.job_earn(store, client, self.cfg),
