@@ -2289,8 +2289,8 @@ function mbLive(){
 }
 function newsFeed(){
   const head = `<div class="sech"><svg viewBox="0 0 24 24">${IC.news}</svg>חדשות<span class="r">${agoSpan("news")}<span class="live"><i aria-hidden="true"></i>חי</span></span></div>`;
-  if (GATE && LEVEL < 1) {                     // free: the two latest headlines, then the lock
-    const H = (D.heads || []).filter(x => x.h).slice(0, 3);
+  if (GATE && LEVEL < 1) {                     // free: the five latest headlines, then the lock
+    const H = (D.heads || []).filter(x => x.h).slice(0, 5);
     return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${H.map(x => `<button class="nrow tease" data-teaser="${esc(x.id || "")}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.h)}</b></span></button>`).join("")}</div>
       ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בזמן אמת, בעברית")}</section>`;
   }
