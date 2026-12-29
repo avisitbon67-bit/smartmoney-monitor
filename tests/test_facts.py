@@ -128,6 +128,51 @@ class TestFacts(unittest.TestCase):
         self.assertEqual((put(st, rest, call), put(st, rest, call), len(seen)), (2, 0, 2))
         self.assertEqual(put(store(), rest, lambda p, *x: None if "קוינבייס נפרצה" in p else call(p)), 0)       # half an answer: the note waits
 
+    def test_the_stock_he_names(self):
+        for line, want in (("מניה: NVDA", ["NVDA"]), ("**מניות:** אנבידיה (NVDA), BRK.B", ["NVDA", "BRK-B"]), ("סימול: nvda", ["NVDA"]), ("- מניה: $NVDA", ["NVDA"])):
+            self.assertEqual(F.named(f"משהו קרה.\n{line}\nמקור: x"), (True, want), line)
+        for line in ("המניה: ירדה חזק", "מניה: ירדה", "מניה: NVDA ירדה 3%"):
+            self.assertEqual(F.named(line), (False, []), line)
+        self.assertEqual(F.credit("אנבידיה הודיעה.\nמקור: החברה\nמניה: NVDA"), "החברה")
+        body, seen = "ספקית של אנבידיה הודיעה על שבב חדש לשרתים.\nמניה: MU\nמקור: החברה", []
+        st = store()
+        st.set_companies([{"symbol": s, "sector": "technology", "cik": n, "title": t} for n, (s, t) in enumerate((("NVDA", "NVIDIA CORP"), ("MU", "MICRON TECHNOLOGY INC")), 1)])
+        put(st, Rest([{**ROW, "body": body}]), lambda p, *a: seen.append(p) or {"facts": [{**FACT, "text": "ספקית של אנבידיה הודיעה על שבב חדש לשרתים.", "who": ""}]})
+        self.assertNotIn("מניה: MU", seen[0])
+        w = F.waiting(st, NOW, 9)[0]
+        self.assertEqual((w["tk"], w["credit"], json.loads(st.rows("SELECT syms FROM my_facts")[0]["syms"])), (["MU"], "החברה", ["MU"]))
+        call = lambda p, tool, *a: {"added": [], "headline": "x"} if tool["name"] == "headline" else article(stocks=[{"name": "NVIDIA", "name_en": "NVIDIA", "ticker": "NVDA", "direction": "mixed", "why": "מפתחת שבבים לשרתים."}])  # noqa: E731
+        art = W.write_article(w, "tech", "ז", [], w["text"], {"NVDA": "NVIDIA CORP"}, "k", call)[0]
+        self.assertEqual((art["tk"], art["st"][0]["t"]), (["MU"], "NVDA"))
+        from quantbot.monitor import news
+        with mock.patch.object(W, "articles_for_news", return_value=[{"key": "fact/7.0", "web": 2, "created": "2026-12-22T18:00:00+00:00", "src": "", "url": "", "art": {**art, "w": "נ", "b": "", "k": "tech", "imp": 5}}]):
+            self.assertIn('"tk": ["MU"]', json.dumps(news.build_news_part(st)))
+
+    def test_an_unknown_symbol_is_asked_about(self):
+        st, rest = store(), Rest([{**ROW, "body": "אנבידיה הודיעה על שבב חדש.\nמניה: NVDAX"}])
+        say = says({"text": "אנבידיה הודיעה על שבב חדש.", "who": "", "tickers": []})
+        put(st, rest, say); F.report(CFG, st, rest)
+        self.assertIn("NVDAX", rest.sent[-1][1]["q"])
+
+    def test_a_rating_story(self):
+        a = "מורגן סטנלי העלתה את הדירוג של אנבידיה מהחזק לקנייה, והעלתה את מחיר היעד ל-250.5 דולר. המניה עלתה 3% אחרי הפרסום."
+        self.assertEqual(F.no_target(a), "מורגן סטנלי העלתה את הדירוג של אנבידיה מהחזק לקנייה. המניה עלתה 3% אחרי הפרסום.")
+        self.assertEqual(F.no_target("מחיר היעד עלה ל-250 דולר. הדירוג נשאר."), "הדירוג נשאר.")
+        for yes in (a, "UBS הורידה את ההמלצה על טסלה למכירה", "Citi upgraded Nvidia"):
+            self.assertTrue(F.rated(yes), yes)
+        for no in (ROW["body"], "מודי'ס הורידה את דירוג האשראי של בואינג", "אנליסטים מעריכים שהמכס יעלה 2 מיליארד דולר", "אנבידיה הודיעה על שבב חדש"):
+            self.assertFalse(F.rated(no), no)
+        st, rest = store(), Rest([{**ROW, "body": a}])
+        say = says({"text": a, "who": "מורגן סטנלי"})
+        put(st, rest, say); F.report(CFG, st, rest)
+        self.assertEqual((rest.sent[-1][1]["q"], F.waiting(st, NOW, 9)), (F.WHO_SAID, []))                  # no source: he is asked, nothing is written
+        st, seen = store(), []
+        put(st, Rest([{**ROW, "body": a + "\nמניה: NVDA\nמקור: רויטרס"}]), say)
+        w = F.waiting(st, NOW, 9)[0]
+        self.assertNotIn("250", w["text"]); self.assertTrue(w["rated"])
+        W.write_article(w, "tech", "ז", [], w["text"], {}, "k", lambda p, *x: seen.append(p) or None)
+        self.assertIn(W.RATED_RULE, seen[0]); self.assertIn("רויטרס", seen[0])
+
     def test_a_reply_to_a_request_keeps_its_source(self):
         self.assertEqual(F.credit("אנבידיה הודיעה.\nמקור: מסמכי החברה\n(מדובר על NVIDIA, NVDA)"), "מסמכי החברה")
 

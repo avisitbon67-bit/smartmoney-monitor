@@ -1013,7 +1013,6 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 .aiev button{flex:0 0 170px;text-align:start;background:#ffffffb3;border:1px solid #fff;border-radius:14px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer;min-height:96px;display:flex;flex-direction:column;gap:4px}
 .aiev small{font-size:11.5px;color:var(--sub)}.aiev b{font-size:14px;line-height:1.35}
 .aiev .k{font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 7px;align-self:flex-start}.aiev .k.e{background:#eef2ff;color:#3730a3}.aiev .k.r{background:#fff4e5;color:#b45309}
-.airat .ch{font-size:12.5px;color:#334155}
 @media (min-width:920px){.aiscr>div{flex-basis:300px}.aigrid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}.aigrid>.sec{margin:0}}
 /* ---------- the community (הקהילה): a floating window over every section ---------- */
 .cmfab{position:fixed;inset-inline-end:10px;bottom:calc(138px + env(safe-area-inset-bottom));z-index:59;width:54px;height:54px;padding:0;border-radius:50%;border:2px solid #fff;cursor:pointer;display:grid;place-items:center;color:#fff;background:var(--activeg);box-shadow:var(--activesh),0 8px 20px #0b2a6b55}
@@ -1816,10 +1815,10 @@ async function factsView(){
     <p class="mbs">המסך הזה פתוח רק לך. הקהל רואה רק את הכתבות שיוצאות ממנו, בחדשות.</p>
     <form id="fxform" onsubmit="return false">
       <div class="fxw" role="group" aria-label="סוג ההודעה">${[["fact","עובדה"],["opinion","דעה"]].map(([k,l]) => `<button type="button" class="${FX.kind===k?"on":""}" aria-pressed="${FX.kind===k}" data-fxk="${k}">${l}</button>`).join("")}</div>
-      <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="40000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי. כל הודעה היא כתבה אחת. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;מקור: S&amp;P"}">${esc(FX.body)}</textarea></label>
+      <label class="fxl">${FX.kind === "opinion" ? "מה דעתך?" : "מה קרה היום?"}<textarea data-fx="body" rows="7" maxlength="40000" placeholder="${FX.kind === "opinion" ? "כתוב חופשי, דעה אחת בכל פעם. למשל:&#10;לדעתי השוק טועה לגבי הדירוג של אנבידיה. העסק חזק, הבעיה היא הניהול" : "כתוב חופשי. כל הודעה היא כתבה אחת. למשל:&#10;S&amp;P הורידה לאנבידיה את הדירוג ל-AA-&#10;מניה: NVDA&#10;מקור: S&amp;P"}">${esc(FX.body)}</textarea></label>
       ${FX.at || FX.later ? `<label class="fxl">מתי לפרסם?<input type="datetime-local" data-fx="at" value="${esc(FX.at)}"></label>` : '<button type="button" class="adx fxlt" data-fxlater="1">לתזמן למועד אחר</button>'}
       <button type="button" class="btn lbtn" id="fxsend" ${FX.busy ? "disabled" : ""}>שליחה לכתבים</button><div class="edmsg" id="fxmsg" role="status">${esc(FX.msg)}</div>
-      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, והיא עולה בחדשות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל הודעה נכתבת כתבה אחת. לכמה כתבות בהודעה אחת: שורה של --- ביניהן. שורה אחרונה שמתחילה ב"מקור:" מוצגת בכתבה. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
+      <p class="mbs">${FX.kind === "opinion" ? "אחד הכתבים כותב מזה כתבת פרשנות וחותם עליה, והיא עולה בחדשות. בלי להמליץ לקנות או למכור." : `במילים שלך, בלי להדביק מכתבה. הכתבים מבינים לבד על איזו חברה מדובר, ומכל הודעה נכתבת כתבה אחת. לכמה כתבות בהודעה אחת: שורה של --- ביניהן. שורה כמו "מניה: NVDA" קובעת באיזה עמוד מניה הכתבה תופיע. שורה אחרונה שמתחילה ב"מקור:" מוצגת בכתבה. אם משהו לא ברור, הם ישאלו אותך כאן.`}</p>
     </form></section>
     <section class="sec fx"><div class="sech">מה שלחת</div><p class="mbs">העובדות נכנסות גם לכתבת סיום המסחר ולסיכום של מחר בבוקר.</p>${fxRows()}</section>`;
 }
@@ -2550,7 +2549,7 @@ function track(){
 /* ---------- a taste of a paid section: something real to see, what is inside, and the plan that opens it ---------- */
 const TASTE = {news:"כל הכתבות במלואן, הזווית של הכתבים והמניות שקשורות לכל סיפור.", videos:"סרטוני הניתוח של אבי, במסך מלא.", analyses:"ניתוחים גרפיים של אבי על מניות, מדדים ומטבעות.",
   insiders:"מי קנה, כמה ומתי: כל קנייה ומכירה של מנהלים ודירקטורים בחברה שלהם.", inst:"אילו קרנות גדולות פתחו החזקה, הגדילו או יצאו, לפי הדיווח הרבעוני שלהן.", options:"העסקאות הגדולות מהרגיל, ובדיקה למחרת אם הפוזיציה נשארה פתוחה.",
-  tech:"מגמה, חוזק יחסי ו-RSI לכל מניה.", fund:"מרווחים, תזרים ומכפילים מול הסקטור.", earn:"סיכום בעברית כמה דקות אחרי כל דוח, מול הצפי.", track:"מה קרה למניות אחרי כל סוג התראה."};
+  tech:"מגמה, חוזק יחסי ו-RSI לכל מניה.", fund:"מרווחים, תזרים ומכפילים מול הסקטור.", earn:"סיכום בעברית כמה דקות אחרי כל דוח, מול הרבעון המקביל.", track:"מה קרה למניות אחרי כל סוג התראה."};
 const PLAN_OF = {1:"news", 2:"insiders", 3:"pro"};
 const planBtn = lvl => { const p = PLANS.find(x => x.k === PLAN_OF[lvl]);
   return `<button class="cta" data-goto="plans">מסלול ${NEED_PLAN[lvl]}${p ? ` · ${p.m} ₪ לחודש` : ""}</button>`; };
@@ -3200,22 +3199,15 @@ function earnView(){
   const DOW = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"], dow = d => DOW[new Date(d+"T12:00:00Z").getUTCDay()];
   const card = e => { const k = e.s+"|"+e.d, s = e.sum, open = earnOpen.has(k) || (s && earnOpen.size === 0 && e.d === today);
     const st = e.f ? `<span class="est done">${s ? "יש סיכום" : "הדוח פורסם"}</span>` : e.d < today ? `<span class="est wait">ממתין לדוח</span>` : `<span class="est">צפוי</span>`;
-    const C = e.cmp || {}, VD = {beat:"מעל הצפי", miss:"מתחת לצפי", inline:"בהתאם לצפי"};
-    const usd = v => v == null ? "" : Math.abs(v) >= 1e9 ? "$" + (v/1e9).toFixed(v >= 1e10 ? 1 : 2) + "B" : Math.abs(v) >= 1e6 ? "$" + (v/1e6).toFixed(0) + "M" : "$" + (+v).toFixed(2);
-    const pc = x => (x > 0 ? "+" : "") + x + "%";
-    const line = (lab, act, sub, c, fmt) => !act && !c ? "" : `<div class="ekp"><span class="l">${lab}</span>
-      <span class="a"><bdi class="num" dir="ltr">${esc(act || fmt(c.a))}</bdi>${sub?`<small>${sub}</small>`:""}</span>
-      ${c ? `<span class="e">צפי <b class="num">${esc(fmt(c.e))}</b></span><span class="vd ${c.v}">${VD[c.v]} <bdi dir="ltr">${pc(c.pct)}</bdi></span>` : `<span class="e">אין צפי</span>`}</div>`;
-    const gtxt = C.guide ? (C.guide.lo != null && C.guide.hi != null && C.guide.lo !== C.guide.hi ? (C.guide.kind==="rev"?usd:(v=>"$"+(+v).toFixed(2)))(C.guide.lo) + "–" + (C.guide.kind==="rev"?usd:(v=>"$"+(+v).toFixed(2)))(C.guide.hi) : "") : "";
-    const kpis = s ? line("הכנסות", s.rev, s.rev_yoy ? `לעומת אשתקד <bdi dir="ltr">${esc(s.rev_yoy)}</bdi>` : "", C.rev, usd)
-      + line("רווח למניה", s.eps, esc(s.eps_note||""), C.eps, v => "$" + (+v).toFixed(2))
-      + (C.guide ? line("תחזית", gtxt, (C.guide.kind==="rev"?"הכנסות":"רווח למניה") + (C.guide.per==="q"?" לרבעון הבא":" לשנה"), C.guide, C.guide.kind==="rev"?usd:(v=>"$"+(+v).toFixed(2)))
-         : s.guide ? `<div class="ekp"><span class="l">תחזית</span><span class="a" style="font-size:13px;font-weight:600">${esc(s.guide)}</span></div>` : "") : "";
+    const ch = v => v ? `לעומת אשתקד <bdi dir="ltr">${esc(v)}</bdi>` : "";
+    const line = (lab, act, sub) => !act ? "" : `<div class="ekp"><span class="l">${lab}</span><span class="a"><bdi class="num" dir="ltr">${esc(act)}</bdi>${sub?`<small>${sub}</small>`:""}</span></div>`;
+    const kpis = s ? line("הכנסות", s.rev, ch(s.rev_yoy)) + line("רווח למניה", s.eps, [esc(s.eps_note||""), ch(s.eps_yoy)].filter(Boolean).join(" · "))
+      + (s.guide ? `<div class="ekp"><span class="l">תחזית החברה</span><span class="a" style="font-size:13px;font-weight:600">${esc(s.guide)}</span></div>` : "") : "";
     return `<div class="erc"><button class="erh" ${e.f?`data-eopen="${esc(k)}"`:""}><span class="tk">${esc(e.s)}</span><span class="nm">${esc(e.n)}</span>${st}</button>
       ${e.f && open ? `<div class="esum ${s && s.tone ? "t-"+esc(s.tone) : ""}">${s ? `<h4>${esc(s.h)}</h4>
         ${kpis?`<div class="ekps">${kpis}</div>`:""}
         ${(s.pts||[]).length?`<ul>${s.pts.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
-        ${s.guide && C.guide?`<p class="eg"><b>תחזית החברה:</b> ${esc(s.guide)}</p>`:""}` : `<p class="eg">הדוח פורסם ב-${dm(e.f)}. הסיכום יופיע כאן אחרי הריצה הבאה.</p>`}
+        ` : `<p class="eg">הדוח פורסם ב-${dm(e.f)}. הסיכום יופיע כאן אחרי הריצה הבאה.</p>`}
         ${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener">ההודעה המלאה ב-SEC ↗</a>`:""}</div>` : ""}</div>`; };
   const days = earnDay === "all" ? wdays : [earnDay];
   const body = !L.length ? `<div class="empty">${all.length ? "אין דוחות של החברות שבמעקב בשבוע הזה." : "לוח הדוחות יתמלא אוטומטית אחרי הריצה הבאה של הבוט."}</div>`
@@ -3284,7 +3276,7 @@ function econView(){
     <div class="note">לחיצה על אירוע פותחת הסבר. המועדים והנתונים מהגופים הרשמיים בארה"ב: ${esc(E.source||"")}. עדכון אחרון ${E.fetched?new Date(E.fetched).toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}. מידת ההשפעה היא דירוג קבוע שלנו. "קודם" הוא הנתון המעודכן של התקופה הקודמת, ולכן הוא עשוי להיות שונה מהפרסום המקורי. חלק מהשינויים באחוזים מחושבים מהמדדים הרשמיים. הגופים האלה לא קשורים לאפליקציה ולא אחראים להצגת הנתונים בה <bdi dir="ltr">(BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov)</bdi>. מועדים עשויים להשתנות. המידע לצורך מעקב בלבד ואינו המלצה.</div></section>`;
 }
 /* ---------- ה-AI קונה: free taste (ai_lite), all of it in pro (ai). Not investment advice. ---------- */
-let aiScr = null, aiRat = "up";
+let aiScr = null;
 const AI_START = 100000;
 function aiChart(nav){
   const P = (nav || []).filter(r => r[1] != null);
@@ -3348,19 +3340,9 @@ function aiView(){
     .concat((A.earn||[]).map(e => ({t: Date.parse(e.d+"T21:00:00Z"), html: `<button data-sym="${esc(e.s)}"><span class="k r">דוח</span><small>${new Date(e.d+"T12:00:00Z").toLocaleDateString("he-IL",{weekday:"short",day:"2-digit",month:"2-digit"})}</small><b>${esc(e.s)}</b><small>${esc(e.n||"")}</small></button>`})))
     .sort((a,b) => a.t - b.t).slice(0, 14);
   const evCard = ev.length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.cal}</svg>אירועים בשבוע הקרוב<span class="r"><button class="pill" data-tab="econ" style="min-height:32px;padding:4px 12px">יומן מלא</button></span></div><div class="aiev">${ev.map(e=>e.html).join("")}</div></section>` : "";
-  const R = (A.ratings||[]), RL = {up:"שדרוגים", down:"שנמוכים", init:"סיקור חדש"};
-  const RR = full ? R.filter(r => r.a === aiRat) : R;
-  const ratRow = r => `<div class="row" data-sym="${esc(r.s)}"><div class="av">${esc(r.s)}</div><div class="nm"><div class="t">${esc(r.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${esc(r.firm)}</span></div>
-      <div class="ch">${r.fr ? `${esc(r.fr)} ← ` : ""}<b class="${r.a==="down"?"neg":r.a==="up"?"pos":""}">${esc(r.to)}</b> · ${dm(r.d)}</div></div>
-      <div class="v"><div class="a">${r.tgt ? `<span class="num">$${px2(r.tgt)}</span>` : "–"}</div><div class="b">${r.up!=null ? `<span class="num ${cls(r.up)}">${pct(r.up,1)}</span> אפסייד` : "יעד מחיר"}</div></div></div>`;
-  const ratCard = R.length ? `<section class="sec airat"><div class="sech"><svg viewBox="0 0 24 24">${IC.fund}</svg>דירוגי אנליסטים<span class="r">14 יום</span></div>
-    ${full ? pills(Object.entries(RL).map(([k,l]) => [k, `${l} ${R.filter(r=>r.a===k).length}`]), "airat", aiRat) : ""}
-    <div class="list">${RR.slice(0, full ? (more.air ? 40 : 8) : 3).map(ratRow).join("") || '<div class="empty">אין שינויים בשבועיים האחרונים</div>'}</div>${full && !more.air && RR.length > 8 ? `<button class="more" data-more="air">עוד ${Math.min(40, RR.length) - 8} ▾</button>` : ""}
-    ${!full && (A.rn||0) > 3 ? `<div class="aiscr" style="display:block;overflow:visible">${aiLock(`עוד ${A.rn - 3} שינויי דירוג`)}</div>` : ""}</section>` : "";
-  return `<div class="aigrid"><div>${pfCard}</div><div>${foCard}${evCard}</div></div>${scCard}${ratCard}
+  return `<div class="aigrid"><div>${pfCard}</div><div>${foCard}${evCard}</div></div>${scCard}
     <div class="note">תיק וירטואלי להמחשה. הנתונים בהשהיה של כ-15 דקות ומבוססים על מידע פומבי (SEC, Yahoo). אין כאן ייעוץ השקעות או המלצה לקנות או למכור, וביצועי עבר לא מבטיחים ביצועים בעתיד.</div>`;
 }
-document.addEventListener("click", e => { const b = e.target.closest("[data-airat]"); if (!b) return; aiRat = b.dataset.airat; more.air = 0; view(); });
 /* ---------- calculators: free for everyone; the numbers stay on this device (lord_calc) ---------- */
 const CALC_TABS = [["grow","ריבית דריבית"],["goal","יעד חיסכון"],["trade","רווח והפסד לעסקה"],["size","גודל פוזיציה"]];
 const CALC_DEF = {tab:"grow", cur:"ils",
@@ -4386,9 +4368,9 @@ async function spMore(sym){
       out.push(spSec("טכני", kv([["חודש", `<span class="${cls(t.ret_1m)}">${pct(t.ret_1m)}</span>`], ["3 חודשים", `<span class="${cls(t.ret_3m)}">${pct(t.ret_3m)}</span>`], ["מול הסקטור (3ח')", `<span class="${cls(t.rs_sector_3m)}">${pct(t.rs_sector_3m)}</span>`], ["מגמה", t.trend ? `<span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>` : "–"], ["RSI", x1(t.rsi)], ["מחזור מול ממוצע", t.vol_ratio ? "×" + t.vol_ratio.toFixed(1) : "–"]]), "tech", sym));
       out.push(spSec("פונדמנטלי", kv([["צמיחת הכנסות", `<span class="${cls(f.revenue_growth_ttm)}">${pct(f.revenue_growth_ttm,1)}</span>`], ["מרווח תפעולי", `${pc0(f.op_margin)} <span class="sub">(${pc0(med.op_margin)})</span>`], ["מכפיל רווח", `${x1(f.pe)} <span class="sub">(${x1(med.pe)})</span>`], ["תשואת תזרים", pct(f.fcf_yield,1)]]), "fund", sym));
       const E = ((D.earn||{}).ev || []).filter(e => e.s === sym).sort((a,b) => a.d < b.d ? 1 : -1), today = (D.earn||{}).today || "";
-      const nx = E.filter(e => e.d >= today && !e.f).pop() || null, lastE = E.find(e => e.sum) || null, VD = {beat:["pos","מעל הצפי"], miss:["neg","מתחת לצפי"], inline:["mute","בהתאם לצפי"]};
+      const nx = E.filter(e => e.d >= today && !e.f).pop() || null, lastE = E.find(e => e.sum) || null;
       const nextD = nx ? nx.d : (o && o.next_earnings) || null;
-      const cmp = lastE && lastE.cmp ? Object.entries(lastE.cmp).filter(([,v]) => VD[v]).map(([k,v]) => `<span class="wchip ${VD[v][0]}">${({rev:"הכנסות",eps:"רווח למניה",guide:"תחזית"})[k]||k}: ${VD[v][1]}</span>`).join("") : "";
+      const cmp = lastE ? [["הכנסות","rev_yoy"],["רווח למניה","eps_yoy"]].filter(([,k]) => lastE.sum[k]).map(([l,k]) => `<span class="wchip mute">${l}: <bdi dir="ltr">${esc(lastE.sum[k])}</bdi> לעומת אשתקד</span>`).join("") : "";
       const reps = pr ? pr.reports.filter(r => r.symbol === sym).slice(0, 3) : [];
       out.push(spSec("דוחות", `${kv([["הדוח הבא", nextD ? dm(nextD) + "." + nextD.slice(2,4) : "–"], ["הדוח האחרון", reps[0] ? dm(reps[0].filing_date) : "–"]])}
         ${lastE ? `<div class="list"><div class="row" style="cursor:default"><div class="nm"><div class="t" style="font-size:15px">${esc((lastE.sum && lastE.sum.h) || "סיכום הדוח האחרון")}</div>${cmp ? `<div class="wchips">${cmp}</div>` : ""}</div></div></div>` : ""}`, "fund", sym));
@@ -5096,7 +5078,7 @@ const PLAN_TOUR = {
      {tab:"inst", t:"מוסדיים", p:"קרנות גדולות שמגדילות או מקטינות החזקות, לפי הדיווח הרבעוני שלהן, ודיווחים על החזקה של יותר מ-5%."},
      {tab:"options", t:"אופציות חריגות", p:"עסקאות אופציות גדולות מהרגיל, עם בדיקה למחרת אם הפוזיציה נשארה פתוחה."},
      {tab:"tech", t:"טכני ופונדמנטלי", p:"מגמה, חוזק יחסי ו-RSI לכל מניה. בלשונית ״פונדמנטלי״: מרווחים, תזרים ומכפילים מול הסקטור."},
-     {tab:"earn", t:"דוחות", p:"החברות שמדווחות השבוע. כמה דקות אחרי הדוח מופיע סיכום בעברית: הכנסות, רווח ותחזית מול הצפי."},
+     {tab:"earn", t:"דוחות", p:"החברות שמדווחות השבוע. כמה דקות אחרי הדוח מופיע סיכום בעברית: הכנסות ורווח מול הרבעון המקביל, ותחזית החברה."},
      {tab:"track", t:"ביצועים", p:"מה קרה למניות אחרי כל סוג התראה. כך רואים אילו סימנים עבדו בפועל."}]};
 const PLAN_KEY = lv => "lord_tour_p" + lv;
 const seenP = lv => { try { return !!localStorage.getItem(PLAN_KEY(lv)); } catch(e) { return true; } };

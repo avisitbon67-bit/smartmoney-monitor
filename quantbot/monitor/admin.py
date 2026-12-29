@@ -26,7 +26,7 @@ from . import community as CM
 
 log = logging.getLogger(__name__)
 DEFAULTS = {"briefs_live": False, "articles_day": 50, "events_day": 40, "brief_hours": 2, "paused": False}
-WRITING = {"news", "writers", "events", "earn", "ai", "ratings"}      # the jobs that publish text: they rest while he pressed stop
+WRITING = {"news", "writers", "events", "earn", "ai"}      # the jobs that publish text: they rest while he pressed stop
 LIMITS = {"articles_day": (0, 60), "events_day": (0, 60), "brief_hours": (1, 9)}
 PRICE = {"sonnet": (2.0, 10.0), "haiku": (1.0, 5.0)}      # dollars per million tokens, in and out. An estimate: the bill is in the Console
 _LOCK, _USED = threading.Lock(), [0.0, 0]
@@ -194,7 +194,7 @@ def tell(cfg, users: set, title: str, body: str, tag: str, rest=None, send=None,
 # ---------------------------------------------------------------- what is broken
 JOB_HE = {"quotes": "מחירים", "prices": "מחירי סגירה", "insiders": "בעלי עניין", "holders": "מחזיקים גדולים", "funds_13f": "מוסדיים", "options": "אופציות",
           "reports": "דוחות", "wide": "סריקת השוק", "videos": "סרטונים", "course": "הקורס", "news": "חדשות", "writers": "הכתבים", "indices": "מדדים",
-          "econ": "היומן הכלכלי", "earn": "סיכומי הדוחות", "events": "דיווחי החברות", "ratings": "הדירוגים", "ai": "ה-AI קונה", "datacheck": "בדיקת הנתונים היומית"}
+          "econ": "היומן הכלכלי", "earn": "סיכומי הדוחות", "events": "דיווחי החברות", "ai": "ה-AI קונה", "datacheck": "בדיקת הנתונים היומית"}
 STREAK = 2                                               # one failure is often a passing fault: told only when the next try failed too
 STOPPED = timedelta(minutes=60)
 

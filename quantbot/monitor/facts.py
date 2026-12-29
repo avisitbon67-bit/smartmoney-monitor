@@ -44,6 +44,38 @@ ABOUT = re.compile(r"^\(מדובר על .*\)$")                    # the line ra
 ANSWERED = 50                                             # the facts of a note that was asked about are numbered from here, in the same order
 
 
+# the stocks as he named them ("מניה: NVDA"): the article goes to their pages, and to no other
+STOCK = re.compile(r"^[ \t*•\-]*(?:מניה|מניות|סימול|סימולים)[ \t*]*:(?=[^\n]*[A-Za-z])([^\n\d]{1,90})$\n?", re.M)
+# a bank changed its view of a stock. The rating of a company's debt (S&P, Moody's, Fitch) is another matter: they announce it themselves
+TARGET = re.compile(r"מחירי? ה?יעד|יעדי? ה?מחיר|price target", re.I)
+RATED = re.compile(r"(?:העל|הורי|הורד|שדרג|שנמכ|חתכ|פתח|שינ|עדכ)[^.\n]{0,60}(?:דירוג|המלצ|סיקור)|(?:דירוג|המלצ)[^.\n]{0,40}(?:קנייה|קניה|מכירה|החזק|תשואת|ניטרלי|משקל)|\b(?:up|down)grad", re.I)
+DEBT = re.compile(r"S&P (?:Global )?(?:הוריד|העל|אשרר|שינ|פרסמ)|מודי['׳]?ס|Moody|פיץ['׳]?|Fitch|דירוג ה?(?:אשראי|חוב)|אג[\"״]ח", re.I)
+WHO_SAID = "מי דיווח על שינוי הדירוג? בכתבה ייכתב \"לפי דיווח של...\""
+
+
+def rated(body: str) -> bool:
+    return bool(TARGET.search(body or "") or RATED.search(body or "") and not DEBT.search(body or ""))
+
+
+def named(body: str) -> tuple[bool, list[str]]:
+    """(did he write a stock line, the symbols in it)."""
+    lines = [m[1] for m in STOCK.finditer(body or "")]
+    big = re.findall(r"(?<![A-Za-z])[A-Z]{1,5}(?:[.\-][A-Z])?(?![A-Za-z])", " ".join(lines))
+    return bool(lines), list(dict.fromkeys(x.upper().replace(".", "-") for x in big or re.findall(r"[A-Za-z]{1,5}(?:[.\-][A-Za-z])?(?![A-Za-z])", " ".join(lines))))
+
+
+def no_target(text: str) -> str:
+    """The text without what it says of a target price; a sentence that is only about it goes out whole."""
+    out = []
+    for s in re.split(r"(?<=[.!?])\s+(?=[^\d])", text):
+        parts = re.split(r"(?<=,)\s+|\s+(?=ו[א-ת]{3,})", s)
+        if TARGET.search(parts[0]):
+            continue
+        keep = " ".join(x for x in parts if not TARGET.search(x)).rstrip(" ,.")
+        out.append(keep + "." if keep else "")
+    return " ".join(x for x in out if x)
+
+
 def pieces(body: str) -> list[str]:
     parts = [p.strip() for p in LINE.split(body or "") if len(p.strip()) >= 10][:MOST]
     return parts if len(parts) > 1 else [body or ""]
@@ -61,7 +93,7 @@ def credit(body: str) -> str:
     found = list(STORY.finditer(body or ""))
     if len(found) != 1:
         return ""
-    first, *rest = [x for x in body[found[0].end():].strip().splitlines() if not ABOUT.match(x.strip())] or [""]
+    first, *rest = [x for x in body[found[0].end():].strip().splitlines() if not ABOUT.match(x.strip()) and not STOCK.match(x)] or [""]
     if any(not re.fullmatch(r"\s*(?:https?://\S+)?\s*", x) for x in rest):
         return ""
     return " ".join([first, *rest]).strip(" .")[:400].strip()
@@ -118,7 +150,10 @@ def split(body: str, key: str, index: dict[str, str], call, reply: tuple[str, st
     asking = ("ask: שאלה קצרה אחת בעברית אליו, רק אם בלי התשובה אי אפשר לכתוב נכון: לא ברור על איזו חברה מדובר, מה בדיוק קרה, או מי הגוף שהודיע או החליט (כשיש גוף כזה והוא לא כתב אותו). "
               "תנועת מחיר, נתון ידוע או אירוע שהחברה עצמה עשתה לא צריכים מקור. ברוב המקרים ask ריק. לעולם לא לנחש מקור. ") if not reply else (
               f"כבר שאלת אותו: '{reply[0][:300]}', והוא ענה: '{reply[1][:500]}'. השתמש בתשובה. אם הוא לא יודע, who ריק, בלי לנחש. ask תמיד ריק עכשיו. עובדה שעדיין אי אפשר להבין לא מוחזרת. ")
-    said = body + ("\n" + reply[1] if reply else "")
+    body = STOCK.sub("", body)                            # an instruction to us, not a part of the story (sync reads it)
+    said, bank = body + ("\n" + reply[1] if reply else ""), rated(body)
+    if bank:
+        asking += "זו ידיעה על שינוי דירוג של אנליסט: לכתוב את שם הבנק או בית ההשקעות, מה היה הדירוג ומה הוא עכשיו. לא לכתוב מחיר יעד. "
     post = not reply and bool(POST.search(body[:300]))
     if post:                                              # one article for the whole of it, and it stays the words of whoever wrote it
         got = call("בעל האפליקציה הביא פוסט או ציוץ שמישהו כתב. החזר אותו כעובדה אחת בלבד: האדם הזה כתב את הדברים. לא שהם נכונים. "
@@ -144,6 +179,7 @@ def split(body: str, key: str, index: dict[str, str], call, reply: tuple[str, st
             continue
         text = " ".join(str(f.get("text") or "").split())[:3000 if post else EVENT_LEN]
         text = WR.clean_text(text, said)                  # a number that is not in the note costs its sentence, not the article
+        text = no_target(text) if bank else text
         if len(text) < 10 or WR.unsourced(text, said):
             continue
         who = str(f.get("who") or "").strip()[:60]
@@ -182,6 +218,21 @@ def in_session(created: datetime, when: str | None) -> bool:
 
 def question(open_: list[dict]) -> str:
     return " ".join(dict.fromkeys(f["ask"] for f in open_))[:400]
+
+
+def tagged(f: dict, said: str, index: dict[str, str], reply: tuple[str, str] | None) -> dict:
+    """The fact with the stocks he named instead of the guessed ones, and with a question when a symbol is not known or nobody is named as the source of a rating."""
+    line, syms = named(said)
+    good = [s for s in syms if s in index][:3]
+    if good:
+        f = {**f, "syms": good}
+    if reply or f["ask"]:
+        return f
+    if line and not good:
+        return {**f, "ask": f"לא מצאנו את הסימול {', '.join(syms)[:40]}. מה הסימול הנכון?"}
+    if rated(said) and not credit(said) and "לפי" not in said:
+        return {**f, "ask": WHO_SAID}
+    return f
 
 
 def sync(cfg, store: MonitorStore, rest=None, now: datetime | None = None, call=None, key: str | None = None) -> int:
@@ -235,7 +286,7 @@ def sync(cfg, store: MonitorStore, rest=None, now: datetime | None = None, call=
             reply = (question(open_), answer)
             todo = [(ANSWERED + int(f["id"].split(".")[-1]), f["body"]) for f in open_]
         read = [(k, split(text, key, index, call, reply)) for k, text in todo]
-        got = [(k, f) for k, fs in read for f in fs or []]
+        got = [(k, tagged(f, pieces(body)[k % ANSWERED] if k % ANSWERED < len(pieces(body)) else "", index, reply)) for k, fs in read for f in fs or []]
         if any(fs is None for _, fs in read):
             print("facts: the AI service did not answer, the note waits for the next run", flush=True)
             break
@@ -358,7 +409,7 @@ def waiting(store: MonitorStore, now: datetime, limit: int) -> list[dict]:
                       "AND (a.key IS NULL OR (a.tries > 0 AND a.tries < ?)) ORDER BY f.created, f.id LIMIT ?", (since, TRIES, max(0, limit)))
     rows = [{**r, "credit": credit(piece(r["said"], r["id"]))} for r in rows]
     return [{"key": f"fact/{r['id']}", "title": r["body"][:160], "text": source(store, r), "url": "", "link": "", "web": 2, "src": r["src"],
-             "country": "", "fact": True, "credit": r["credit"], "long": len(r["body"]) > 700} for r in rows]
+             "country": "", "fact": True, "tk": [s for s in named(piece(r["said"], r["id"]))[1] if s in json.loads(r["syms"])], "rated": rated(r["body"]), "credit": r["credit"], "long": len(r["body"]) > 700} for r in rows]
 
 
 def brief(text: str) -> str:

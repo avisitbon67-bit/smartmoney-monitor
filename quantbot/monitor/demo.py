@@ -286,18 +286,17 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
     t_et = today
     mon_e = t_et + timedelta(days=(7 - t_et.weekday()) % 7 if t_et.weekday() >= 5 else -t_et.weekday())
     demo_sum = {"h": "הכנסות שיא ברבעון, החברה העלתה את התחזית לשנה (demo)", "rev": "$24.6B", "rev_yoy": "+12%",
-                "eps": "$2.18", "eps_note": "מותאם", "guide": "הכנסות של $25.5B–$26.0B ברבעון הבא (demo)",
+                "eps": "$2.18", "eps_yoy": "+9%", "eps_note": "מותאם", "guide": "הכנסות של $25.5B–$26.0B ברבעון הבא (demo)",
                 "pts": ["צמיחה במגזר הענן (demo)", "שולי רווח גולמי של 46% (demo)", "רכישה חוזרת של מניות בהיקף $10B (demo)"], "tone": "pos",
                 "rev_usd": 24.6e9, "eps_adj": 2.18, "g_period": "q", "g_rev_lo": 25.5e9, "g_rev_hi": 26.0e9}
-    demo_est = {"rev": 24.1e9, "eps": 2.19, "rev_next": 25.4e9}
     rows = []
     for i, sym in enumerate(syms):
         d = mon_e + timedelta(days=(i % 5) + (7 if i >= 20 else 0))
         done = d < t_et or (d == t_et and i % 2 == 0)
         rows.append((sym, d.isoformat(), f"demo-{i}" if done else None, "https://www.sec.gov/" if done else None,
                      d.isoformat() if done else None, json.dumps(demo_sum, ensure_ascii=False) if done and i % 3 else None,
-                     d.isoformat() + "T21:00:00Z" if done else None, json.dumps(demo_est), None))
-    store.db.executemany("INSERT OR REPLACE INTO earn_events VALUES (?,?,?,?,?,?,?,?,?)", rows)
+                     d.isoformat() + "T21:00:00Z" if done else None))
+    store.db.executemany("INSERT OR REPLACE INTO earn_events VALUES (?,?,?,?,?,?,?)", rows)
     store.db.commit()
 
     # indices, futures, forex, commodities and crypto (made-up values; demo only)
@@ -322,8 +321,8 @@ def _demo_extras(store: MonitorStore, cfg: MonitorConfig, rnd: random.Random, to
 
 
 def build_demo_ai(store: MonitorStore, cfg: MonitorConfig, today: date | None = None, seed: int = 11) -> None:
-    """"ה-AI קונה" on MADE-UP data: the model portfolio replayed over the demo's last ~3 months, a stock in
-    focus and analysts' rating changes."""
+    """"ה-AI קונה" on MADE-UP data: the model portfolio replayed over the demo's last ~3 months, and a stock in
+    focus."""
     import pandas as pd
 
     from . import ideas
@@ -367,18 +366,3 @@ def build_demo_ai(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
                                   "tags": ideas.tags_of(core["scores"][fs], "buy"),
                                   "text": f"שלושה בעלי עניין ב-{fs} קנו מניות בשוק הפתוח בשבועיים האחרונים, ובשוק האופציות נרשמו "
                                           "הימורים חריגים על עלייה. המניה במגמה עולה ונמצאת כ-4% מתחת לשיא השנתי. (נתוני דוגמה)"})
-    ideas.ensure_schema(store)
-    firms = ["Morgan Stanley", "Goldman Sachs", "JPMorgan", "Citi", "Bank of America", "UBS", "Barclays", "Jefferies",
-             "Wells Fargo", "Piper Sandler", "Raymond James", "Evercore ISI"]
-    moves = {"up": [("Hold", "Buy"), ("Neutral", "Outperform"), ("Equal-Weight", "Overweight"), ("Sell", "Neutral")],
-             "down": [("Buy", "Hold"), ("Outperform", "Neutral"), ("Overweight", "Equal-Weight"), ("Neutral", "Underperform")],
-             "init": [("", "Buy"), ("", "Overweight"), ("", "Neutral"), ("", "Outperform")]}
-    syms = [s for s in core["tech"] if s in core["companies"]]
-    for a, n in (("up", 14), ("down", 9), ("init", 7)):
-        for s in rnd.sample(syms, n):
-            fr, to = rnd.choice(moves[a])
-            px = core["tech"][s]["close"]
-            tgt = round(px * (1 + (rnd.uniform(0.08, 0.35) if a != "down" else rnd.uniform(-0.12, 0.08))))
-            store.db.execute("INSERT OR REPLACE INTO analyst_actions VALUES (?,?,?,?,?,?,?,?)",
-                             (s, (today - timedelta(days=rnd.randint(0, 9))).isoformat(), rnd.choice(firms), a, fr, to, tgt, None))
-    store.db.commit()

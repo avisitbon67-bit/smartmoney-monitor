@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 HTML = Path(__file__).with_name("dashboard.html")
 # The next design, published side by side as preview.html until it is approved (production stays index.html).
 HTML_NEXT = Path(__file__).with_name("dashboard_next.html")
-JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "events", "ratings", "ai")
+JOBS = ("quotes", "prices", "insiders", "holders", "funds_13f", "options", "reports", "wide", "videos", "course", "news", "writers", "indices", "econ", "earn", "events", "ai")
 
 
 def ui_version() -> str:
@@ -118,9 +118,8 @@ class Scheduler:
                  "writers": lambda: WR.job_writers(store, self.cfg, client=client),
                  "indices": lambda: C.job_indices(store, self.cfg, self.price_provider),
                  "econ": lambda: EC.job_econ(store, self.cfg),
-                 "earn": lambda: ER.job_earn(store, client, self.cfg, est=self.price_provider),
+                 "earn": lambda: ER.job_earn(store, client, self.cfg),
                  "events": lambda: CE.job_events(store, client, self.cfg),
-                 "ratings": lambda: AI.job_ratings(store, self.cfg),
                  "ai": lambda: AI.job_ai(store, self.cfg),
                  "reports": lambda: C.job_reports(client, store, self.cfg)}[job]()
             store.job_end(job, True, n, f"{n} new rows")

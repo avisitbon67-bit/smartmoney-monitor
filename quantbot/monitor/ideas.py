@@ -1,12 +1,10 @@
-"""ה-AI קונה: a virtual model portfolio the bot runs by itself, ready-made screens, a stock in focus and analysts'
-rating changes.
+"""ה-AI קונה: a virtual model portfolio the bot runs by itself, ready-made screens and a stock in focus.
 
 The portfolio is honest by construction: it starts with $100,000 on the day it is switched on, trades only at the
 last close the bot already has, and its record is kept from that day forward (no backtest). Picks come from the
 composite score; the AI only writes the Hebrew "why" from the numbers it is given. Not investment advice.
 
   job_ai(store, cfg)        weekly rebalance + daily mark-to-market + stock in focus   (kv "ai_pf", "ai_focus")
-  job_ratings(store, cfg)   analysts' upgrades / downgrades / initiations from Yahoo  (table analyst_actions)
   ai_block(core, store)     what the app shows: "ai" (pro) and "ai_lite" (free taste)
 """
 from __future__ import annotations
@@ -14,7 +12,7 @@ from __future__ import annotations
 import json
 import os
 import urllib.request
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 START_CASH = 100_000.0
 N_POS = 10              # positions held
@@ -28,21 +26,6 @@ SMART = ("insider", "options", "institutional", "fundamental")
 TAGS = {"insider": ("בעלי עניין קונים", "בעלי עניין מוכרים"), "options": ("אופציות Calls חריגות", "אופציות Puts חריגות"),
         "institutional": ("קרנות מגדילות", "קרנות מקטינות"), "fundamental": ("דוחות חזקים", "דוחות חלשים"),
         "technical": ("מגמה עולה", "מגמה יורדת")}
-
-SCHEMA = """CREATE TABLE IF NOT EXISTS analyst_actions (symbol TEXT, date TEXT, firm TEXT, action TEXT, from_grade TEXT,
-  to_grade TEXT, tgt REAL, prior_tgt REAL, PRIMARY KEY (symbol, date, firm));"""
-GRADE_HE = {"buy": "קנייה", "strong buy": "קנייה חזקה", "outperform": "תשואת יתר", "overweight": "משקל יתר",
-            "market outperform": "תשואת יתר", "sector outperform": "תשואת יתר", "positive": "חיובי", "accumulate": "צבירה",
-            "add": "הוספה", "hold": "החזק", "neutral": "ניטרלי", "equal-weight": "משקל שוק", "equal weight": "משקל שוק",
-            "market perform": "ביצועי שוק", "sector perform": "ביצועי שוק", "in-line": "בהתאם לשוק", "peer perform": "ביצועי שוק",
-            "sell": "מכירה", "strong sell": "מכירה חזקה", "underperform": "תשואת חסר", "underweight": "משקל חסר",
-            "reduce": "הקטנה", "negative": "שלילי", "market underperform": "תשואת חסר", "sector underperform": "תשואת חסר"}
-
-
-def grade_he(g: str | None) -> str:
-    g = (g or "").strip()
-    return GRADE_HE.get(g.lower(), g)
-
 
 def tags_of(parts: dict, side: str = "") -> list[str]:
     """Short Hebrew reasons from the score's components (strongest first); a buy shows only what is for it, a sale
@@ -220,73 +203,6 @@ def job_ai(store, cfg, today: date | None = None, why=ai_why, focus_text=ai_focu
     return len(made)
 
 
-# ---------------------------------------------------------------- analysts
-def ensure_schema(store) -> None:
-    store.db.executescript(SCHEMA)
-
-
-def yahoo_actions(symbol: str) -> list[dict]:
-    import yfinance as yf  # lazy
-    df = yf.Ticker(symbol).upgrades_downgrades
-    if df is None or getattr(df, "empty", True):
-        return []
-    out = []
-    for ts, r in df.iterrows():
-        g = lambda k: r[k] if k in r and r[k] == r[k] else None  # noqa: E731  (NaN -> None)
-        out.append({"date": str(ts)[:10], "firm": g("Firm") or "", "action": (g("Action") or "").lower(),
-                    "from": g("FromGrade") or "", "to": g("ToGrade") or "",
-                    "tgt": float(g("currentPriceTarget")) if g("currentPriceTarget") else None,
-                    "prior": float(g("priorPriceTarget")) if g("priorPriceTarget") else None})
-    return out
-
-
-def job_ratings(store, cfg, fetch=yahoo_actions, batch: int = 60, days: int = 30) -> int:
-    """A batch of symbols per run (all of them within a few hours); keeps the last 30 days."""
-    ensure_schema(store)
-    syms = sorted(c["symbol"] for c in store.companies())
-    if not syms:
-        return 0
-    i = int(store.kv_get("ratings_i", 0) or 0) % len(syms)
-    chunk = (syms[i:] + syms[:i])[:batch]
-    since = (date.today() - timedelta(days=days)).isoformat()
-    n, got, errs = 0, 0, {}
-    for s in chunk:
-        try:
-            rows = fetch(s)
-            got += bool(rows)
-        except Exception as exc:  # noqa: BLE001  (Yahoo has no history for some symbols: YFDataException)
-            errs[type(exc).__name__] = errs.get(type(exc).__name__, 0) + 1
-            continue
-        for r in rows:
-            if r["date"] < since or r["action"] not in ("up", "down", "init", "main", "reit"):
-                continue
-            store.db.execute("INSERT OR REPLACE INTO analyst_actions VALUES (?,?,?,?,?,?,?,?)",
-                             (s, r["date"], r["firm"], r["action"], r["from"], r["to"], r["tgt"], r["prior"]))
-            n += 1
-    store.db.execute("DELETE FROM analyst_actions WHERE date<?", (since,))
-    store.db.commit()
-    store.kv_set("ratings_i", (i + batch) % len(syms))
-    print(f"analyst ratings: {len(chunk)} symbols, {got} with history, {n} recent rows, errors {errs or 'none'}", flush=True)
-    return n
-
-
-def ratings_rows(store, tech: dict, comps: dict, days: int = 14) -> list[dict]:
-    try:
-        ensure_schema(store)
-    except Exception:  # noqa: BLE001
-        return []
-    since = (date.today() - timedelta(days=days)).isoformat()
-    out = []
-    for r in store.rows("SELECT * FROM analyst_actions WHERE date>=? AND action IN ('up','down','init') ORDER BY date DESC", (since,)):
-        if r["symbol"] not in comps:
-            continue
-        px = (tech.get(r["symbol"]) or {}).get("close")
-        out.append({"s": r["symbol"], "n": comps[r["symbol"]].get("title") or "", "d": r["date"], "firm": r["firm"],
-                    "a": r["action"], "fr": grade_he(r["from_grade"]), "to": grade_he(r["to_grade"]), "tgt": r["tgt"],
-                    "px": px, "up": (r["tgt"] / px - 1.0) if r["tgt"] and px else None})
-    return out[:150]
-
-
 # ---------------------------------------------------------------- screens
 SCREENS = [
     ("ins", "בעלי עניין קונים", "מנהלים ודירקטורים קנו בכסף שלהם, בשוק הפתוח", "usd"),
@@ -340,14 +256,13 @@ def ai_block(core: dict, store) -> tuple[dict, dict]:
         t = tech.get(focus["s"]) or {}
         focus = {**focus, "n": (comps.get(focus["s"]) or {}).get("title") or "", "px": t.get("close"), "ret_1d": t.get("ret_1d")}
     sc = screens(core)
-    rat = ratings_rows(store, tech, comps)
     in7 = (date.fromisoformat(core["today"]) + timedelta(days=7)).isoformat() if core.get("today") else ""
     earn = sorted(({"s": s, "n": (comps.get(s) or {}).get("title") or "", "d": d} for s, d in (core.get("earnings_cal") or {}).items()
                    if d and core.get("today", "") <= d <= in7), key=lambda e: e["d"])[:20]
-    full = {"pf": pf, "focus": focus, "screens": sc, "ratings": rat, "earn": earn}
+    full = {"pf": pf, "focus": focus, "screens": sc, "earn": earn}
     lite = {"pf": {**{k: pf[k] for k in ("start", "nav", "ret", "spy_ret", "n", "wins", "closed")},
                    "trades": [t for t in pf["trades"] if t["side"] == "sell"][:6]},
             "focus": focus,
             "screens": [{**s, "rows": s["rows"][:2]} for s in sc],
-            "ratings": rat[:3], "rn": len(rat), "earn": earn}
+            "earn": earn}
     return full, lite

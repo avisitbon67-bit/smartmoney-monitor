@@ -81,10 +81,6 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(ideas.tags_of(p, "buy"), ["בעלי עניין קונים"])
         self.assertEqual(ideas.tags_of(p, "sell"), ["קרנות מקטינות"])
 
-    def test_grade_he(self):
-        self.assertEqual(ideas.grade_he("Outperform"), "תשואת יתר")
-        self.assertEqual(ideas.grade_he("Unknown X"), "Unknown X")
-
     def test_screens(self):
         core = {"tech": {"A": {"from_high": -0.01, "trend": "up", "ret_3m": 0.3, "ret_1m": -0.12},
                          "B": {"from_high": -0.2, "trend": "up", "ret_3m": 0.1, "ret_1m": 0.0}},

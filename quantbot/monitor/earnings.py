@@ -24,15 +24,15 @@ log = logging.getLogger(__name__)
 MODEL = "claude-haiku-5-5"
 ET = ZoneInfo("America/New_York")
 SCHEMA = """CREATE TABLE IF NOT EXISTS earn_events (symbol TEXT, date TEXT, accession TEXT, url TEXT, filed TEXT,
-  summary TEXT, done_at TEXT, est TEXT, est_day TEXT, PRIMARY KEY (symbol, date));"""
+  summary TEXT, done_at TEXT, PRIMARY KEY (symbol, date));"""
 
 
 def ensure_schema(store: MonitorStore) -> None:
     store.db.executescript(SCHEMA)
     cols = {r[1] for r in store.db.execute("PRAGMA table_info(earn_events)")}
-    for c in ("est", "est_day"):
-        if c not in cols:
-            store.db.execute(f"ALTER TABLE earn_events ADD COLUMN {c} TEXT")
+    if "est" in cols:                                     # analysts' forecasts that were kept until 29.12.2026: no licence to show them
+        store.db.execute("UPDATE earn_events SET est=NULL, est_day=NULL WHERE est IS NOT NULL OR est_day IS NOT NULL")
+    store.db.execute("DROP TABLE IF EXISTS analyst_actions")      # and their ratings
 
 
 def today_et(now: datetime | None = None) -> date:
@@ -75,7 +75,7 @@ NUMS = {"rev_usd": "ההכנסות ברבעון בדולרים, מספר מלא 
         "g_rev_lo": "תחזית ההכנסות של החברה: הקצה הנמוך בדולרים, מספר מלא", "g_rev_hi": "תחזית ההכנסות: הקצה הגבוה בדולרים",
         "g_eps_lo": "תחזית הרווח למניה (מותאם אם יש): הקצה הנמוך", "g_eps_hi": "תחזית הרווח למניה: הקצה הגבוה"}
 FIELDS = {"g_period": "q אם התחזית היא לרבעון הבא, y אם לשנת הכספים הנוכחית, ריק אם אין תחזית מספרית", "h": "כותרת קצרה, עד 80 תווים", "rev": "ההכנסות ברבעון, למשל $12.3B", "rev_yoy": "שינוי ההכנסות לעומת הרבעון המקביל אשתקד באחוזים, למשל +15% (חשב מהמספרים שבהודעה אם צריך)",
-          "eps": "מספר אחד בלבד: הרווח למניה המותאם אם יש, אחרת GAAP, למשל $1.23", "eps_note": "מילה אחת: מותאם או GAAP", "guide": "תחזית החברה לתקופה הבאה, עד 120 תווים, או ריק",
+          "eps": "מספר אחד בלבד: הרווח למניה המותאם אם יש, אחרת GAAP, למשל $1.23", "eps_yoy": "שינוי הרווח למניה לעומת הרבעון המקביל אשתקד באחוזים, מאותו סוג (מותאם או GAAP), למשל +8%. ריק אם אחד מהשניים שלילי או לא מופיע", "eps_note": "מילה אחת: מותאם או GAAP", "guide": "תחזית החברה לתקופה הבאה, עד 120 תווים, או ריק",
           "tone": "pos אם התוצאות השתפרו לעומת אשתקד, neg אם הורעו, אחרת ריק"}
 
 
@@ -131,27 +131,7 @@ def find_release(sub: dict, day: str) -> dict | None:
     return None
 
 
-def snapshot_estimates(store: MonitorStore, est, today: date, limit: int = 30) -> int:
-    """Once a day, the consensus of every company due in the next few days (Yahoo moves on right after a report)."""
-    if est is None or not hasattr(est, "estimates"):
-        return 0
-    rows = store.rows("SELECT symbol, date FROM earn_events WHERE accession IS NULL AND date BETWEEN ? AND ? "
-                      "AND (est_day IS NULL OR est_day < ?) ORDER BY date", (today.isoformat(), (today + timedelta(days=4)).isoformat(), today.isoformat()))
-    n = 0
-    for r in rows[:limit]:
-        try:
-            e = est.estimates(r["symbol"])
-        except Exception as exc:  # noqa: BLE001
-            log.info("estimates %s: %s", r["symbol"], exc)
-            e = {}
-        store.db.execute("UPDATE earn_events SET est=COALESCE(?, est), est_day=? WHERE symbol=? AND date=?",
-                         (json.dumps(e) if e else None, today.isoformat(), r["symbol"], r["date"]))
-        n += 1
-    store.db.commit()
-    return n
-
-
-def job_earn(store: MonitorStore, client, cfg=None, summ=summarise, now: datetime | None = None, max_checks: int = 40, est=None) -> int:
+def job_earn(store: MonitorStore, client, cfg=None, summ=summarise, now: datetime | None = None, max_checks: int = 40) -> int:
     """Keep the schedule, look for the releases that are due, summarise them. Returns new summaries."""
     ensure_schema(store)
     today = today_et(now)
@@ -159,7 +139,6 @@ def job_earn(store: MonitorStore, client, cfg=None, summ=summarise, now: datetim
     for r in store.rows("SELECT symbol, next_date FROM earnings_cal WHERE next_date BETWEEN ? AND ?", (lo, hi)):
         store.db.execute("INSERT OR IGNORE INTO earn_events (symbol, date) VALUES (?, ?)", (r["symbol"], r["next_date"]))
     store.db.commit()
-    snapshot_estimates(store, est, today)
     comp = {c["symbol"]: c for c in store.companies()}
     due = store.rows("SELECT symbol, date FROM earn_events WHERE accession IS NULL AND date BETWEEN ? AND ? ORDER BY date DESC",
                      ((today - timedelta(days=4)).isoformat(), today.isoformat()))
@@ -187,15 +166,6 @@ def job_earn(store: MonitorStore, client, cfg=None, summ=summarise, now: datetim
                 s = summ(e["symbol"], c.get("title") or e["symbol"], text, key) if len(text) > 400 else None
             except Exception as exc:  # noqa: BLE001
                 log.info("earn text %s: %s", e["symbol"], exc)
-        old = store.db.execute("SELECT est FROM earn_events WHERE symbol=? AND date=?", (e["symbol"], e["date"])).fetchone()
-        if est is not None and not (old and old[0] and "eps" in json.loads(old[0])) and hasattr(est, "eps_estimate_reported"):
-            try:                       # no snapshot before the report: Yahoo still has its EPS consensus
-                v = est.eps_estimate_reported(e["symbol"], e["date"])
-                if v is not None:
-                    store.db.execute("UPDATE earn_events SET est=? WHERE symbol=? AND date=?",
-                                     (json.dumps({**(json.loads(old[0]) if old and old[0] else {}), "eps": v}), e["symbol"], e["date"]))
-            except Exception:  # noqa: BLE001
-                pass
         store.db.execute("UPDATE earn_events SET accession=?, url=?, filed=?, summary=?, done_at=? WHERE symbol=? AND date=?",
                          (rel["accession"], url, rel["filed"], json.dumps(s, ensure_ascii=False) if s else None,
                           datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), e["symbol"], e["date"]))
@@ -203,37 +173,6 @@ def job_earn(store: MonitorStore, client, cfg=None, summ=summarise, now: datetim
         n += 1
     print(f"earnings: {len(due)} checked, {n} releases found", flush=True)
     return n
-
-
-def _vs(a, e, tol):
-    if a is None or e in (None, 0):
-        return None
-    pct = (a - e) / abs(e) * 100
-    v = "inline" if abs(pct) <= tol or abs(a - e) < 0.005 else ("beat" if a > e else "miss")
-    return {"a": a, "e": e, "pct": round(pct, 1), "v": v}
-
-
-def compare(s: dict | None, est: dict | None) -> dict:
-    """Revenue, EPS and guidance against the analysts' consensus: {"rev"|"eps"|"guide": {a, e, pct, v, ...}}."""
-    s, est = s or {}, est or {}
-    out = {}
-    r = _vs(s.get("rev_usd"), est.get("rev"), 0.5)
-    if r:
-        out["rev"] = r
-    eps = s.get("eps_adj") if s.get("eps_adj") is not None else s.get("eps_gaap")
-    r = _vs(eps, est.get("eps"), 1.0)
-    if r:
-        out["eps"] = {**r, "k": "adj" if s.get("eps_adj") is not None else "gaap"}
-    per = s.get("g_period")
-    suf = "_next" if per == "q" else "_year" if per == "y" else None
-    if suf:
-        for kind, lo, hi in (("rev", "g_rev_lo", "g_rev_hi"), ("eps", "g_eps_lo", "g_eps_hi")):
-            a = [x for x in (s.get(lo), s.get(hi)) if x is not None]
-            r = _vs(sum(a) / len(a), est.get(kind + suf), 1.0) if a else None
-            if r:
-                out["guide"] = {**r, "kind": kind, "per": per, "lo": s.get(lo), "hi": s.get(hi)}
-                break
-    return out
 
 
 def earn_block(store: MonitorStore, now: datetime | None = None) -> dict:
@@ -251,33 +190,23 @@ def earn_block(store: MonitorStore, now: datetime | None = None) -> dict:
         c = comp.get(r["symbol"], {})
         ev.append({"s": r["symbol"], "n": c.get("title") or "", "sec": c.get("sector") or "", "d": r["date"],
                    "url": r["url"] or "", "f": r["filed"] or "", "sum": json.loads(r["summary"]) if r["summary"] else None})
-        if ev[-1]["sum"]:
-            cmp = compare(ev[-1]["sum"], json.loads(r["est"]) if r["est"] else None)
-            if cmp:
-                ev[-1]["cmp"] = cmp
-                score = sum({"beat": 1, "miss": -1}.get(c["v"], 0) for c in cmp.values())
-                ev[-1]["sum"] = {**ev[-1]["sum"], "tone": "pos" if score > 0 else "neg" if score < 0 else ""}
     return {"today": today.isoformat(), "ev": ev}
 
 
-VERDICT = {"beat": "מעל הצפי", "miss": "מתחת לצפי", "inline": "בהתאם לצפי"}
-
-
-def verdict_line(cmp: dict) -> str:
-    """"הכנסות מעל הצפי · רווח בהתאם לצפי · תחזית מתחת לצפי" """
-    names = (("rev", "הכנסות"), ("eps", "רווח"), ("guide", "תחזית"))
-    return " · ".join(f"{n} {VERDICT[cmp[k]['v']]}" for k, n in names if k in cmp)
+def yoy_line(s: dict) -> str:
+    """"הכנסות +15% לעומת אשתקד · רווח למניה +8% לעומת אשתקד", from the company's own release."""
+    ok = [(n, str(s.get(k) or "").strip()) for n, k in (("הכנסות", "rev_yoy"), ("רווח למניה", "eps_yoy"))]
+    return " · ".join(f"{n} {v} לעומת אשתקד" for n, v in ok if re.fullmatch(r"[+\-−]?\d[\d.,]*%", v))
 
 
 def new_summaries(store: MonitorStore, since: str) -> list[tuple]:
-    """For the push: [(symbol, text, symbol)] of the summaries made since the last run; the verdict first."""
+    """For the push: [(symbol, text, symbol)] of the summaries made since the last run; the change on the year first."""
     try:
-        rows = store.rows("SELECT symbol, summary, est FROM earn_events WHERE done_at > ? AND summary IS NOT NULL", (since[:19] + "Z",))
+        rows = store.rows("SELECT symbol, summary FROM earn_events WHERE done_at > ? AND summary IS NOT NULL", (since[:19] + "Z",))
     except Exception:  # noqa: BLE001
         return []
     out = []
     for r in rows:
         s = json.loads(r["summary"]) or {}
-        v = verdict_line(compare(s, json.loads(r["est"]) if r["est"] else None))
-        out.append((r["symbol"], v or s.get("h", ""), r["symbol"]))
+        out.append((r["symbol"], yoy_line(s) or s.get("h", ""), r["symbol"]))
     return out

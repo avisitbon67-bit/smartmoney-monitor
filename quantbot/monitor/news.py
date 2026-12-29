@@ -20,7 +20,7 @@ def build_news_part(store: MonitorStore) -> dict:
     from .writers import articles_for_news, hot, lead
     arts = articles_for_news(store)
     out = [{"id": a["key"], "ts": a["created"][:19], "h": a["art"]["h"], "s": a["art"]["lead"], "f": [], "url": a["url"], "link": a["url"],
-            "tk": list(dict.fromkeys(s["t"] for s in a["art"]["st"] if s["t"])), "ai": True, "src": a["src"], "art": a["art"]} for a in arts]
+            "tk": a["art"].get("tk") or list(dict.fromkeys(s["t"] for s in a["art"]["st"] if s["t"])), "ai": True, "src": a["src"], "art": a["art"]} for a in arts]
     out.sort(key=lambda x: x["ts"] or "", reverse=True)
     reads, was = store.kv_get("reads", {}) or {}, store.kv_get("news_lead", {}) or {}
     top = lead(out[:150], arts, reads, was)           # the story at the top of the app, another one every hour
