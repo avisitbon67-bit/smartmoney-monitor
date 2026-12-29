@@ -74,6 +74,12 @@ class TestJob(unittest.TestCase):
         a = json.loads(st.rows("SELECT body FROM articles WHERE key='fact/0.0'")[0]["body"])
         self.assertEqual((a["g"]["bg"], a["img"]), ("oil", None))
 
+    def test_a_background_without_words_is_tried_three_times(self):
+        st = MonitorStore(":memory:"); W.ensure_schema(st)
+        st.db.execute("INSERT INTO articles (key, created, day, web, writer, importance, headline, src, url, tries, body) VALUES ('a', '2026-12-28T10:00:00', 'd', 2, 'money', 5, 'h', '', '', 0, ?)", (json.dumps({"h": TEXT, "facts": []}),))
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
+            self.assertEqual([G.job_graphics(st, lambda *a: spec(big="99%")) for _ in range(4)], [1, 1, 1, 0])
+
 
 if __name__ == "__main__":
     unittest.main()

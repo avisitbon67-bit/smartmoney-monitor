@@ -128,6 +128,7 @@ def make(a: dict, key: str, call, src: str = "") -> dict | None:
                 return {**got, "c": credit(a, src), **({"op": 1} if a.get("op") else {})}
         if bad is None:                                 # the second reading did not answer: nothing unread is printed
             return None
+        print(f"graphics: '{str(a.get('h'))[:40]}': {'; '.join(bad)[:300]}", flush=True)
         fix = "\n\nבניסיון הקודם היו בעיות, תקן אותן: " + "; ".join(bad)
     return plain
 
@@ -142,12 +143,15 @@ def job_graphics(store: MonitorStore, call=None) -> int:
     n, plain, left = 0, 0, PER_RUN
     for r in store.rows("SELECT key, src, body FROM articles WHERE tries=0 ORDER BY created DESC LIMIT 60"):
         a = json.loads(r["body"]) or {}
-        if (a.get("g") or {}).get("v") == VERSION or a.get("gt3", 0) >= 3:
+        old = a.get("g") or {}
+        if (old.get("v") == VERSION and (old.get("t") or old.get("r", 1) >= 3)) or a.get("gt3", 0) >= 3:
             continue
         if not left:
             break
         left -= 1
         g = make(a, key, call or WR.ask, r["src"] or "")
+        if g and not g.get("t"):                        # a background without words is tried again in the next runs, three times in all
+            g["r"] = 1 + (old.get("r", 1) if old.get("v") == VERSION else 0)
         a.update({"g": g, "img": None} if g else {"gt3": a.get("gt3", 0) + 1})
         n, plain = n + bool(g), plain + bool(g and not g.get("t"))
         store.db.execute("UPDATE articles SET body=? WHERE key=?", (json.dumps(a, ensure_ascii=False), r["key"]))
