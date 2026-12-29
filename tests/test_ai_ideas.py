@@ -57,6 +57,9 @@ class TestPortfolio(unittest.TestCase):
                 return s.kv.get(k, d)
             def rows(s, *a):
                 return []
+            def closes(s, symbols=None, since=""):
+                import pandas as pd
+                return {x: pd.DataFrame({"close": [100.0, 110.0, 200.0]}, index=pd.to_datetime(["2026-12-21", "2026-12-22", "2026-12-29"])) for x in symbols}
             class db:
                 @staticmethod
                 def executescript(x):
@@ -66,13 +69,32 @@ class TestPortfolio(unittest.TestCase):
         st, _ = ideas.rebalance_pf(st, self.scores, {s: {"close": 110.0} for s in self.tech}, 510.0, date(2026, 12, 22))
         store.kv["ai_pf"] = st
         core = {"tech": self.tech, "companies": {s: {"title": s} for s in self.scores}, "scores": self.scores,
-                "insider_summary": {}, "options": [], "today": "2026-12-22", "earnings_cal": {"S3": "2026-12-24"}}
+                "insider_summary": {}, "options": [], "today": "2026-12-29", "earnings_cal": {"S3": "2026-12-31"}}
         full, lite = ideas.ai_block(core, store)
         self.assertAlmostEqual(full["pf"]["ret"], 0.10, places=6)
         self.assertAlmostEqual(full["pf"]["spy_ret"], 0.02, places=6)
         self.assertNotIn("hold", lite["pf"])                         # the holdings are pro only
         self.assertTrue(all(len(s["rows"]) <= 2 for s in lite["screens"]))
         self.assertEqual(lite["earn"][0]["s"], "S3")
+        self.assertEqual(full["pf"]["hold"][0]["last"], 110.0)       # the price of that day, not today's
+        young, _ = ideas.ai_block({**core, "today": "2026-12-27"}, store)
+        self.assertEqual((young["pf"]["start"], young["pf"]["hold"], young["pf"]["trades"], young["pf"]["nav"]), (None, [], [], []))
+
+    def test_nothing_newer_than_a_week_is_published(self):
+        """Every past day comes back exactly as it was, whatever was bought and sold since."""
+        import json, random
+        rnd, st, days, states = random.Random(3), None, [date(2026, 11, 2) + timedelta(days=i) for i in range(50)], {}
+        for d in days:
+            tech = {s: {"close": 100.0 * rnd.uniform(0.8, 1.2)} for s in self.scores}
+            st, _ = ideas.rebalance_pf(st, {s: sc(rnd.uniform(-0.5, 0.9)) for s in self.scores}, tech, 500.0, d)
+            states[d.isoformat()] = json.loads(json.dumps(st))
+        self.assertGreater(len([t for t in st["trades"] if t["side"] == "sell"]), 10)
+        for day, was in states.items():
+            got = ideas.as_of(st, day)
+            self.assertAlmostEqual(got["cash"], was["cash"], places=4)
+            self.assertEqual({s: (h["since"], round(h["entry"], 6), round(h["sh"], 6), h["why"]) for s, h in got["hold"].items()},
+                             {s: (h["since"], round(h["entry"], 6), round(h["sh"], 6), h["why"]) for s, h in was["hold"].items()})
+            self.assertEqual((got["trades"], got["nav"]), (was["trades"], was["nav"]))
 
 
 class TestHelpers(unittest.TestCase):

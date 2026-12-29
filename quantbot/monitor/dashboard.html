@@ -1014,6 +1014,7 @@ html,body{overflow-x:clip}               /* the page never moves sideways; wide 
 .tourwel{text-align:center}.tourwel img{width:54px;height:auto;margin:2px auto 8px;display:block;filter:drop-shadow(0 4px 8px #6b4e0f44)}
 @media (prefers-reduced-motion:reduce){.tourhole,.tourbub{transition:none}}html.a11y-still .tourhole,html.a11y-still .tourbub{transition:none}
 /* ---------- ה-AI קונה: model portfolio, stock in focus, screens, events, analysts ---------- */
+.aidelay{margin:0 0 10px;padding:9px 12px;border-radius:11px;background:#fff1d6;color:#5a3700;font-size:14px;line-height:1.5}
 .aih{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:6px}
 .aih .big{font-size:40px;font-weight:800;letter-spacing:-1.2px;line-height:1}
 .aih .vs{font-size:13.5px;color:var(--sub);line-height:1.5}.aih .vs b{color:var(--ink,#0f172a)}
@@ -2270,7 +2271,7 @@ function morningSheet(){
       ${(b.watch || []).length ? `<section class="abox"><h2>⏰ על מה לעקוב ${esc(b.next || "היום")}</h2><p class="mbs" style="margin-bottom:6px">שעון ישראל. כשהנתון יוצא, הוא מופיע כאן ליד השאלה.</p><div id="mblist">${mbList(b)}</div></section>` : ""}
       ${b.stub ? "" : `<section class="abox"><h2>${b.ed === "closing" || op ? "השאלה הפתוחה" : "השאלה של היום"}</h2><p class="mbq">${esc(b.q)}</p></section>
       <section class="abox"><h2>מה יוכיח שטעינו</h2><p>${esc(b.wrong)}</p></section>`}
-      <p class="cred">נכתב ב-AI. דעה ופרשנות בלבד, לא ייעוץ השקעות ולא המלצה לקנות או למכור. ייתכנו טעויות.</p>
+      <p class="cred">נכתב ב-AI. דעה ופרשנות בלבד, לא ייעוץ השקעות ולא המלצה לקנות או למכור. ייתכנו טעויות. ${ownNote()}</p>
     </article><div style="height:40px"></div>`;
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"morning"}, ""); }
   dr.scrollTop = 0;
@@ -2679,7 +2680,7 @@ function analysisSheet(i){
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     <div><h2>${esc(a.sym||"")}</h2><div class="sub" style="font-size:13px">${esc(a.title||"")} · <span class="num">${dm((a.ts||"").slice(0,10))}</span></div></div></div>
     <div class="aown"><img class="afull" ${imgSrc(a.img)} alt="ניתוח ${esc(a.sym||"")}">${OWNER && MEMBERS ? `<button class="anldl" data-anldl="${i}">הורדת תמונה</button>` : ""}</div>
-    ${OWNER && MEMBERS ? '<div class="edmsg" id="anlmsg" role="status" style="position:sticky;bottom:90px;z-index:3;max-width:560px;margin:8px auto 0;min-height:0"></div>' : ""}${a.text?`<p class="atext">${esc(a.text)}</p>`:""}<div style="height:40px"></div>`;
+    ${OWNER && MEMBERS ? '<div class="edmsg" id="anlmsg" role="status" style="position:sticky;bottom:90px;z-index:3;max-width:560px;margin:8px auto 0;min-height:0"></div>' : ""}${a.text?`<p class="atext">${esc(a.text)}</p>`:""}<p class="cred" style="max-width:560px;margin:10px auto 0;padding:0 16px">${ownNote([a.sym])}</p><div style="height:40px"></div>`;
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"analysis"}, ""); }
   dr.scrollTop = 0; pimgs(dr);
 }
@@ -3291,7 +3292,7 @@ async function articleSheet(id){
       <section class="abox ang"><small>הזווית של ${esc(a.w)} · פרשנות</small><h2>${esc(a.at||"")}</h2><p>${link(a.angle)}</p></section>
       ${a.market ? `<section class="abox"><h2>מה עוד עשוי להשפיע</h2><p>${link(a.market)}</p></section>` : ""}
       <section class="abox"><h2>מה יוכיח שהפרשנות טועה</h2><p>${esc(a.ag)}</p></section>
-      <p class="cred">זו פרשנות, לא ידיעה. הרעיון הגיע מעורך האפליקציה, והכתבה נכתבה בידי AI. ייתכנו טעויות. אין לראות בה ייעוץ השקעות או המלצה לקנות או למכור.</p>
+      <p class="cred">זו פרשנות, לא ידיעה. הרעיון הגיע מעורך האפליקציה, והכתבה נכתבה בידי AI. ייתכנו טעויות. אין לראות בה ייעוץ השקעות או המלצה לקנות או למכור. ${ownNote()}</p>
     </article><div style="height:40px"></div>`;
   else dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       <div><h2 style="direction:rtl">כתבה</h2><div class="sub" style="font-size:13px">${newsTime(x.ts)}${a.ed ? ` · תוקנה ${newsTime(a.ed)}` : ""}</div></div>${copyBtn()}</div>
@@ -3305,7 +3306,7 @@ async function articleSheet(id){
       ${(a.st||[]).length?`<section class="abox"><h2>מניות שעשויות להיות מושפעות</h2>${both}${a.st.map(st).join("")}</section>`:""}
       ${a.bw && (a.bs||[]).length?`<section class="abox"><h2>צוואר הבקבוק</h2><p>${esc(a.bw)}</p>${both}${a.bs.map(st).join("")}</section>`:""}
       ${a.ag?`<section class="abox"><h2>מה יוכיח שהניתוח טועה</h2><p>${esc(a.ag)}</p></section>`:""}
-      <p class="cred">הכתבה נכתבה בידי AI על סמך ${x.url ? `<a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)}</a>` : "עובדות שאסף העורך"}. הזווית, ההשפעה וצוואר הבקבוק הם פרשנות. ייתכנו טעויות. אין לראות בכתבה ייעוץ השקעות או המלצה לקנות או למכור.</p>
+      <p class="cred">הכתבה נכתבה בידי AI על סמך ${x.url ? `<a href="${esc(webUrl(x.url))}" target="_blank" rel="noopener">${esc(x.src)}</a>` : "עובדות שאסף העורך"}. הזווית, ההשפעה וצוואר הבקבוק הם פרשנות. ייתכנו טעויות. אין לראות בכתבה ייעוץ השקעות או המלצה לקנות או למכור. ${ownNote()}</p>
     </article><div style="height:40px"></div>`;
   if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"article"}, ""); }
   dr.scrollTop = 0;
@@ -3437,7 +3438,13 @@ function econView(){
     ${body}
     <div class="note">לחיצה על אירוע פותחת הסבר. המועדים והנתונים מהגופים הרשמיים בארה"ב: ${esc(E.source||"")}. עדכון אחרון ${E.fetched?new Date(E.fetched).toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}. מידת ההשפעה היא דירוג קבוע שלנו. "קודם" הוא הנתון המעודכן של התקופה הקודמת, ולכן הוא עשוי להיות שונה מהפרסום המקורי. חלק מהשינויים באחוזים מחושבים מהמדדים הרשמיים. הגופים האלה לא קשורים לאפליקציה ולא אחראים להצגת הנתונים בה <bdi dir="ltr">(BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov)</bdi>. מועדים עשויים להשתנות. המידע לצורך מעקב בלבד ואינו המלצה.</div></section>`;
 }
-/* ---------- ה-AI קונה: free taste (ai_lite), all of it in pro (ai). Not investment advice. ---------- */
+/* the disclosure the law asks of anyone who writes about securities in the media: a personal interest, or none, and that this
+   is no substitute for personal advice. The owner said on 29.12.2026 that he holds no stock or coin, and that he will say when
+   he buys one: then its symbol goes in here, and every page that mentions it says so. */
+const OWNER_HOLDS = [];
+const ownNote = syms => { const h = OWNER_HOLDS.filter(s => !syms || syms.includes(s));
+  return `${h.length ? `גילוי נאות: לעורך האפליקציה יש עניין אישי ב-${h.map(esc).join(", ")}, שהוא מחזיק.` : "גילוי נאות: לעורך האפליקציה אין עניין אישי בניירות הערך ובמטבעות שמוזכרים כאן."} המידע אינו תחליף לייעוץ המתחשב בנתונים ובצרכים המיוחדים של כל אדם.`; };
+/* ---------- ה-AI קונה: free taste (ai_lite), all of it in pro (ai). Everything here is a week old; the server cuts it. Not investment advice. ---------- */
 let aiScr = null;
 const AI_START = 100000;
 function aiChart(nav){
@@ -3462,35 +3469,37 @@ const aiVal = (f, v) => f === "usd" ? `<span class="num pos">${usd(v)}</span>` :
 function aiView(){
   const full = !(GATE && LEVEL < 3), A = (full ? D.ai : null) || D.ai_lite || D.ai || {};
   const pf = A.pf || {}, nm = s => esc(((D.companies||{})[s]||{}).title || "");
+  const asof = pf.asof ? dm(pf.asof) : "", late = pf.delay === 7 ? "שבוע" : `${pf.delay || 7} ימים`;
   if (!pf.start && !(A.screens||[]).length) return `<div class="wall"><div class="ic">✨</div><h2>ה-AI קונה – בקרוב</h2><p>התיק של ה-AI ייפתח בריצה הבאה של הבוט, והביצועים יימדדו מאותו יום.</p></div>`;
   const since = pf.start ? `${pf.start.slice(8,10)}.${pf.start.slice(5,7)}.${pf.start.slice(0,4)}` : "";
   const beat = pf.ret != null && pf.spy_ret != null ? pf.ret - pf.spy_ret : null;
-  const tr = (t) => `<div class="row" data-sym="${esc(t.s)}"><div class="av">${esc(t.s)}</div><div class="nm"><div class="t"><span class="aiside ${t.side}">${t.side==="buy"?"קנה":"מכר"}</span>${esc(t.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${dm(t.d)}</span></div>
+  const tr = (t) => `<div class="row" data-sym="${esc(t.s)}"><div class="av">${esc(t.s)}</div><div class="nm"><div class="t"><span class="aiside ${t.side}">${t.side==="buy"?"נקנתה":"נמכרה"}</span>${esc(t.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${dm(t.d)}</span></div>
       <div class="aiwhy">${esc(t.why||"")}</div></div><div class="v"><div class="a">${t.side==="sell" ? `<span class="num ${cls(t.ret)}">${pct(t.ret,1)}</span>` : `<span class="num">$${px2(t.px)}</span>`}</div><div class="b">${t.side==="sell" ? "תשואה" : "מחיר קנייה"}</div></div></div>`;
   const nav = pf.nav && pf.nav.length ? pf.nav[pf.nav.length-1][1] : AI_START;
   const HL = pf.hold||[], hN = more.aih ? HL.length : 5;
   const hold = full ? `<div class="list">${HL.slice(0, hN).map(h => `<div class="row" data-sym="${esc(h.s)}"><div class="av">${esc(h.s)}</div><div class="nm"><div class="t">${esc(h.s)} <span class="mute" style="font-weight:400;font-size:12.5px">${nm(h.s)}</span></div>
         <div class="aiwhy">${esc(h.why || (h.tags||[]).join(" · "))}</div><div class="s">מאז ${dm(h.since)} · ${pc0(h.val/nav)} מהתיק</div></div>
-        <div class="v"><div class="a"><span class="num ${cls(h.ret)}">${pct(h.ret,1)}</span></div><div class="b num">$${px2(h.last)}</div></div></div>`).join("") || '<div class="empty">התיק עוד ריק. הקניות הראשונות ייעשו בתחילת השבוע.</div>'}</div>${HL.length > hN ? `<button class="more" data-more="aih">עוד ${HL.length - hN} מניות ▾</button>` : ""}`
-    : `<div class="list aiblur" aria-hidden="true">${Array.from({length: Math.min(3, pf.n||3)}, (_, i) => `<div class="row"><div class="av">····</div><div class="nm"><div class="t">מניה ${i+1}</div><div class="aiwhy">בעלי עניין קונים · מגמה עולה</div></div><div class="v"><div class="a num pos">+0.0%</div></div></div>`).join("")}</div>${lockMini(3, `${pf.n||0} המניות שה-AI מחזיק עכשיו, וכל קנייה חדשה`)}`;
+        <div class="v"><div class="a"><span class="num ${cls(h.ret)}">${pct(h.ret,1)}</span></div><div class="b num">$${px2(h.last)}</div></div></div>`).join("") || '<div class="empty">לא היו מניות בתיק באותו יום.</div>'}</div>${HL.length > hN ? `<button class="more" data-more="aih">עוד ${HL.length - hN} מניות ▾</button>` : ""}`
+    : `<div class="list aiblur" aria-hidden="true">${Array.from({length: Math.min(3, pf.n||3)}, (_, i) => `<div class="row"><div class="av">····</div><div class="nm"><div class="t">מניה ${i+1}</div><div class="aiwhy">בעלי עניין קונים · מגמה עולה</div></div><div class="v"><div class="a num pos">+0.0%</div></div></div>`).join("")}</div>${lockMini(3, `${pf.n||0} המניות שהיו בתיק ב-${asof}, והעסקאות שלפני כן`)}`;
   const TL = (pf.trades||[]).slice(0, full ? 40 : 6), tN = more.ait ? TL.length : 5, trades = TL.slice(0, tN);
-  const pfCard = `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.ai}</svg>תיק ה-AI<span class="r"><span class="aibadge">✨ מנוהל לבד</span></span></div>
-    <div class="aih"><div class="big num ${cls(pf.ret)}">${pct(pf.ret,1)}</div><div class="vs">מאז ${since}<br>S&amp;P 500 באותה תקופה: <b class="num ${cls(pf.spy_ret)}">${pct(pf.spy_ret,1)}</b></div></div>
+  const pfCard = !pf.start ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.ai}</svg>תיק ה-AI</div><div class="empty">התיק מוצג באיחור של ${late}, ולכן הנתונים הראשונים יופיעו בקרוב.</div></section>` : `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.ai}</svg>תיק ה-AI<span class="r"><span class="aibadge">✨ מנוהל לבד</span></span></div>
+    <p class="aidelay"><b>מוצג באיחור של ${late}.</b> כל מה שבתיק נכון ל-${asof}. מאז ה-AI אולי כבר מכר או קנה.</p>
+    <div class="aih"><div class="big num ${cls(pf.ret)}">${pct(pf.ret,1)}</div><div class="vs">מ-${since} עד ${asof}<br>S&amp;P 500 באותה תקופה: <b class="num ${cls(pf.spy_ret)}">${pct(pf.spy_ret,1)}</b></div></div>
     ${aiChart(pf.nav)}<div class="ailg"><span><i style="background:${(pf.ret||0)>=0?"#0a8f5c":"#d2475d"}"></i>תיק ה-AI</span><span><i style="background:#8a97ad"></i>S&amp;P 500</span></div>
     <div class="aistats"><div><small>מול המדד</small><b class="num ${cls(beat)}">${beat==null?"–":pct(beat,1)}</b></div><div><small>מניות בתיק</small><b class="num">${pf.n??0}/10</b></div><div><small>נסגרו ברווח</small><b class="num">${pf.closed ? `${pf.wins}/${pf.closed}` : "–"}</b></div></div>
-    <div class="aisub">מה ה-AI מחזיק עכשיו</div>${hold}
-    ${trades.length ? `<div class="aisub">${full ? "עסקאות אחרונות" : "עסקאות שנסגרו"}<span class="r">${full ? "" : "ברווח ובהפסד"}</span></div><div class="list">${trades.map(tr).join("")}</div>${TL.length > tN ? `<button class="more" data-more="ait">עוד ${TL.length - tN} עסקאות ▾</button>` : ""}` : ""}
+    <div class="aisub">מה היה בתיק ב-${asof}</div>${hold}
+    ${trades.length ? `<div class="aisub">${full ? `עסקאות עד ${asof}` : "עסקאות שנסגרו"}<span class="r">${full ? "" : "ברווח ובהפסד"}</span></div><div class="list">${trades.map(tr).join("")}</div>${TL.length > tN ? `<button class="more" data-more="ait">עוד ${TL.length - tN} עסקאות ▾</button>` : ""}` : ""}
     <details class="aihow"><summary>איך ה-AI בוחר?</summary><ul>
       <li>התיק התחיל ב-${since} עם 100,000$ וירטואליים. אין כאן כסף אמיתי.</li>
       <li>פעם בשבוע הבוט מדרג את כל המניות במעקב לפי הציון המשולב: בעלי עניין, קרנות, אופציות חריגות, דוחות ומגמה. מניה נכנסת רק אם יש לה נתונים לפחות משני מקורות של כסף חכם.</li>
       <li>הוא מחזיק עד 10 מניות, כל אחת בכ-10% מהתיק. מניה שיוצאת מ-20 הראשונות נמכרת. מניה שירדה 15% ממחיר הקנייה נמכרת מיד.</li>
-      <li>המחירים הם מחירי הסגירה האחרונים, בלי עמלות. הביצועים נמדדים רק מיום ההשקה, בלי בדיקה לאחור.</li>
+      <li>התיק, העסקאות, הביצועים והמניה בפוקוס מוצגים ${late} אחרי שקרו. זה דוח על מה שהיה, ולא איתות לפעולה.</li>
+      <li>המחירים הם מחירי הסגירה, בלי עמלות. הביצועים נמדדים רק מיום ההשקה, בלי בדיקה לאחור.</li>
       <li>ה-AI כותב בעברית את הסיבה לכל עסקה, רק לפי הנתונים. זו המחשה, לא ייעוץ השקעות ולא המלצה לקנות או למכור.</li></ul></details></section>`;
   const f = A.focus;
-  const foCard = f ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>מניה בפוקוס<span class="r">${dm(f.d)}</span></div>
+  const foCard = f ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.watch}</svg>מניה בפוקוס<span class="r">מ-${dm(f.d)}</span></div>
     <div class="aifo" data-sym="${esc(f.s)}" style="cursor:pointer"><div class="av">${esc(f.s)}</div><div style="flex:1;min-width:0"><h3>${esc(f.s)} <small>${esc(f.n||"")}</small></h3>
-      <div class="num" style="font-size:14px">${f.px!=null?"$"+px2(f.px):""} <span class="${cls(f.ret_1d)}">${pct(f.ret_1d)}</span></div>
-      <p>${esc(f.text||"")}</p><div class="aitags">${(f.tags||[]).map(t=>`<span>${esc(t)}</span>`).join("")}</div></div></div></section>` : "";
+      <p>${esc(f.text||"")}</p><div class="s mute" style="font-size:13px">נכתב ב-${dm(f.d)} ומוצג באיחור של ${late}.</div><div class="aitags">${(f.tags||[]).map(t=>`<span>${esc(t)}</span>`).join("")}</div></div></div></section>` : "";
   const SC = A.screens || [];
   if (!aiScr && SC.length) aiScr = SC[0].k;
   const scCard = SC.length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.tech}</svg>סריקות מוכנות<span class="r">החליקו ←</span></div>
@@ -3503,7 +3512,7 @@ function aiView(){
     .sort((a,b) => a.t - b.t).slice(0, 14);
   const evCard = ev.length ? `<section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.cal}</svg>אירועים בשבוע הקרוב<span class="r"><button class="pill" data-tab="econ" style="min-height:32px;padding:4px 12px">יומן מלא</button></span></div><div class="aiev">${ev.map(e=>e.html).join("")}</div></section>` : "";
   return `<div class="aigrid"><div>${pfCard}</div><div>${foCard}${evCard}</div></div>${scCard}
-    <div class="note">תיק וירטואלי להמחשה. הנתונים בהשהיה של כ-15 דקות ומבוססים על מידע פומבי (SEC, Yahoo). אין כאן ייעוץ השקעות או המלצה לקנות או למכור, וביצועי עבר לא מבטיחים ביצועים בעתיד.</div>`;
+    <div class="note">תיק וירטואלי להמחשה, באיחור של ${late}. הסריקות מתעדכנות כרגיל. הנתונים מבוססים על מידע פומבי (SEC, Yahoo). אין כאן ייעוץ השקעות או המלצה לקנות או למכור, וביצועי עבר לא מבטיחים ביצועים בעתיד. ${ownNote()}</div>`;
 }
 /* ---------- calculators: free for everyone; the numbers stay on this device (lord_calc) ---------- */
 const CALC_TABS = [["grow","ריבית דריבית"],["goal","יעד חיסכון"],["trade","רווח והפסד לעסקה"],["size","גודל פוזיציה"]];
@@ -4971,7 +4980,7 @@ function cmPost(p){
     ${d && d.t ? `<h3 dir="rtl">${esc(d.t)}</h3>` : ""}<p dir="${/[א-ת]/.test(p.body) ? "rtl" : "auto"}">${cmText(p.body)}</p>
     ${cmSym(p) ? `<button class="cmch" data-cm="big" data-id="${p.id}" aria-label="הגדלת גרף הנרות של ${esc(cmSym(p))}">${CMH[p.id] || '<span class="cap">טוען גרף…</span>'}</button>` : ""}
     ${d && (d.url || d.id) ? `<div class="cmsrc">${d.id ? `<button class="tk" style="direction:rtl" data-art="${esc(d.id)}">לכתבה המלאה ←</button>` : ""}${(d.tk || []).map(cmTk).join("")}${d.url ? `<a href="${esc(webUrl(d.url))}" target="_blank" rel="noopener">מקור: ${esc(d.src)} ↗</a>` : ""}</div>` : ""}
-    ${d && d.hits ? `<div class="cmset">${d.hits.map(h => `<div><b class="pos" aria-hidden="true">✓</b> ${esc(h)}</div>`).join("")}</div><div class="cmsrc"><span>סריקה אוטומטית. לא דעה ולא המלצה.</span></div>` : ""}
+    ${d && d.hits ? `<div class="cmset">${d.hits.map(h => `<div><b class="pos" aria-hidden="true">✓</b> ${esc(h)}</div>`).join("")}</div><div class="cmsrc"><span>סריקה אוטומטית. לא דעה ולא המלצה. ${ownNote()}</span></div>` : ""}
     <div class="cma"><button data-cm="like" data-id="${p.id}" class="${CM.likes.has(p.id) ? "on" : ""}" aria-pressed="${CM.likes.has(p.id)}" aria-label="אהבתי">${cmSvg("heart")}${p.likes || ""}</button><button data-cm="reply" data-id="${p.id}" aria-label="תגובה אל ${esc(p.nick)}">${cmSvg("reply")}</button><button class="mo" data-cm="menu" data-id="${p.id}" aria-label="עוד פעולות" aria-expanded="${CM.menu === p.id}">${cmSvg("more")}</button></div>${menu}
   </div></article>`;
 }
