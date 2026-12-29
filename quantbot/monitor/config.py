@@ -48,7 +48,7 @@ class Intervals:            # minutes between runs of each job
     news: int = 5           # Telegram news (Interactive Israel), summarised when ANTHROPIC_API_KEY is set
     writers: int = 5        # the AI news desks: an article per news post, and the finance sites from 06:00 Israel time
     ai: int = 60            # "ה-AI קונה": the model portfolio (weekly picks, stops every run) and the stock in focus
-    wide: int = 30          # light scan of every NYSE/Nasdaq stock (insiders, 13D/G, reports; prices once a day)
+    wide: int = 30          # light scan of every NYSE/Nasdaq stock (insiders, 13D/G, reports; the final daily price)
 
 
 @dataclass

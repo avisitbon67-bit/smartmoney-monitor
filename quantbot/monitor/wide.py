@@ -310,6 +310,29 @@ def refresh_prices(store: MonitorStore, provider, skip: set[str], now: datetime 
     return n
 
 
+def refresh_live(store: MonitorStore, provider, session: str) -> int:
+    """The day's price (~15 min delayed) of every light-scan stock that traded today, on top of the daily close.
+    A stock that has not traded today keeps its last close. After the close refresh_prices writes the final price."""
+    ensure_schema(store)
+    if not hasattr(provider, "list_quotes"):
+        return 0
+    tracked = {c["symbol"] for c in store.companies()}
+    own = {r["ticker"]: r["prev"] if r["date"] == session else r["close"] for r in store.rows("SELECT * FROM wide_px")}
+    syms = [r["ticker"] for r in store.rows("SELECT ticker FROM wide_index ORDER BY ticker") if r["ticker"] not in tracked]
+    rows, odd = [], 0
+    for s, (px, prev, day) in provider.list_quotes(syms).items():
+        if day != session:
+            continue
+        # a split day: the price is already in new shares and the previous close is not. A huge move counts only when our own close agrees
+        if not 0.6 < px / prev < 1.7 and own.get(s) and not 0.7 < prev / own[s] < 1.4:
+            odd += 1
+            continue
+        rows.append({"ticker": s, "close": px, "prev": prev, "date": day})
+    n = store.upsert("wide_px", ["ticker", "close", "prev", "date"], rows)
+    print(f"light scan prices: {len(rows)} of {len(syms)} traded today, {odd} left out (split day)", flush=True)
+    return n
+
+
 def prune(store: MonitorStore, today: date | None = None) -> None:
     cut = ((today or date.today()) - timedelta(days=KEEP_DAYS)).isoformat()
     for t in ("wide_ins", "wide_hold", "wide_rep"):

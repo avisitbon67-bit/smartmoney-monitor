@@ -930,6 +930,41 @@ class TestWidePrices(unittest.TestCase):
         self.assertEqual(wide.refresh_prices(st, P(), set()), 0)          # same session: not again
         self.assertEqual(P.calls, 1)
 
+    def test_prices_during_the_session(self):
+        from quantbot.monitor import wide
+        st = MonitorStore(":memory:")
+        wide.ensure_schema(st)
+        st.set_companies([{"symbol": "TRK", "sector": "technology", "cik": 9, "title": "Tracked"}])
+        names = ("ACME", "OLD", "SPLIT", "JUMP", "TRK", "NEW")
+        st.upsert("wide_index", ["ticker", "cik", "name", "exchange"], [{"ticker": s, "cik": i, "name": s, "exchange": "NYSE"} for i, s in enumerate(names)])
+        st.upsert("wide_px", ["ticker", "close", "prev", "date"], [{"ticker": s, "close": 10.0, "prev": 9.0, "date": "2026-12-28"} for s in names[:4]])
+        asked = []
+
+        class P:
+            def list_quotes(self, syms):
+                asked.extend(syms)
+                return {"ACME": (11.0, 10.0, "2026-12-29"), "OLD": (12.0, 10.0, "2026-12-28"), "SPLIT": (10.0, 0.5, "2026-12-29"),
+                        "JUMP": (40.0, 10.0, "2026-12-29"), "NEW": (5.0, 4.0, "2026-12-29")}
+        for _ in range(2):                                    # the second time today's own price is stored: its previous close is compared
+            self.assertEqual(wide.refresh_live(st, P(), "2026-12-29"), 3)
+        self.assertNotIn("TRK", asked)
+        px = {r["ticker"]: (r["close"], r["prev"], r["date"]) for r in st.rows("SELECT * FROM wide_px")}
+        self.assertEqual(px["ACME"], (11.0, 10.0, "2026-12-29"))
+        self.assertEqual(px["OLD"], (10.0, 9.0, "2026-12-28"))           # did not trade today
+        self.assertEqual(px["SPLIT"], (10.0, 9.0, "2026-12-28"))         # new shares against an old close
+        self.assertEqual(px["JUMP"][0], 40.0)                            # a real +300%: our own close agrees
+        self.assertEqual(wide.refresh_live(st, object(), "2026-12-29"), 0)
+
+    def test_the_tracked_prices_stand_when_the_light_scan_fails(self):
+        from quantbot.monitor import collectors as C
+        from datetime import datetime
+        st = MonitorStore(":memory:")
+
+        class P:
+            def quotes(self, syms): return {"SPY": (700.0, "2026-12-29T16:00:00+00:00")}
+            def list_quotes(self, syms): raise RuntimeError("x")
+        self.assertEqual(C.job_quotes(st, None, P(), now=datetime(2026, 12, 29, 11, 0, tzinfo=C.NY)), 1)
+
 
 class TestVideos(unittest.TestCase):
     """The owner's Instagram videos: videos only, embed links, token refresh written for the workflow."""

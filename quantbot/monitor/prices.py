@@ -81,6 +81,26 @@ class YFinancePrices:
                     out[s] = (float(c.iloc[-1]), pd.Timestamp(c.index[-1]).isoformat())
         return out
 
+    def list_quotes(self, symbols: list[str]) -> dict[str, tuple[float, float, str]]:
+        """Last price, previous close and the New York day of that price for a long list (Yahoo's list quotes, ~15 min delayed).
+        500 symbols in one request, so every listed stock takes a few seconds."""
+        from yfinance.data import YfData  # lazy
+
+        out: dict[str, tuple[float, float, str]] = {}
+        for i in range(0, len(symbols), 500):
+            try:
+                js = YfData().get_raw_json("https://query1.finance.yahoo.com/v7/finance/quote", timeout=30, params={
+                    "symbols": ",".join(symbols[i:i + 500]), "fields": "regularMarketPrice,regularMarketPreviousClose,regularMarketTime"})
+                rows = js["quoteResponse"]["result"]
+            except Exception as exc:  # noqa: BLE001  (one batch that fails leaves its stocks on their last price)
+                log.warning("list quotes %d: %s", i, type(exc).__name__)
+                continue
+            for q in rows:
+                px, pc, at = q.get("regularMarketPrice"), q.get("regularMarketPreviousClose"), q.get("regularMarketTime")
+                if px and pc and at:
+                    out[q["symbol"]] = (float(px), float(pc), pd.Timestamp(at, unit="s", tz="UTC").tz_convert("America/New_York").date().isoformat())
+        return out
+
     def day_quote(self, symbols: list[str]) -> dict[str, tuple]:
         """Yahoo's own last price and previous close per symbol (the chart's meta for today's range), the numbers its
         quote page shows. A futures contract's previous close is its last settlement, which a batch of daily bars can

@@ -1,0 +1,19 @@
+# Tries the light scan's live prices in a throw-away database. Publishes nothing. By hand.
+name: Check live prices
+on:
+  workflow_dispatch:
+  push:
+    branches: [wide-live-check]
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements-cloud.txt
+      - run: PYTHONPATH=. python -u scripts/check_wide_live.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}

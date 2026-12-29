@@ -2309,7 +2309,7 @@ function freshTick(){
   if (document.hidden) return;
   const old = Object.keys(P).filter(n => { if (n === "news" || n === "morning" || n === "opening" || n === "closing" || n.startsWith("px/") || n === "search" || n === "course") return false;
     if (!partAt[n]) { partAt[n] = Date.now(); return false; }                  // just loaded: its 10 minutes start now
-    return Date.now() - partAt[n] > 10 * 60000; });
+    return Date.now() - partAt[n] > (n === "wpx" && liteMine() ? 3.5 : 10) * 60000; });
   freshParts(["news"]).then(() => freshParts(["morning"])).then(() => freshParts(["opening"])).then(() => freshParts(["closing"])).then(() => { mbLive(); return old.length && freshParts(old); });
 }
 setInterval(freshTick, 120000);
@@ -3917,7 +3917,9 @@ const famMore = () => WL.length < 4 && FAMOUS.some(([s]) => D.companies[s] && !i
 const freeQuote = s => { const [p, ch] = quoteOf(s);
   return `<div class="fq"><div><b class="num">${p!=null?px2(p):"–"}</b><span class="num ${cls(ch)}">${pct(ch)}</span></div>
     <button class="wbtn fqstar ${inWL(s)?"on":""}" data-wstar="${esc(s)}" aria-pressed="${inWL(s)}">${inWL(s) ? "★ בתיק שלי" : "☆ הוספה לתיק"}</button></div>`; };
-const wpxOf = (s, w) => w && w.px ? [w.px[0], w.px[1]] : ((P.wpx || (EMBED && EMBED.wpx) || {})[s] || [null, null]);
+const wpxOf = (s, w) => (P.wpx || (EMBED && EMBED.wpx) || {})[s] || (w && w.px ? [w.px[0], w.px[1]] : [null, null]);      // wpx is refreshed more often
+/* does the user hold or follow a stock of the light scan? then its price file is refreshed every few minutes */
+const liteMine = () => WL.concat(Object.keys(PF.h || {}), Object.keys((PF.demo || {}).pos || {})).some(s => !(D.companies||{})[s]);
 const quoteOf = s => { const t = (D.tech||{})[s] || (D.px1||{})[s]; if (t) { const x = lq(s, t.close, t.ret_1d, t.date); return [x.p, x.c]; } return wpxOf(s); };
 /* the portfolio on the free plan: each stock's last price and day change, and the star to remove it */
 async function watchFree(head){

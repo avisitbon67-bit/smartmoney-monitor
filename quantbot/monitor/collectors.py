@@ -324,8 +324,14 @@ def job_quotes(store: MonitorStore, cfg: MonitorConfig, provider=None, now=None,
     syms = [c["symbol"] for c in store.companies()] + list(SECTOR_ETF.values()) + MARKET
     got = provider.quotes(syms)
     session = now.astimezone(NY).date().isoformat()
-    return store.upsert("quotes", ["symbol", "price", "ts", "session"],
-                        [{"symbol": s, "price": p, "ts": ts, "session": session} for s, (p, ts) in got.items()])
+    n = store.upsert("quotes", ["symbol", "price", "ts", "session"],
+                     [{"symbol": s, "price": p, "ts": ts, "session": session} for s, (p, ts) in got.items()])
+    from .wide import refresh_live                        # and every other listed stock (the light scan)
+    try:
+        n += refresh_live(store, provider, session)
+    except Exception as exc:  # noqa: BLE001  (the tracked companies' prices are in, whatever happens here)
+        log.warning("light scan prices: %s", exc)
+    return n
 
 
 # ----------------------------------------------------------------------------------
