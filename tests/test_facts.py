@@ -142,7 +142,7 @@ class TestFacts(unittest.TestCase):
         w = F.waiting(st, NOW, 9)[0]
         self.assertEqual((w["tk"], w["credit"], json.loads(st.rows("SELECT syms FROM my_facts")[0]["syms"])), (["MU"], "החברה", ["MU"]))
         call = lambda p, tool, *a: {"added": [], "headline": "x"} if tool["name"] == "headline" else article(stocks=[{"name": "NVIDIA", "name_en": "NVIDIA", "ticker": "NVDA", "direction": "mixed", "why": "מפתחת שבבים לשרתים."}])  # noqa: E731
-        art = W.write_article(w, "tech", "ז", [], w["text"], {"NVDA": "NVIDIA CORP"}, "k", call)[0]
+        art = W.write_article(w, "tech", "ז", [], w["text"], {"NVDA": "NVIDIA CORP"}, "k", call)
         self.assertEqual((art["tk"], art["st"][0]["t"]), (["MU"], "NVDA"))
         from quantbot.monitor import news
         with mock.patch.object(W, "articles_for_news", return_value=[{"key": "fact/7.0", "web": 2, "created": "2026-12-22T18:00:00+00:00", "src": "", "url": "", "art": {**art, "w": "נ", "b": "", "k": "tech", "imp": 5}}]):
