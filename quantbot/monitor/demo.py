@@ -362,7 +362,7 @@ def build_demo_ai(store: MonitorStore, cfg: MonitorConfig, today: date | None = 
     opts = {o["symbol"]: o for o in core.get("options") or []}
     fs = ideas.pick_focus(core["scores"], core["tech"], core.get("insider_summary") or {}, opts, held)
     if fs:
-        store.kv_set("ai_focus", {"d": today.isoformat(), "s": fs, "sc": core["scores"][fs]["total"],
+        store.kv_set("ai_focus_hist", [{"d": (today - timedelta(days=ideas.DELAY_DAYS)).isoformat(), "s": fs, "sc": core["scores"][fs]["total"],
                                   "tags": ideas.tags_of(core["scores"][fs], "buy"),
                                   "text": f"שלושה בעלי עניין ב-{fs} קנו מניות בשוק הפתוח בשבועיים האחרונים, ובשוק האופציות נרשמו "
-                                          "הימורים חריגים על עלייה. המניה במגמה עולה ונמצאת כ-4% מתחת לשיא השנתי. (נתוני דוגמה)"})
+                                          "הימורים חריגים על עלייה. המניה במגמה עולה ונמצאת כ-4% מתחת לשיא השנתי. (נתוני דוגמה)"}])

@@ -6,6 +6,9 @@ composite score; the AI only writes the Hebrew "why" from the numbers it is give
 
   job_ai(store, cfg)        weekly rebalance + daily mark-to-market + stock in focus   (kv "ai_pf", "ai_focus")
   ai_block(core, store)     what the app shows: "ai" (pro) and "ai_lite" (free taste)
+
+What the app shows is always DELAY_DAYS old (the owner, 29.12.2026): the trades, the holdings, the curve, the figures and
+the stock in focus. It is cut here, before anything is published, so the newer trades never reach a phone.
 """
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ KEEP_RANK = 20          # a holding stays while it is still in the top 20
 MIN_BUY = 0.25          # composite score needed to buy
 MIN_KEEP = 0.10         # below this it is sold at the next rebalance
 STOP = -0.15            # sold at the next run when 15% under the entry price
+DELAY_DAYS = 7          # nobody sees a trade before it is a week old
 MODEL = "claude-haiku-5-5"
 SMART = ("insider", "options", "institutional", "fundamental")
 
@@ -197,8 +201,11 @@ def job_ai(store, cfg, today: date | None = None, why=ai_why, focus_text=ai_focu
         s = pick_focus(scores, tech, core.get("insider_summary") or {}, {o["symbol"]: o for o in core.get("options") or []}, set(st["hold"]))
         if s:
             name = (core["companies"].get(s) or {}).get("title") or s
-            store.kv_set("ai_focus", {"d": today.isoformat(), "s": s, "text": focus_text(s, name, scores, tech),
-                                      "tags": tags_of(scores.get(s) or {}, "buy"), "sc": scores[s].get("total")})
+            new = {"d": today.isoformat(), "s": s, "text": focus_text(s, name, scores, tech),
+                   "tags": tags_of(scores.get(s) or {}, "buy"), "sc": scores[s].get("total")}
+            old = store.kv_get("ai_focus_hist") or ([fo] if fo.get("d") else [])
+            store.kv_set("ai_focus", new)
+            store.kv_set("ai_focus_hist", (old + [new])[-20:])       # shown a week later
     print(f"ai portfolio: {len(made)} trades, {len(st['hold'])} held, nav {st['nav'][-1][1]:,.0f}", flush=True)
     return len(made)
 
@@ -234,24 +241,58 @@ def screens(core: dict, n: int = 10) -> list[dict]:
             for k, ti, de, f in SCREENS]
 
 
+# ---------------------------------------------------------------- the delay
+def as_of(st: dict, day: str) -> dict:
+    """The portfolio as it stood at the end of `day`: the later trades are undone, newest first."""
+    hold, cash, trades = {s: dict(h) for s, h in (st.get("hold") or {}).items()}, st.get("cash") or 0.0, st.get("trades") or []
+    for t in (t for t in trades if t["d"] > day):
+        if t["side"] == "buy":
+            hold.pop(t["s"], None)
+            cash += t["sh"] * t["px"]
+        else:
+            b = next((x for x in trades if x["side"] == "buy" and x["s"] == t["s"] and x["d"] == t["since"]), {})
+            hold[t["s"]] = {"since": t["since"], "entry": t["entry"], "sh": t["sh"], "why": b.get("why") or "", "tags": []}
+            cash -= t["sh"] * t["px"]
+    return {"start": st.get("start"), "cash": cash, "hold": hold, "trades": [t for t in trades if t["d"] <= day],
+            "nav": [r for r in st.get("nav") or [] if r[0] <= day]}
+
+
+def _closes_on(store, syms, day: str) -> dict:
+    """The last close of each symbol up to `day`."""
+    since = (date.fromisoformat(day) - timedelta(days=12)).isoformat()
+    out = {}
+    for s, c in (store.closes(sorted(syms), since) if syms else {}).items():
+        v = [float(x) for d, x in c["close"].items() if d.date().isoformat() <= day]
+        if v:
+            out[s] = v[-1]
+    return out
+
+
 # ---------------------------------------------------------------- the block
 def ai_block(core: dict, store) -> tuple[dict, dict]:
     """("ai" for pro, "ai_lite" for everyone)."""
-    st = store.kv_get("ai_pf") or {}
+    day = (date.fromisoformat(core["today"]) - timedelta(days=DELAY_DAYS)).isoformat()
+    st = as_of(store.kv_get("ai_pf") or {}, day)
+    px = _closes_on(store, set(st["hold"]), day)
+    for s, h in st["hold"].items():                     # the prices of that day, never today's
+        h["last"] = px.get(s) or h["entry"]
+        h.pop("sc", None)                               # the score is today's
+    if not st["nav"]:
+        st["start"] = None                              # younger than the delay: nothing to show yet
     tech, comps = core.get("tech") or {}, core.get("companies") or {}
     nav = st.get("nav") or []
     s0 = next((x[2] for x in nav if x[2]), None)
     curve = [[d, v, (sp / s0 * START_CASH) if sp and s0 else None] for d, v, sp in nav]
     last = curve[-1] if curve else None
     closed = [t for t in st.get("trades") or [] if t["side"] == "sell"]
-    pf = {"start": st.get("start"), "cash": st.get("cash"), "nav": curve,
+    pf = {"asof": day, "delay": DELAY_DAYS, "start": st.get("start"), "cash": st.get("cash"), "nav": curve,
           "ret": (last[1] / START_CASH - 1.0) if last else None,
           "spy_ret": (last[2] / START_CASH - 1.0) if last and last[2] else None,
           "n": len(st.get("hold") or {}), "wins": sum(1 for t in closed if t["ret"] > 0), "closed": len(closed),
           "hold": sorted(({"s": s, **h, "ret": h["last"] / h["entry"] - 1.0, "val": h["sh"] * h["last"]}
                           for s, h in (st.get("hold") or {}).items()), key=lambda h: -h["val"]),
           "trades": (st.get("trades") or [])[:40]}
-    focus = store.kv_get("ai_focus") or None
+    focus = next((f for f in reversed(store.kv_get("ai_focus_hist") or []) if f["d"] <= day), None)
     if focus:
         t = tech.get(focus["s"]) or {}
         focus = {**focus, "n": (comps.get(focus["s"]) or {}).get("title") or "", "px": t.get("close"), "ret_1d": t.get("ret_1d")}
@@ -260,7 +301,7 @@ def ai_block(core: dict, store) -> tuple[dict, dict]:
     earn = sorted(({"s": s, "n": (comps.get(s) or {}).get("title") or "", "d": d} for s, d in (core.get("earnings_cal") or {}).items()
                    if d and core.get("today", "") <= d <= in7), key=lambda e: e["d"])[:20]
     full = {"pf": pf, "focus": focus, "screens": sc, "earn": earn}
-    lite = {"pf": {**{k: pf[k] for k in ("start", "nav", "ret", "spy_ret", "n", "wins", "closed")},
+    lite = {"pf": {**{k: pf[k] for k in ("asof", "delay", "start", "nav", "ret", "spy_ret", "n", "wins", "closed")},
                    "trades": [t for t in pf["trades"] if t["side"] == "sell"][:6]},
             "focus": focus,
             "screens": [{**s, "rows": s["rows"][:2]} for s in sc],
