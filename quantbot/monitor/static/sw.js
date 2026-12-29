@@ -1,10 +1,10 @@
 // SmartMoney Monitor service worker. Works at the site root (bot on a computer) and under a
 // sub-path (GitHub Pages: /<repo>/). The app shell opens offline, and the last data received stays
 // viewable (marked as cached) when the bot or the network is unreachable.
-const SHELL = "smm-shell-v15", DATA = "smm-data-v13";
+const SHELL = "smm-shell-v16", DATA = "smm-data-v13";
 const BASE = new URL("./", self.registration.scope);
 const u = p => new URL(p, BASE).href;
-const SHELL_FILES = ["./", "static/manifest.webmanifest", "static/icon-192.png", "static/icon-512.png"].map(u);
+const SHELL_FILES = ["./", "static/manifest.webmanifest", "static/icon-192.png", "static/icon-512.png", "static/mark.png"].map(u);
 const isData = url => url.pathname.includes("/api/") ||
   (url.pathname.endsWith(".json") && !url.pathname.includes("/static/"));
 
@@ -31,10 +31,10 @@ self.addEventListener("fetch", e => {
     return;
   }
   const page = e.request.mode === "navigate";
-  const key = page && !url.pathname.startsWith(new URL("journal/", BASE).pathname) ? u("./") : e.request;   // the journal is a page of its own
+  const key = page && !url.pathname.startsWith(new URL("journal/", BASE).pathname) ? u("./") : url.pathname.startsWith(new URL("static/", BASE).pathname) ? url.origin + url.pathname : e.request;   // the journal is a page of its own
   e.respondWith(fetch(page ? new Request(e.request.url, {cache: "no-cache", credentials: "same-origin"}) : e.request).then(r => {   // shell: network first (revalidated), cache for offline
     if (r.ok && r.type === "basic" && !r.redirected) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(key, copy)); }
-    return r;
+    return r.ok || page ? r : caches.match(key).then(c => c || r);      // a failed answer for the logo: the good copy on the device
   }).catch(() => caches.match(key)));
 });
 
