@@ -1511,7 +1511,10 @@ function fitOv(){
   const o = document.querySelector(".ovtop");
   if (!o || getComputedStyle(o).gridTemplateColumns.split(" ").length < 2) return;
   const top = o.getBoundingClientRect().top + window.scrollY;
-  document.documentElement.style.setProperty("--ovh", Math.max(440, Math.min(900, window.innerHeight - top - 14)) + "px");
+  const H = h => document.documentElement.style.setProperty("--ovh", Math.round(h) + "px"), h = Math.max(440, Math.min(900, window.innerHeight - top - 14));
+  H(h);
+  const l = o.querySelector(".nfeed .nlist"), r = l ? [...l.querySelectorAll(".nrow")].slice(0, 5) : [];      // the news on the home screen: at least five stories without scrolling
+  if (r.length) { const need = r[r.length - 1].getBoundingClientRect().bottom - r[0].getBoundingClientRect().top + 2; if (need > l.clientHeight) H(Math.min(1000, h + need - l.clientHeight)); }
 }
 window.addEventListener("resize", () => fitOv());
 function pills(arr, key, cur){ return `<div class="pills">${arr.map(([k,l])=>`<button class="pill ${cur===k?"on":""}" data-${key}="${k}">${l}</button>`).join("")}</div>`; }
@@ -2291,10 +2294,10 @@ function newsFeed(){
     return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${H.map(x => `<button class="nrow tease" data-teaser="${esc(x.id || "")}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.h)}</b></span></button>`).join("")}</div>
       ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בזמן אמת, בעברית")}</section>`;
   }
-  const p = lazyPart("news"), up = topStory(), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(x => x && x !== up), N = hot.concat(((p && p.news) || []).filter(x => !hot.includes(x) && x !== up).concat(mbPins().map(b => ({ts:b.at, br:b})))
-    .sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts))));      // the most talked-about first, then by the hour: the day's reports go down like any story
+  const p = lazyPart("news"), up = topStory(), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(x => x && x !== up), N = ((p && p.news) || []).filter(x => x !== up).concat(mbPins().map(b => ({ts:b.at, br:b})))
+    .sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts)));      // always by the hour, the newest first; a talked-about story only carries the label
   const body = !p ? '<div class="empty">טוען…</div>' : !N.length ? '<div class="empty">אין ידיעות עדיין</div>' :
-    N.slice(0, phone() ? 3 : 8 + hot.length).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
+    N.slice(0, phone() ? 5 : 8 + hot.length).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
       if (x.br) return `<button class="nrow ${mbEd(x.br)}" data-brief="${esc(mbKey(x.br))}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.br.h)}</b><small>${mbName(x.br)}</small></span></button>`;
       const tk = (x.tk||[]).slice(0,3), mine = tk.some(t => D.companies && D.companies[t]);
       return `<button class="nrow${mine?" mine":""}" ${x.art?`data-art="${esc(x.id)}"`:'data-tab="news"'}><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${hot.includes(x)?'<span class="nhot">חם</span>':fresh?'<span class="nnew">חדש</span>':""}${x.art && x.art.op ? '<span class="otag">דעה</span>' : ""}${esc(x.h)}</b>${tk.length?`<small>${tk.map(t => D.companies && D.companies[t] ? `<em>${esc(t)}</em>` : esc(t)).join(" · ")}</small>`:""}</span></button>`; }).join("");
@@ -2320,7 +2323,7 @@ async function freshParts(names){
   if (!changed) return;
   if (names.length === 1 && ["morning","opening","closing"].includes(names[0])) { if (document.querySelector(".mbc")) mbLive(); else if (tab === "overview" && !$("#drawer").classList.contains("open")) view(); return; }
   if ($("#drawer").classList.contains("open") || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) return;
-  if (tab === "overview" && names.length === 1 && names[0] === "news") { const s = document.querySelector(".nfeed"); if (s) { s.outerHTML = newsFeed(); return; } }
+  if (tab === "overview" && names.length === 1 && names[0] === "news") { const s = document.querySelector(".nfeed"); if (s) { s.outerHTML = newsFeed(); fitOv(); return; } }
   view();
 }
 function freshTick(){
