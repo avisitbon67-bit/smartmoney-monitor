@@ -157,7 +157,7 @@ class TestDeep(unittest.TestCase):
 
     def test_a_refusal_is_not_a_stock_without_options(self):
         self.assertEqual(D.expirations({"optionChain": {"result": [{"expirationDates": []}]}}), [])
-        self.assertEqual(D.expirations({"optionChain": {"result": [{"expirationDates": [1800057600]}]}}), ["2027-01-15"])
+        self.assertEqual(D.expirations({"optionChain": {"result": [{"expirationDates": [1799971200]}]}}), ["2027-01-15"])
         for js in ({"finance": {"result": None, "error": {"code": "Unauthorized"}}}, {"optionChain": {"result": []}}, {}):
             self.assertRaises(D.NoAnswer, D.expirations, js)
 
