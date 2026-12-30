@@ -191,6 +191,8 @@ class TestFacts(unittest.TestCase):
         line = "הוול סטריט ג'ורנל, לפי סיכום של The Block"
         self.assertEqual(F.credit(body), line)
         self.assertEqual(F.credit(body + "\nhttps://www.theblock.co/post/1"), line + ". https://www.theblock.co/post/1")
+        long = "Fortune https://fortune.com/" + "a" * 250 + " ו-Hogan Lovells https://www.jdsupra.com/" + "b" * 250   # several long links stay whole
+        self.assertEqual(F.credit("עובדה.\nמקור: " + long), long)
         for s in (ROW["body"], "א.\nמקור: S&P\nב.\nמקור: טסלה", "מקור: S&P\nאנבידיה ירדה."):               # none, or open which one: never guessed
             self.assertEqual(F.credit(s), "", s)
         st = store()

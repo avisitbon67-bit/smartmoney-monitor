@@ -96,7 +96,7 @@ def credit(body: str) -> str:
     first, *rest = [x for x in body[found[0].end():].strip().splitlines() if not ABOUT.match(x.strip()) and not STOCK.match(x)] or [""]
     if any(not re.fullmatch(r"\s*(?:https?://\S+)?\s*", x) for x in rest):
         return ""
-    return " ".join([first, *rest]).strip(" .")[:400].strip()
+    return " ".join([first, *rest]).strip(" .")[:900].strip()
 
 
 def whole(rows: list[dict]) -> list[dict]:
