@@ -580,7 +580,7 @@ def articles_for_news(store: MonitorStore, limit: int = 60) -> list[dict]:
             a[k] = [{**x, "d": "mixed", "w": neutral(x.get("w"))} for x in a.get(k) or []]
         if not a["h"] or (len(a["facts"]) < 5 and not a.get("op")):
             continue
-        if r["key"].startswith("fact/") and not a.get("cr"):              # written before the source line was kept
+        if r["key"].startswith("fact/") and len(a.get("cr") or "") in (0, 400):   # written before the source line was kept, or when it was cut at 400
             a["cr"] = credit(piece(said.get(r["key"][5:].split(".")[0], ""), r["key"]))
         w = WRITERS.get(r["writer"]) or WRITERS["money"]
         out.append({"key": r["key"], "web": r["web"], "created": r["created"], "src": r["src"], "url": r["url"],
