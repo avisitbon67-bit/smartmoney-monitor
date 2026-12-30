@@ -155,6 +155,12 @@ class TestDeep(unittest.TestCase):
         st, cfg, tick, _ = self.fill()
         self.assertEqual(D.step_options(st, cfg, sorted(tick), datetime(2026, 12, 30, 11, 0, tzinfo=ZoneInfo("America/New_York")), D.Clock(60)), 0)
 
+    def test_a_refusal_is_not_a_stock_without_options(self):
+        self.assertEqual(D.expirations({"optionChain": {"result": [{"expirationDates": []}]}}), [])
+        self.assertEqual(D.expirations({"optionChain": {"result": [{"expirationDates": [1800057600]}]}}), ["2027-01-15"])
+        for js in ({"finance": {"result": None, "error": {"code": "Unauthorized"}}}, {"optionChain": {"result": []}}, {}):
+            self.assertRaises(D.NoAnswer, D.expirations, js)
+
     def test_sectors_shards_and_funds_turns(self):
         for sic, sec in ((2834, "health_care"), (7372, "technology"), (6022, "financials"), (6798, "real_estate"), (4911, "utilities"), (1311, "energy"), (3711, "consumer_discretionary"), (0, "")):
             self.assertEqual(D.sector_of_sic(sic), sec)

@@ -460,11 +460,29 @@ def step_prices(store: MonitorStore, provider, tickers: list[str], now: datetime
 
 
 # ------------------------------------------------------------------ Yahoo: options, once a day after the close
+class NoAnswer(Exception):
+    """Yahoo refused the question. It never means that the stock has no options."""
+
+
+def expirations(js: dict) -> list[str]:
+    """The expiry dates in Yahoo's answer. A refusal ("Too Many Requests", a stale key) comes without any result; a stock
+    without options comes with a result and an empty list."""
+    res = ((js or {}).get("optionChain") or {}).get("result")
+    if not res:
+        raise NoAnswer(json.dumps(js)[:120])
+    return [datetime.fromtimestamp(x, timezone.utc).date().isoformat() for x in res[0].get("expirationDates") or []]
+
+
 def fetch_chain(symbol: str, asof: date, px: float, max_dte: int) -> list[OptionQuote]:
     import yfinance as yf  # lazy
+    from yfinance.data import YfData
 
+    dates = expirations(YfData().get_raw_json(f"https://query2.finance.yahoo.com/v7/finance/options/{symbol}", timeout=30))
+    time.sleep(0.15)
+    if not dates:
+        return []
     t, out = yf.Ticker(symbol), []
-    for exp in t.options:
+    for exp in dates:
         e = date.fromisoformat(exp)
         if (e - asof).days > max_dte:
             break
@@ -480,6 +498,9 @@ def step_options(store: MonitorStore, cfg: MonitorConfig, tickers: list[str], no
     if market_open(now) or cfg.options.provider != "yfinance":
         return 0
     asof = last_complete_session(now)
+    if store.kv_get("deep_opt_v") != 2:                         # before this version a refusal was taken for "no options"
+        store.db.execute("DELETE FROM deep_opt WHERE has=0")
+        store.kv_set("deep_opt_v", 2)
     seen = {r["ticker"]: r for r in store.rows("SELECT * FROM deep_opt")}
     q = {r["ticker"]: r for r in store.rows("SELECT * FROM deep_q")}
     again = (asof - timedelta(days=14)).isoformat()
