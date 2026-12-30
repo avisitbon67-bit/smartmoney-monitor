@@ -41,7 +41,7 @@ FACTS = {"facts": {"us-gaap": {"Revenues": fact(quarters([100] * 4 + [150] * 4))
 FORM4 = """<ownershipDocument><issuer><issuerCik>{cik}</issuerCik><issuerTradingSymbol>AAA</issuerTradingSymbol></issuer>
 <reportingOwner><reportingOwnerId><rptOwnerCik>77</rptOwnerCik><rptOwnerName>DOE JANE</rptOwnerName></reportingOwnerId>
 <reportingOwnerRelationship><isOfficer>1</isOfficer><officerTitle>Chief Executive Officer</officerTitle></reportingOwnerRelationship></reportingOwner>
-<nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-20</value></transactionDate>
+<nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-20-05:00</value></transactionDate>
 <transactionCoding><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>10000</value></transactionShares>
 <transactionPricePerShare><value>50</value></transactionPricePerShare><transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode></transactionAmounts>
 <postTransactionAmounts><sharesOwnedFollowingTransaction><value>50000</value></sharesOwnedFollowingTransaction></postTransactionAmounts>

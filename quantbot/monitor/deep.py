@@ -203,7 +203,8 @@ def step_docs(client, store: MonitorStore, clock: Clock) -> int:
                 if m and int(m.group(1)) != it["cik"]:
                     done = 2
                 elif it["kind"] == "ins":
-                    store.upsert_insider(r for r in parse_form4(text, it["date"], it["accession"], symbol=it["ticker"]) if r["code"] in ("P", "S") and r["shares"])
+                    store.upsert_insider({**r, "txn_date": (r["txn_date"] or "")[:10]} for r in parse_form4(text, it["date"], it["accession"], symbol=it["ticker"])
+                                         if r["code"] in ("P", "S") and r["shares"])          # some filers add a time zone to the date
                 else:
                     _holder(store, it, parse_schedule13(text))
             elif it["kind"] == "hold":
@@ -673,6 +674,7 @@ def build(store: MonitorStore, cfg: MonitorConfig, tick: dict[str, dict], today:
     tech = {s: t for s, (t, _w) in px.items() if t}
     opts = {o["symbol"]: o for o in option_rows(store, cfg, tech, {s: r["next"] for s, r in q.items()})}
     closes = {s: pd.DataFrame({"close": [c for _d, c in w]}, index=pd.to_datetime([d for d, _c in w])) for s, (_t, w) in px.items() if w}
+    store.db.execute("UPDATE insider_txn SET txn_date=substr(txn_date,1,10) WHERE LENGTH(txn_date)>10")
     irows = enrich_insiders(store.rows("SELECT * FROM insider_txn WHERE filing_date>=? ORDER BY filing_date", (since,)), closes)
     # whether it is the first purchase in a year is not known from 90 days of filings, so it is never claimed
     for r in irows:
