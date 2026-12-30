@@ -61,6 +61,25 @@ class TestAdmin(unittest.TestCase):
         self.assertEqual([d["state"] for _, d in rest.sent], ["sending", "sent"])                # taken before the first phone
         self.assertEqual(A.broadcast(CFG, rest, send, lambda *a: {"me"}), 0)
 
+    def test_an_offer_goes_only_to_who_asked_for_offers(self):
+        yes = lambda i, u, m: {"id": i, "user_id": u, "marketing": m}  # noqa: E731
+        subs = [{"user_id": u, "sub": u} for u in ("yes", "no", "changed", "never", "me")]
+        rows = [yes(1, "yes", True), yes(2, "no", False), yes(3, "changed", True), yes(4, "changed", False)]
+        out = {}
+        for ad in (True, False):
+            rest, got = Rest(admin_push=[{"id": 4, "title": "ש", "body": "ב", "level": 0, "ad": ad}], push_subs=subs, consents=rows), []
+            A.broadcast(CFG, rest, lambda sub, m, priv: got.append((sub, m["title"], m["body"])) or 201, lambda *a: {"me"})
+            out[ad] = got
+        self.assertEqual([g[0] for g in out[True]], ["yes", "me"])
+        self.assertTrue(all(t.startswith("פרסומת: ") and "Lord Investing" in b and "להסרה" in b for _, t, b in out[True]))
+        self.assertEqual([g[0] for g in out[False]], ["yes", "no", "changed", "never", "me"])
+        self.assertEqual({g[1:] for g in out[False]}, {("ש", "ב")})
+
+    def test_the_consents_are_read_to_the_last_one(self):
+        rows = [{"id": i, "user_id": f"u{i % 700}", "marketing": i > 1400} for i in range(1, 2101)]
+        rest = lambda url, key, path: [r for r in rows if r["id"] > int(re.search(r"id=gt\.(\d+)", path)[1])][:1000]  # noqa: E731
+        self.assertEqual(len(A.marketing(CFG, rest)), 700)
+
     def test_cost(self):
         st = MonitorStore(":memory:")
         A.save_cost(st, NOW)

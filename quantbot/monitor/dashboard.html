@@ -324,6 +324,7 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 
 /* ---------- account, plans, paywall ---------- */
 .auth{max-width:440px;margin:8px auto;width:100%}
+.agr{display:grid;gap:4px;margin:6px 0 14px;text-align:start}.agr .ck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px;line-height:1.5;cursor:pointer}.agr input{flex:none;width:24px;height:24px;margin:0;accent-color:#0549de}.agr .link{display:inline;padding:0;font-size:inherit;min-height:0}.agr small{color:var(--sub)}
 .auth h2{font-size:24px;margin:4px 0}.auth p{color:var(--sub);margin:0 0 16px;line-height:1.5}
 .seg{display:flex;gap:6px;padding:4px;border-radius:14px;background:#eaf1fb;box-shadow:inset 0 0 0 1px #cfdcee;margin-bottom:16px}
 .seg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:10px;border-radius:11px;color:var(--tab);font-size:14.5px;font-weight:600}
@@ -1332,6 +1333,11 @@ async function loadMembers(){
     subRow = null; LEVEL = 0; OWNER = isOwnerAcct(session) && !NEED2;
     CUID = session ? session.user.id : "anon";
     const skey = "lord_sub_" + CUID;
+    CONS = {ok:null, marketing:false, busy:false, msg:""};
+    if (session && !NEED2 && !OWNER) {      // agreed on this device already: asked in the background only
+      let had = false; try { had = localStorage.getItem("lord_cons_" + CUID) === TERMS_V; } catch(e) {}
+      const c = consLoad().catch(() => {}); if (had) { CONS.ok = true; c.then(() => { if (D && (consWall() || tab === "account")) view(); }); } else await c;
+    }
     if (session && !NEED2) {          // the plan: last known one at once, the server's answer right after (it decides)
       try { subRow = JSON.parse(localStorage.getItem(skey) || "null"); } catch(e) {}
       LEVEL = OWNER ? 3 : levelOf(subRow);
@@ -1492,7 +1498,7 @@ async function view(){
   const fn = {overview, watch, videos, course, insiders, inst, options, tech, fund, track, news, more:moreTab, account, plans:plansView,
               terms:termsView, a11ystmt:a11yStmtView, analyses, aedit:editorView, econ:econView, calc:calcView, earn:earnView, ai:aiView, facts:factsView, admin:adminView, help:helpView, journal:journalView}[tab];
   let html;
-  try { html = (GATE && LEVEL < (NEED[tab]||0)) ? taste(tab, NEED[tab]) : await fn(); }
+  try { html = consWall() && !["account", "terms", "a11ystmt", "more"].includes(tab) ? consAsk() : (GATE && LEVEL < (NEED[tab]||0)) ? taste(tab, NEED[tab]) : await fn(); }
   catch(e) { html = `<div class="empty">המדור לא נטען (${esc(e.message)}). סגרו ופתחו את האפליקציה.</div>`; }
   if (t === tab) { $("#view").innerHTML = (isSmart(t) ? smartBar() : "") + (SEC_TABS.has(t) && !(GATE && LEVEL < (NEED[t]||0)) ? secBar() : "") + html; fitOv(); capRows(); }
 }
@@ -1914,7 +1920,7 @@ setInterval(async () => {                      // the state of what was sent, wh
    content is carried out by the bot on its next run. Members who pay are never changed from here. A helper (HELPER) has two screens only:
    the articles and the members' messages; his file from the bot holds no costs. */
 let HELPER = false;
-const AD = {t:"home", ov:null, set:null, hid:null, eds:{}, push:null, users:null, stats:null, sup:null, coup:null, money:null, all:false, days7:7, q:"", only:false, msg:"", open:null, plan:"pro", days:30, pt:"", pb:"", pl:0, pw:"", sure:"", busy:false, ed:null, wish:"", ans:{}, dk:null, cp:{code:"", kind:"days", value:"7", plan:"pro", max:"100", until:""}, pr:null, bn:null};
+const AD = {t:"home", ov:null, set:null, hid:null, eds:{}, push:null, users:null, stats:null, sup:null, coup:null, money:null, all:false, days7:7, q:"", only:false, msg:"", open:null, plan:"pro", days:30, pt:"", pb:"", pk:"ad", pl:0, pw:"", sure:"", busy:false, ed:null, wish:"", ans:{}, dk:null, cp:{code:"", kind:"days", value:"7", plan:"pro", max:"100", until:""}, pr:null, bn:null};
 const AD_T = {home:"ניהול", content:"תוכן", stats:"מה עובד", sup:"פניות", users:"משתמשים", push:"הודעות", desks:"הכתבים", coup:"קופונים", money:"כסף", set:"הגדרות"};
 const AD_S = {content:"תיקון, הסתרה, סיכומים", stats:"קריאות והרשמות לפי כתבה", sup:"שאלות, תקלות וביטולים", users:"חיפוש, מתנות, עוזרים", push:"עכשיו או מתוזמן", desks:"שם, תמונה וסגנון", coup:"ימי ניסיון והנחות", money:"הכנסות ומחירים", set:"עצירה, פס הודעה, כמויות"};
 const PLN = {news:"חדשות", insiders:"בעלי עניין", pro:"פרו"};
@@ -2004,11 +2010,12 @@ function adUsers(){
 }
 function adPush(){
   const W = {0:"כולם", 1:"ממסלול חדשות ומעלה", 2:"ממסלול בעלי עניין ומעלה", 3:"פרו בלבד"};
-  return `<form class="fx" onsubmit="return false">${adFld("adp", "pt", "כותרת", AD.pt, {max:60, ph:"למשל: סיכום הבוקר מוכן"})}${adFld("adp", "pb", "הודעה", AD.pb, {rows:3, max:180})}${adSel("adp", "pl", "למי?", AD.pl, Object.entries(W))}
+  return `<form class="fx" onsubmit="return false">${adFld("adp", "pt", "כותרת", AD.pt, {max:60, ph:"למשל: סיכום הבוקר מוכן"})}${adFld("adp", "pb", "הודעה", AD.pb, {rows:3, max:180})}${adSel("adp", "pk", "סוג ההודעה", AD.pk, [["ad","פרסומת (מבצע, הנחה, שדרוג)"],["sv","שירות (תקלה, מנוי, עדכון)"]])}
+    <p class="mbs">פרסומת יוצאת רק למי שאישר לקבל מבצעים. "פרסומת", השם שלך והדרך להסרה מתווספים לבד. שירות יוצאת לכל מי שהפעיל התראות, ואסור לשים בה מבצע.</p>${adSel("adp", "pl", "למי?", AD.pl, Object.entries(W))}
     ${adFld("adp", "pw", "מתי? (ריק: עכשיו)", AD.pw, {type:"datetime-local"})}
-    <button type="button" class="btn lbtn" id="adsend" ${adOff()}>${AD.sure === "push" ? `כן, לשלוח ל${+AD.pl ? "מנויים" : "כולם"} ${AD.pw ? "ב-" + newsTime(new Date(AD.pw).toISOString()) : "עכשיו"}` : "שליחה לטלפונים"}</button></form>
+    <button type="button" class="btn lbtn" id="adsend" ${adOff()}>${AD.sure === "push" ? `כן, לשלוח ${AD.pk === "ad" ? "פרסומת למי שאישר" : +AD.pl ? "למנויים" : "לכולם"} ${AD.pw ? "ב-" + newsTime(new Date(AD.pw).toISOString()) : "עכשיו"}` : "שליחה לטלפונים"}</button></form>
     <p class="mbs">ההתראה מגיעה תוך כמה דקות לכל מי שהפעיל התראות. הודעה מתוזמנת אפשר לבטל עד שהיא יוצאת.</p>
-    <h3 class="adh">נשלחו ומחכות</h3>${(AD.push || []).map(m => { const wait = m.state === "new" && m.send_at; return `<div class="adr"><div><b>${esc(m.title)}</b><small>${esc(m.body)}</small><small>${wait ? "תצא ב-" + newsTime(m.send_at) : newsTime(m.created_at)} · ${W[m.level]} · ${m.state === "sent" ? `הגיעה ל-${m.sent} מכשירים` : wait ? "מתוזמנת" : "בדרך"}</small></div>${wait ? `<button class="adx" data-adunpush="${m.id}" ${adOff()}>ביטול</button>` : ""}</div>`; }).join("") || '<div class="empty">עוד לא נשלחה הודעה.</div>'}`;
+    <h3 class="adh">נשלחו ומחכות</h3>${(AD.push || []).map(m => { const wait = m.state === "new" && m.send_at; return `<div class="adr"><div><b>${esc(m.title)}</b><small>${esc(m.body)}</small><small>${wait ? "תצא ב-" + newsTime(m.send_at) : newsTime(m.created_at)} · ${m.ad ? "פרסומת · " : ""}${W[m.level]} · ${m.state === "sent" ? `הגיעה ל-${m.sent} מכשירים` : wait ? "מתוזמנת" : "בדרך"}</small></div>${wait ? `<button class="adx" data-adunpush="${m.id}" ${adOff()}>ביטול</button>` : ""}</div>`; }).join("") || '<div class="empty">עוד לא נשלחה הודעה.</div>'}`;
 }
 const adDk = p => { const S = adNow().writers || {}; return Object.fromEntries(Object.entries(p.desks || {}).map(([k, d]) => [k, {...d, img:"", ...(S[k] || {})}])); };
 const deskAv = (k, d) => `<span class="dav k-${esc(k)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true">${DESK_IC[k] || DESK_IC.money}</svg>`}</span>`;
@@ -2129,7 +2136,7 @@ document.addEventListener("click", async e => {
     if (AD.pt.trim().length < 2 || AD.pb.trim().length < 2) return adSay("צריך כותרת והודעה.");
     if (AD.pw && Date.parse(AD.pw) < ecoNow()) return adSay("השעה שבחרת כבר עברה.");
     if (!adAsk("push")) return;
-    const m = {title:AD.pt.trim(), body:AD.pb.trim(), level:+AD.pl, send_at:adIso(AD.pw)};
+    const m = {title:AD.pt.trim(), body:AD.pb.trim(), level:+AD.pl, send_at:adIso(AD.pw), ad:AD.pk === "ad"};
     if (await adDo(() => sb.from("admin_push").insert(m), d => { d.push = [{...m, id:Date.now(), created_at:new Date(ecoNow()).toISOString(), state:"new", sent:0}].concat(d.push); }, m.send_at ? "ההודעה תוזמנה." : "ההודעה בדרך לטלפונים.")) { AD.pt = AD.pb = AD.pw = ""; view(); }
   }
 });
@@ -2301,7 +2308,7 @@ function newsFeed(){
   if (GATE && LEVEL < 1) {                     // free: the five latest headlines, then the lock
     const H = (D.heads || []).filter(x => x.h).slice(0, 5);
     return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${H.map(x => `<button class="nrow tease" data-teaser="${esc(x.id || "")}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.h)}</b></span></button>`).join("")}</div>
-      ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בזמן אמת, בעברית")}</section>`;
+      ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בעברית, מתעדכנות לאורך היום")}</section>`;
   }
   const p = lazyPart("news"), up = topStory(), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(x => x && x !== up), N = ((p && p.news) || []).filter(x => x !== up).concat(mbPins().map(b => ({ts:b.at, br:b})))
     .sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts)));      // always by the hour, the newest first; a talked-about story only carries the label
@@ -3048,10 +3055,12 @@ document.addEventListener("click", e=>{
   else if (t.dataset.a11yk) { const k = t.dataset.a11yk; A11Y[k] = !A11Y[k]; if (k === "bigger" && A11Y.bigger) A11Y.big = false; if (k === "big" && A11Y.big) A11Y.bigger = false;
     a11ySave(); a11yPanel(true); $(`[data-a11yk="${k}"]`).focus(); }
 });
-const LEGAL_DATE = "21 בדצמבר 2026";
+const LEGAL_DATE = "21 בדצמבר 2026", TERMS_DATE = "30 בדצמבר 2026";
+/* the version a member agrees to. A real change in the terms: a new date here and in TERMS_DATE, and every member is asked again on opening */
+const TERMS_V = "2026-12-30";
 function termsView(){
-  return `<article class="sec legalpg"><h2>תנאי שימוש</h2><p class="lmeta">עודכן לאחרונה: ${LEGAL_DATE}</p>
-  <h3>1. כללי</h3><p>האפליקציה Lord’s Alerts (להלן: "האפליקציה") מופעלת על ידי אבי סיטבון, Lord Investing (להלן: "המפעיל"). השימוש באפליקציה מהווה הסכמה לתנאים אלה. מי שאינו מסכים לתנאים מתבקש שלא להשתמש באפליקציה. התנאים מנוסחים בלשון זכר מטעמי נוחות בלבד ומתייחסים לכל המגדרים.</p>
+  return `<article class="sec legalpg"><h2>תנאי שימוש</h2><p class="lmeta">עודכן לאחרונה: ${TERMS_DATE}</p>
+  <h3>1. כללי</h3><p>האפליקציה Lord’s Alerts (להלן: "האפליקציה") מופעלת על ידי אבי סיטבון, Lord Investing (להלן: "המפעיל"). השימוש באפליקציה מהווה הסכמה לתנאים אלה. מי שאינו מסכים לתנאים מתבקש שלא להשתמש באפליקציה. השירות מיועד לבני 18 ומעלה בלבד. בהרשמה המשתמש מאשר שקרא את התנאים ושהוא בן 18 ומעלה, ומועד האישור וגרסת התנאים נשמרים. התנאים מנוסחים בלשון זכר מטעמי נוחות בלבד ומתייחסים לכל המגדרים.</p>
   <h3>2. מהות השירות</h3><p>האפליקציה מציגה מידע שנאסף ממקורות ציבוריים, ובהם דיווחים לרשות ניירות הערך האמריקאית (SEC), נתוני מסחר, חדשות וסרטונים, וכן מדדים וסימונים שמחושבים מהמידע הזה. המידע מוצג לצורכי מידע ולימוד בלבד.</p>
   <h3>3. אין ייעוץ השקעות</h3><p>המידע באפליקציה אינו ייעוץ השקעות, שיווק השקעות או המלצה לקנות, למכור או להחזיק נייר ערך כלשהו, ואינו מותאם לצרכיו של אדם מסוים. המפעיל אינו בעל רישיון ייעוץ השקעות. כל החלטת השקעה היא באחריות המשתמש בלבד. מסחר בשוק ההון ובמטבעות וירטואליים כרוך בסיכון, כולל הפסד של כל הכסף שהושקע, וביצועי עבר אינם מעידים על העתיד.</p>
   <h3>4. דיוק המידע</h3><p>המפעיל עושה מאמץ להציג מידע מדויק ועדכני, אך המידע עשוי להגיע באיחור, להיות חלקי או לכלול טעויות. המחירים מוצגים בעיכוב ואינם מחירים בזמן אמת. סיכומי החדשות נכתבים באופן אוטומטי בעזרת בינה מלאכותית ועלולים לכלול אי-דיוקים. אין להסתמך על המידע בלי לבדוק אותו במקור.</p>
@@ -3063,7 +3072,8 @@ function termsView(){
   <h3>10. שירותי צד שלישי</h3><p>האפליקציה כוללת תכנים ונגנים של צדדים שלישיים, כגון אינסטגרם ו-Vimeo, וקישורים לאתרים חיצוניים. השימוש בהם כפוף לתנאים של אותם צדדים, והמפעיל אינו אחראי לתוכנם או לזמינותם.</p>
   <h3>11. הגבלת אחריות</h3><p>השירות ניתן כמות שהוא (AS IS). המפעיל לא יהיה אחראי לכל נזק, הפסד או אובדן רווח שייגרם בקשר לשימוש באפליקציה או להסתמכות על המידע בה, ככל שהדין מתיר זאת.</p>
   <h3>12. פרטיות</h3><p>אנחנו סופרים כמה פעמים נקראה כל כתבה וכמה נרשמו אחריה, בלי לשמור מי. האפליקציה שומרת על המכשיר העדפות כגון התיק האישי והגדרות הנגישות. מנויים מחוברים: פרטי ההתחברות, התיק האישי והפניות לצוות נשמרים בשרת מאובטח לצורך מתן השירות בלבד, ואינם מועברים לצדדים שלישיים למעט ספקי השירות הדרושים להפעלתו. מהתיקים האישיים אנחנו מחשבים פעם ביום נתון סטטיסטי אחד: איזה אחוז מהמשתמשים מחזיק בכל מניה. הנתון מוצג באחוזים שלמים בלבד, בלי שמות ובלי כמויות, ורק כשיש לפחות 50 משתמשים עם תיק ולפחות 5 מחזיקים במניה.</p>
-  <h3>13. שינויים בתנאים ובשירות</h3><p>המפעיל רשאי לשנות את התנאים, את המדורים ואת השירות מעת לעת. הנוסח המחייב הוא הנוסח המופיע באפליקציה בעת השימוש.</p>
+  <h3>13. שינויים בתנאים ובשירות</h3><p>המפעיל רשאי לשנות את התנאים, את המדורים ואת השירות מעת לעת. הנוסח המחייב הוא הנוסח המופיע באפליקציה בעת השימוש. על שינוי מהותי בתנאים תוצג הודעה למשתמש הרשום, והוא יתבקש לאשר אותם מחדש.</p>
+  <h3>13א. דיוור פרסומי</h3><p>מבצעים ועדכונים שיווקיים נשלחים רק למי שאישר זאת. האישור אינו תנאי להרשמה, ואפשר לבטל אותו בכל עת במסך "חשבון". הודעות שירות, כגון הודעה על תקלה, על המנוי או על התראה שהמשתמש ביקש, אינן דיוור פרסומי.</p>
   <h3>14. דין וסמכות שיפוט</h3><p>על תנאים אלה יחולו דיני מדינת ישראל, וסמכות השיפוט הבלעדית נתונה לבתי המשפט המוסמכים במחוז תל אביב-יפו.</p>
   <h3>15. קהילת המנויים</h3><p>ההודעות בקהילה הן דעות של מנויים, הודעות של כתבים אוטומטיים (בינה מלאכותית) וסט אפים שנוצרים בסריקה אוטומטית לפי תנאים קבועים. הן אינן ייעוץ השקעות או המלצה, והמפעיל אינו בודק אותן מראש ואינו אחראי לתוכנן. אסור לפרסם תוכן פוגעני, מטעה או בלתי חוקי, פרטים אישיים של אחרים, פרסומות, קישורים או תוכן שנועד להשפיע על שער של נייר ערך. אפשר לדווח על הודעה ולחסום כותב מתוך האפליקציה. המפעיל רשאי להסתיר או למחוק הודעות ולהשהות משתמשים שמפרים את הכללים. הכינוי וההודעות גלויים לכל המנויים, נשמרים בשרת עד 90 יום ונמחקים עם מחיקת החשבון.</p>
   <h3>16. יצירת קשר</h3><p>לשאלות ולפניות: avisitbon67@gmail.com</p></article>`;
@@ -3097,11 +3107,12 @@ async function course(){
   const play = '<svg viewBox="0 0 24 24" class="cpi"><path d="M8 5v14l11-7z"/></svg>';
   return `<section class="sec chero">
       <div class="ckick">LORD'S TRADE · קורס דיגיטלי</div>
-      <h2 class="ctitle">הקורס המלא, בתוך האפליקציה</h2>
-      <p class="clead">${total} שיעורים מוקלטים על שיטה אחת לקריאת גרף, למניות ולמטבעות וירטואליים. לומדים בקצב שלכם, מכל מקום, עם גישה לתמיד.</p>
+      <h2 class="ctitle">${ready < total ? "הקורס בהכנה" : "הקורס המלא, בתוך האפליקציה"}</h2>
+      <p class="clead">${ready < total ? `הקורס יכלול ${total} שיעורים מוקלטים` : `${total} שיעורים מוקלטים`} על שיטה אחת לקריאת גרף, למניות ולמטבעות וירטואליים. לומדים בקצב שלכם, מכל מקום, עם גישה לתמיד.</p>
       <div class="cstats"><span><b class="num">${total}</b>שיעורים</span><span><b class="num">9</b>נושאים</span><span><b>לתמיד</b>גישה</span></div>
       <div class="cbuy"><div class="cprice"><b class="num">${price.toLocaleString("he-IL")}</b><span>₪</span><small>כולל מע״מ</small></div>
-        <button class="btn cbtn" disabled>הרכישה נפתחת בקרוב</button></div>
+        <button class="btn cbtn" disabled>${ready < total ? "הרכישה תיפתח כשכל השיעורים יעלו" : "הרכישה נפתחת בקרוב"}</button></div>${ready < total && L.length ? `
+      <p class="cfine"><b>עד עכשיו עלו ${ready} מתוך ${total} שיעורים.</b> לא מוכרים את הקורס לפני שכולם באפליקציה.</p>` : ""}
       <p class="cfine">הקורס לימודי בלבד ואינו ייעוץ השקעות או המלצה. מסחר בשוק ההון ובמטבעות וירטואליים כרוך בסיכון להפסד.</p>
     </section>
     <section class="sec"><div class="sech"><svg viewBox="0 0 24 24">${IC.course}</svg>השיעורים<span class="r">${L.length ? `${ready} מתוך ${total} זמינים${mins?` · ${mins} דק׳`:""}` : ""}</span></div>
@@ -3655,6 +3666,49 @@ document.addEventListener("click", e => {
     calcSave(); closeDrawer(); tabTo("calc").then(() => window.scrollTo(0, 0)); return; }
   calcSave(); calcRe(true);
 });
+/* ---------- consent: the terms, the age and (optional) offers. Kept in the table consents, a line for every change ---------- */
+let CONS = {ok:null, marketing:false, busy:false, msg:""};          // ok: null = not known yet, false = has to agree
+const agree = () => `<label class="ck"><input type="checkbox" name="terms" value="1" required><span>קראתי ואני מסכים ל<button type="button" class="link" data-legal="1">תנאי השימוש</button>, כולל סעיף הפרטיות.</span></label>
+    <label class="ck"><input type="checkbox" name="adult" value="1" required><span>אני בן 18 ומעלה.</span></label>
+    <label class="ck"><input type="checkbox" name="marketing" value="1"><span>אני רוצה לקבל מבצעים ועדכונים שיווקיים. <small>לא חובה, ואפשר לבטל בכל רגע.</small></span></label>`;
+const consAdd = marketing => sb.from("consents").insert({user_id:session.user.id, terms:TERMS_V, adult:true, marketing:!!marketing});
+async function consLoad(){
+  const uid = session.user.id, md = session.user.user_metadata || {}, key = "lord_cons_" + uid;
+  const {data, error} = await sb.from("consents").select("terms,marketing").eq("user_id", uid).order("id", {ascending:false}).limit(1);
+  if (error || !session || session.user.id !== uid) return;                     // no answer: nobody is locked out because of it
+  let row = data[0];
+  if (!row && md.terms === TERMS_V && md.adult === true) { const r = await consAdd(md.marketing); if (r.error) return; row = {terms:TERMS_V, marketing:!!md.marketing}; }   // agreed when signing up
+  CONS = {ok:!!row && row.terms === TERMS_V, marketing:!!row && row.marketing, busy:false, msg:""};
+  try { CONS.ok ? localStorage.setItem(key, TERMS_V) : localStorage.removeItem(key); } catch(e) {}
+}
+const consWall = () => !!session && !OWNER && CONS.ok === false;
+function consAsk(){
+  return `<div class="auth"><h2>רגע לפני שממשיכים</h2><p>עדכנו את תנאי השימוש. כדי להמשיך צריך לאשר אותם. החשבון, המסלול והתיק שלך נשארים כמו שהם.</p>
+    ${CONS.msg ? `<div class="msg err" role="status">${esc(CONS.msg)}</div>` : ""}<form id="f-consent"><div class="agr">${agree()}</div><button class="cta" ${CONS.busy ? "disabled" : ""}>אישור והמשך</button></form>
+    <p style="margin-top:14px"><button class="link" data-goto="account">לחשבון, לביטול מנוי או למחיקה</button></p></div>`;
+}
+function consPanel(){
+  if (!session || OWNER || CONS.ok !== true) return "";
+  return `<section class="sec"><div class="sech">מבצעים ועדכונים</div><div class="pushl"><div class="pushr"><span id="l-mkt">לקבל מבצעים ועדכונים שיווקיים</span>
+      <button role="switch" aria-checked="${CONS.marketing}" aria-labelledby="l-mkt" class="sw ${CONS.marketing ? "on" : ""}" data-consmkt="1" ${CONS.busy ? "disabled" : ""}></button></div></div>
+    <p class="mute" style="font-size:12.5px">כבוי: לא נשלח פרסומות. הודעות על תקלה, על המנוי ועל התראות שביקשת ממשיכות כרגיל.</p>${CONS.msg ? `<div class="note" role="status">${esc(CONS.msg)}</div>` : ""}</section>`;
+}
+async function consSave(marketing, then){
+  CONS.busy = true; CONS.msg = ""; view();
+  let bad; try { bad = (await consAdd(marketing)).error; } catch(e) { bad = e; }
+  CONS.busy = false;
+  if (bad) CONS.msg = "זה לא נשמר. אפשר לנסות שוב.";
+  else { CONS.ok = true; CONS.marketing = !!marketing; try { localStorage.setItem("lord_cons_" + session.user.id, TERMS_V); } catch(e) {} }
+  view(); if (!bad && then) then();
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-consmkt]")) { if (!CONS.busy) consSave(!CONS.marketing); return; }
+  if (!e.target.closest("[data-legal]")) return;
+  e.preventDefault(); DRSYM = null; const dr = $("#drawer");      // over the form, so nothing that was typed is lost
+  dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><div><h2 style="direction:rtl">תנאי שימוש</h2></div></div>${termsView()}<div style="height:40px"></div>`;
+  if (!dr.classList.contains("open")) { dr.classList.add("open"); history.pushState({drawer:"terms"}, ""); }
+  dr.scrollTop = 0;
+});
 function msgBox(){ if (!authMsg) return ""; const [k,t] = authMsg; return `<div class="msg ${k}">${esc(t)}</div>`; }
 function account(){
   if (!MEMBERS) return moreTab();
@@ -3672,6 +3726,7 @@ function account(){
                <label class="fld"><span>טלפון נייד</span><input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="05X-XXXXXXX"></label>` : ""}
       <label class="fld"><span>אימייל</span><input name="email" type="email" required autocomplete="email"></label>
       ${forgot ? "" : `<label class="fld"><span>סיסמה${reg ? " (8 תווים לפחות)" : ""}</span><input name="password" type="password" minlength="${reg?8:1}" required autocomplete="${reg?"new-password":"current-password"}"></label>`}
+      ${reg ? `<div class="agr">${agree()}</div>` : ""}
       <button class="cta">${forgot ? "שלחו לי קישור" : reg ? "יצירת חשבון" : "כניסה"}</button></form>
       <p style="margin-top:14px">${forgot ? `<button class="link" data-av="login">חזרה להתחברות</button>` : `<button class="link" data-av="forgot">שכחתי סיסמה</button>`}</p>
       <p class="mute" style="font-size:12.5px">בהרשמה אתה מאשר שהמידע באפליקציה הוא מידע כללי ממקורות ציבוריים ואינו ייעוץ השקעות.</p></div>`;
@@ -3684,7 +3739,7 @@ function account(){
       <div><span>${subRow && subRow.period==="monthly" ? "חיוב הבא / בתוקף עד" : "בתוקף עד"}</span>${OWNER ? "ללא הגבלה" : end ? end.toLocaleDateString("he-IL") : "–"}</div></div>
     <div class="pills">${OWNER || (subRow && subRow.direct_debit_id === "tester") ? "" : `<button class="pill" data-goto="plans">${active ? "שינוי מסלול" : "בחירת מסלול"}</button>`}<button class="pill" id="logout">התנתקות</button></div>
     ${isGift(subRow) ? `<div class="note">הגישה ניתנה בחינם, בלי תשלום ובלי חיוב.</div>` : OWNER ? "" : `<div class="note">${active && subRow.period === "monthly" ? '<button class="link" data-hpk="cancel">ביטול המנוי</button><br>' : ""}ביטול הוראת קבע חודשית: דרך הקבלה מ-Grow שנשלחה למייל, או בבקשה מכאן. הגישה נשארת עד סוף התקופה ששולמה.</div>`}</div>
-    ${mfaPanel()}${pushPanel()}${wgtPanel()}${delPanel()}${active ? "" : plansView()}`;
+    ${mfaPanel()}${pushPanel()}${consPanel()}${wgtPanel()}${delPanel()}${active || consWall() ? "" : plansView()}`;
 }
 /* ---------- two-step sign-in (owner): a 6-digit code from an authenticator app. The server enforces it (20261227000000_owner_2fa.sql) ---------- */
 let NEED2 = false, MFA = {step:0, busy:false, msg:null, id:"", secret:"", qr:"", uri:""};
@@ -4839,6 +4894,7 @@ document.addEventListener("click", e=>{
 document.addEventListener("submit", async e => {
   const f = e.target; if (!f.id || !f.id.startsWith("f-") || f.id.startsWith("f-mfa") || !sb) return;
   e.preventDefault();
+  if (f.id === "f-consent") { const d = new FormData(f); if (session && d.get("terms") && d.get("adult") && !CONS.busy) consSave(d.get("marketing")); return; }
   const v = Object.fromEntries(new FormData(f).entries()), btn = f.querySelector("button"); btn.disabled = true;
   const here = location.origin + location.pathname;
   let r;
@@ -4847,7 +4903,8 @@ document.addEventListener("submit", async e => {
     const name = (v.full_name||"").trim(), phone = (v.phone||"").replace(/[^0-9]/g,"").replace(/^972/,"0");
     if (name.split(/\s+/).filter(w=>w.length>=2).length < 2) { authMsg=["err","צריך שם פרטי ושם משפחה."]; return view(); }
     if (!/^05\d{8}$/.test(phone)) { authMsg=["err","צריך מספר טלפון נייד ישראלי, למשל 0521234567."]; return view(); }
-    r = await sb.auth.signUp({email:v.email, password:v.password, options:{data:{full_name:name, phone}, emailRedirectTo:here}});
+    if (!v.terms || !v.adult) { authMsg=["err","צריך לאשר את תנאי השימוש ואת הגיל."]; return view(); }
+    r = await sb.auth.signUp({email:v.email, password:v.password, options:{data:{full_name:name, phone, terms:TERMS_V, adult:true, marketing:!!v.marketing}, emailRedirectTo:here}});
     if (!r.error && lastTap()) countIt("signup", lastTap());
     if (!r.error && !r.data.session) { authMsg=["ok","נשלח אליך מייל לאימות הכתובת. אחרי האימות אפשר להתחבר."]; authView="login"; return view(); }
   }

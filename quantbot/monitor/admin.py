@@ -142,13 +142,27 @@ def save_cost(store, now: datetime | None = None) -> float:
 
 
 # ---------------------------------------------------------------- a message to the phones
+AD_MARK, AD_OUT = "פרסומת: ", "\nמאת Lord Investing. להסרה: מסך \"חשבון\", מבצעים ועדכונים."
+
+
+def marketing(cfg, rest) -> set:
+    """Who asked for offers: the newest line of each member decides (supabase/migrations/*_consents.sql)."""
+    last, at = {}, 0
+    while True:
+        rows = rest(cfg.url, cfg.service_key, f"consents?select=id,user_id,marketing&id=gt.{at}&order=id&limit=1000") or []
+        last.update({r["user_id"]: r["marketing"] for r in rows})
+        if len(rows) < 1000:
+            return {u for u, yes in last.items() if yes}
+        at = rows[-1]["id"]
+
+
 def broadcast(cfg, rest=None, send=None, owners_fn=None, now: datetime | None = None, hold: bool = False) -> int:
     """Messages the owner wrote. Each is taken once (new -> sending) before the first phone, so a failed run never sends it twice.
     A message for later waits for its time, and also while everything is stopped (hold)."""
     from . import push as P
     rest, send = rest or P._rest, send or P._send
     try:
-        rows = rest(cfg.url, cfg.service_key, "admin_push?select=id,title,body,level,send_at&state=eq.new&order=id&limit=50") or []
+        rows = rest(cfg.url, cfg.service_key, "admin_push?select=*&state=eq.new&order=id&limit=50") or []
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return 0
@@ -159,17 +173,20 @@ def broadcast(cfg, rest=None, send=None, owners_fn=None, now: datetime | None = 
         return 0
     subs = rest(cfg.url, cfg.service_key, "push_subs?select=endpoint,user_id,sub") or []
     lv = P.levels(rest(cfg.url, cfg.service_key, "subscriptions?select=user_id,plan,status,current_period_end") or [], datetime.now(timezone.utc).date().isoformat())
-    for uid in (owners_fn or P.owners)(cfg.url, cfg.service_key):
-        lv[uid] = 3
+    boss = set((owners_fn or P.owners)(cfg.url, cfg.service_key))
+    lv.update({uid: 3 for uid in boss})
+    yes = marketing(cfg, rest) | boss if any(m.get("ad") for m in rows) else set()
     priv, total = P.vapid_keys(cfg.service_key)[0], 0
     for m in rows:
+        ad = bool(m.get("ad"))
+        msg = {"title": AD_MARK + m["title"], "body": m["body"] + AD_OUT} if ad else {"title": m["title"], "body": m["body"]}
         rest(cfg.url, cfg.service_key, f"admin_push?id=eq.{m['id']}", "PATCH", {"state": "sending"})
         n = 0
         for s in subs:
-            if lv.get(s["user_id"], 0) < m["level"]:
+            if lv.get(s["user_id"], 0) < m["level"] or (ad and s["user_id"] not in yes):
                 continue
             try:
-                n += 200 <= send(s["sub"], {"title": m["title"], "body": m["body"], "url": P.APP, "tag": f"admin-{m['id']}"}, priv) < 300
+                n += 200 <= send(s["sub"], {**msg, "url": P.APP + ("#account" if ad else ""), "tag": f"admin-{m['id']}"}, priv) < 300
             except Exception as exc:  # noqa: BLE001  (one phone never stops the others)
                 log.info("broadcast: %s", type(exc).__name__)
         rest(cfg.url, cfg.service_key, f"admin_push?id=eq.{m['id']}", "PATCH", {"state": "sent", "sent": n})
