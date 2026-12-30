@@ -129,6 +129,21 @@ class TestDeep(unittest.TestCase):
         self.assertAlmostEqual(f["fund"]["pe"], 20)
         self.assertNotIn("tech", f)
 
+    def test_uneven_quarters_and_banks(self):
+        def f(rows):
+            return {"units": {"USD": [{"start": a, "end": b, "val": v, "filed": "2026-11-05"} for a, b, v in rows]}}
+        # first quarter of 16 weeks: year 2025 = 1000, 40 weeks of 2026 = 900 against 750 a year before
+        rows = [("2025-01-01", "2025-12-28", 1000), ("2025-12-29", "2026-10-04", 900), ("2025-01-01", "2025-10-05", 750), ("2024-01-01", "2024-12-31", 800), ("2024-01-01", "2024-10-06", 600)]
+        js = {"facts": {"us-gaap": {"Revenues": f(rows), "OperatingIncomeLoss": f([(a, b, v / 10) for a, b, v in rows])}}}
+        got = D.fundamentals_of(D.read_facts(js, TODAY), "consumer_discretionary", {}, [], None)
+        self.assertAlmostEqual(got["revenue_growth_ttm"], 1150 / 950 - 1)
+        self.assertAlmostEqual(got["op_margin"], 0.1)
+        bank = {"facts": {"us-gaap": {"RevenueFromContractWithCustomerExcludingAssessedTax": fact(quarters([10] * 8)), "NoninterestIncome": fact(quarters([20] * 8)),
+                                      "InterestIncomeExpenseNet": fact(quarters([80] * 4 + [100] * 4))}}}
+        self.assertAlmostEqual(D.fundamentals_of(D.read_facts(bank, TODAY, "financials"), "financials", {}, [], None)["revenue_growth_ttm"], 0.2)
+        del bank["facts"]["us-gaap"]["InterestIncomeExpenseNet"]                     # fees alone are not the bank's revenue
+        self.assertEqual(D.read_facts(bank, TODAY, "financials"), {})
+
     def test_second_run_reads_nothing_twice(self):
         st, cfg, tick, _ = self.fill()
         cos = {k["cik"]: s for s, k in tick.items() if k["main"] == s}

@@ -29,8 +29,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          MINUTES: ${{ github.event.inputs.minutes || '40' }}
-          DRY: ${{ github.ref != 'refs/heads/main' && '--dry --sample SOFI,TSEM,PLUG,HIMS,CAVA' || '' }}      # a side branch never touches the app's data
+          MINUTES: ${{ github.event.inputs.minutes || (github.ref != 'refs/heads/main' && '75' || '40') }}
+          DRY: ${{ github.ref != 'refs/heads/main' && '--dry --sample SOFI,TSEM,PLUG,HIMS,CAVA,ALLY' || '' }}      # a side branch never touches the app's data
         run: |
           CFG=monitor.toml; [ -f "$CFG" ] || CFG=monitor.example.toml
           # the first fill takes hours; afterwards a run only picks up what is new

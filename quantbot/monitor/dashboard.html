@@ -1283,7 +1283,7 @@ async function part(name){
     const j = await sgetFast(MPATH(name), fresh => { P[name] = fresh; const t = tab; setTimeout(() => { if (t === tab && D) view(); }, 0); });
     if (j) P[name] = j; return j; }
   if (EMBED) { if (name.startsWith("px/")) return (EMBED.px||{})[name.slice(3)] || null;
-    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "admin" || name === "radar" || name === "morning" || name === "opening" || name === "closing" || name === "briefs") return EMBED[name] || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}};
+    if (name === "search") return EMBED.search || null; if (name === "wpx") return EMBED.wpx || null; if (name === "videos") return EMBED.videos || null; if (name === "course") return EMBED.course || null; if (name === "analyses") return EMBED; if (name === "admin" || name === "radar" || name === "morning" || name === "opening" || name === "closing" || name === "briefs") return EMBED[name] || null; if (name.startsWith("wide/")) return (EMBED.wide||{})[name.slice(5)] || {px:{},ins:{},hold:{},rep:{}}; if (name.startsWith("deep/")) return (EMBED.deep||{})[name.slice(5)] || null;
     return EMBED; }
   const url = MODE === "static" ? name + ".json" : "api/part/" + name;
   try { const r = await fetch(url, {cache:"no-cache"}); if (!r.ok) return null; P[name] = await r.json();   /* revalidate: GitHub Pages caches files for 10 minutes */ return P[name]; } catch(e) { return null; }
@@ -3977,7 +3977,7 @@ async function watch(){
     const b = w ? w.ins.filter(r=>r.code==="P"&&r.filing_date>=since).length : 0, sl = w ? w.ins.filter(r=>r.code==="S"&&r.filing_date>=since).length : 0;
     const h = w ? w.hold.filter(r=>r.filing_date>=since).length : 0, rp = w ? w.rep.filter(r=>r.filing_date>=since).length : 0;
     const chips = [b?`<span class="wchip pos">${b} קניות בעלי עניין</span>`:"", sl?`<span class="wchip neg">${sl} מכירות בעלי עניין</span>`:"", h?`<span class="wchip">${h} 13D/G</span>`:"", rp?`<span class="wchip">${rp} דוחות</span>`:""].join("");
-    return `<div class="row" data-wlite="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="tag">סריקה קלה</span></div><div class="s">${esc(nm.n)}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}${pfLine(s)}</div>
+    return `<div class="row" data-wlite="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(nm.n)}</div>${chips?`<div class="wchips">${chips}</div>`:'<div class="s">אין פעילות ב-30 הימים האחרונים</div>'}${pfLine(s)}</div>
       <div class="v"><div class="a num">${wpxOf(s,w)[0]!=null?px2(wpxOf(s,w)[0]):"–"}</div><div class="b num ${cls(wpxOf(s,w)[1])}">${pct(wpxOf(s,w)[1])}</div><div class="b">${starBtn(s)}</div></div></div>`; };
   return `${pfTabs()}${sum}<section class="sec">${head}<div class="list">${syms.map(card).join("")}${wl.map(liteCard).join("")}</div>
       ${famMore()}<div style="margin-top:10px"><button class="wbtn" data-wsearch="1">+ הוספת מניה</button></div></section>
@@ -4325,6 +4325,8 @@ document.addEventListener("keydown", e => { if (!PM) return;
   else if (e.key === "Enter" && e.target.closest("#pfm input")) { e.preventDefault(); pmSave(); } }, true);
 /* light profile: any NYSE/Nasdaq stock outside full tracking (daily price, insiders, 13D/G, reports) */
 async function wideData(sym){ const sh = await part(shardOf(sym)); return {sh, px:(sh&&sh.px||{})[sym], ins:(sh&&sh.ins||{})[sym]||[], hold:(sh&&sh.hold||{})[sym]||[], rep:(sh&&sh.rep||{})[sym]||[]}; }
+/* the full figures of a stock outside the tracked list (deep.py): refreshed once a day, one small file per two first characters */
+async function deepData(sym){ const j = await part("deep/" + (sym + "_").slice(0, 2).replace(/[^A-Z0-9]/g, "_")); return (j && j[sym]) || null; }
 function wideName(sym){ const r = (SRCH||[]).find(x=>x[0]===sym); return r ? {n:r[1], x:r[2]==="N"?"Nasdaq":"NYSE"} : {n:"", x:""}; }
 /* ---------- the stock page: one page with everything we have on a stock ----------
    chart by range (day, 5 days, month, 6 months, year, 5 years), distance from the 52-week high, the portfolio star,
@@ -4510,6 +4512,27 @@ const evRow = e => `<a class="evr" href="${esc(e.url)}" target="_blank" rel="noo
 const evSec = (sym, L) => `<div class="sech">אירועים אחרונים</div><div class="evs">${L.slice(0,3).map(evRow).join("")}${L.length > 3 ? `<details><summary>${L.length === 4 ? "עוד אירוע אחד" : `עוד ${L.length-3} אירועים`}</summary>${L.slice(3).map(evRow).join("")}</details>` : ""}</div>
   <div class="note">מהדיווחים של החברה לרשות ניירות ערך בארה"ב (SEC). הכותרות וההסברים נכתבו בעזרת AI. לא המלצה.</div>`;
 const spSec = (title, body, ctx, sym) => `<div class="sech">${title}${ctx ? `<button class="r link" data-wctx="${ctx}" data-sym="${esc(sym)}">לפירוט ›</button>` : ""}</div>${body}`;
+/* the same sections for a stock outside the tracked list. What the company does not report stays "–" */
+function spDeep(sym, d, out, kv){
+  const sc = d.sc || {}, t = d.tech || {}, f = d.fund || {}, o = d.opt, n = d.inst || {}, I = d.ins, med = (D.sector_medians||{})[d.x] || {}, rep = d.rep || {}, L = n.last;
+  const fundish = d.ty && d.ty !== "EQUITY";
+  const sub = document.getElementById("spsub"); if (sub && d.x && SP.sym === sym) sub.textContent = [wideName(sym).n, secName(d.x)].filter(Boolean).join(" · ");
+  const bd = [["insider","בעלי עניין"],["technical","טכני"],["fundamental","פונדמנטלי"],["options","אופציות"],["institutional","קרנות"]]
+    .map(([k,l])=>`<div><span>${l}</span>${sbar(sc[k],200)}<span class="num ${cls(sc[k])}">${sc[k]==null?"–":sc[k].toFixed(2)}</span></div>`).join("");
+  out.unshift(spSec(`ציון משולב <span class="num ${cls(sc.total)}" style="margin-inline-start:6px">${sc.total==null?"–":(sc.total>0?"+":"")+sc.total.toFixed(2)}</span>`, `<div class="bd">${bd}</div>${scoreHow()}`));
+  if ((d.ev||[]).length) out.push(`<div class="sech">אירועים אחרונים</div><div class="evs">${d.ev.map(evRow).join("")}</div><div class="note">סוג הדיווח לפי הסיווג הרשמי של רשות ניירות ערך בארה"ב (SEC). הדיווח עצמו באנגלית.</div>`);
+  out.push(spSec("בעלי עניין", I ? `${kv([["קניות (90 יום)", `<span class="pos">${usd(I.buy)}</span>`], ["מכירות", `<span class="neg">${usd(I.sell)}</span>`]])}
+    <div class="list">${I.l.map(r=>`<a class="row" href="${esc(r.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t" style="font-size:15px">${esc(r.owner)}</div><div class="s">${esc(r.role_he)} | ${dm(r.filing_date)}</div></div><div class="v"><div class="a num" style="font-size:16px">${usd(r.value)}</div><div class="b ${r.code==="P"?"pos":"neg"}">${esc(r.code_he)}</div></div></a>`).join("") || (I.wait ? "" : '<div class="note">אין עסקאות בשוק בתקופה</div>')}${I.wait ? '<div class="note">חלק מהדיווחים עוד נטענים, והסכומים עשויים להשתנות.</div>' : ""}</div>` : '<div class="note">אין דיווחים.</div>'));
+  out.push(spSec("מוסדיים", kv([["קרנות שהגדילו / פתחו", n.up == null ? "–" : `<span class="pos">${n.up}</span>`], ["קרנות שהקטינו / יצאו", n.dn == null ? "–" : `<span class="neg">${n.dn}</span>`],
+    ["דיווחי 13D / 13G", n.n >= 15 ? "15+" : n.n || 0], ["אחרון", L ? esc(L[0]||"") + " " + (L[1]!=null?L[1].toFixed(1)+"%":"") : "–"]])));
+  out.push(spSec("אופציות חריגות", o ? kv([["חוזים חריגים", o.n_flagged], ["פרמיה", usd(o.flagged_premium)], ["כיוון", `<span class="${cls(o.score)}">${(o.score||0)>0?"שורי":(o.score||0)<0?"דובי":"ניטרלי"}</span>`], ["תנועה צפויה", o.implied_move == null ? "–" : "±" + pc0(o.implied_move)]]) : '<div class="note">אין נתוני אופציות למניה הזו.</div>'));
+  out.push(spSec("טכני", d.tech ? kv([["חודש", `<span class="${cls(t.ret_1m)}">${pct(t.ret_1m)}</span>`], ["3 חודשים", `<span class="${cls(t.ret_3m)}">${pct(t.ret_3m)}</span>`], ["מול הסקטור (3ח')", `<span class="${cls(t.rs_sector_3m)}">${pct(t.rs_sector_3m)}</span>`], ["מגמה", t.trend ? `<span class="${TREND[t.trend][0]}">${TREND[t.trend][1]}</span>` : "–"], ["RSI", x1(t.rsi)], ["מחזור מול ממוצע", t.vol_ratio ? "×" + t.vol_ratio.toFixed(1) : "–"]]) : '<div class="note">אין מספיק ימי מסחר לחישוב.</div>'));
+  out.push(spSec("פונדמנטלי", d.fund ? kv([["צמיחת הכנסות", `<span class="${cls(f.revenue_growth_ttm)}">${pct(f.revenue_growth_ttm,1)}</span>`], ["מרווח תפעולי", `${pc0(f.op_margin)} <span class="sub">(${pc0(med.op_margin)})</span>`], ["מכפיל רווח", `${x1(f.pe)} <span class="sub">(${x1(med.pe)})</span>`], ["תשואת תזרים", pct(f.fcf_yield,1)]])
+    + (f.ann ? `<div class="note">לפי הדוח השנתי עד ${dm(f.period_end)}.${f.period_end.slice(2,4)}. החברה לא מגישה ל-SEC נתונים רבעוניים.</div>` : "") : `<div class="note">${fundish ? "זו קרן ולא חברה, ולכן אין לה נתוני הכנסות ורווח." : "אין ב-SEC נתונים כספיים מספיקים לחישוב."}</div>`));
+  out.push(spSec("דוחות", kv([[`הדוח הבא${rep.next && rep.est ? " (משוער)" : ""}`, rep.next ? dm(rep.next) + "." + rep.next.slice(2,4) : "–"], [f.ann ? "הדוח השנתי האחרון" : "הדוח האחרון", rep.last ? `<a href="${esc(rep.last.url)}" target="_blank" rel="noopener" style="color:inherit">${dm(rep.last.filing_date)}</a>` : "–"]])));
+  if ((d.al||[]).length) out.push(spSec("התראות על המניה", `<div class="list">${d.al.map(a=>`<div class="row" style="cursor:default"><div class="nm"><div class="s wrapt" style="color:var(--text)">${esc(a.text)}</div></div><div class="v"><div class="b"><span class="dot ${a.severity}"></span></div><div class="b mute num">${dm(a.date)}</div></div></div>`).join("")}</div>`));
+  out.push('<div class="note">המחיר מתעדכן במהלך יום המסחר. הטכני והאופציות מתעדכנים פעם ביום, אחרי הסגירה.</div>');
+}
 async function spMore(sym){
   const c = D.companies[sym], lv = GATE ? LEVEL : 3, out = [];
   const kv = arr => `<div class="kv">${arr.map(([l,v])=>`<div><span>${l}</span><span class="num">${v}</span></div>`).join("")}</div>`;
@@ -4525,13 +4548,15 @@ async function spMore(sym){
   else locks[1].push("חדשות על המניה, אירועים אחרונים בחברה וניתוחים של Lord");
   // company events (news plan): the company's own 8-K filings, in Hebrew, routine ones left out
   if (lv >= 1) { const [pe] = await need("events"); const EV = ((pe && pe.events) || {})[sym] || []; if (EV.length) out.push(evSec(sym, EV)); }
-  if (!c) {   // a stock in the light scan: insiders, 13D/G and reports (pro)
-    if (lv < 3) locks[3].push("עסקאות בעלי עניין, מחזיקים מעל 5% ודוחות");
+  const deep = !c && lv >= 3 ? await deepData(sym) : null;
+  if (deep) spDeep(sym, deep, out, kv);
+  else if (!c) {   // not read by the deep scan yet: insiders, 13D/G and reports (pro)
+    if (lv < 3) locks[3].push("ציון משולב, עסקאות בעלי עניין, דיווחי קרנות ומחזיקים מעל 5%, אופציות חריגות, טכני, פונדמנטלי, דוחות והתראות");
     else { if (!SRCH) await loadSearch(); const w = await wideData(sym);
       out.push(spSec("עסקאות בעלי עניין", `<div class="list">${w.ins.slice(0,6).map(r=>`<a class="row" href="${esc(r.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t" style="font-size:15px">${esc(r.owner)}</div><div class="s">${esc(r.role)} | ${dm(r.filing_date)}</div></div><div class="v"><div class="a num">${usd(r.value)}</div><div class="b ${r.code==="P"?"pos":"neg"}">${r.code==="P"?"קנייה":"מכירה"}</div></div></a>`).join("") || '<div class="note">אין עסקאות בשוק הפתוח ב-120 הימים האחרונים</div>'}</div>`));
       out.push(spSec("חציית 5% (13D / 13G)", `<div class="list">${w.hold.slice(0,5).map(h=>`<a class="row" href="${esc(h.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t" style="font-size:15px">${esc(h.holder||"מחזיק")}</div><div class="s">${esc(h.form)} | ${dm(h.filing_date)}</div></div><div class="v"><div class="a num">${h.pct!=null?h.pct.toFixed(1)+"%":"–"}</div></div></a>`).join("") || '<div class="note">אין דיווחים בתקופה</div>'}</div>`));
       out.push(spSec("דוחות", `<div class="list">${w.rep.slice(0,5).map(r=>`<a class="row" href="${esc(r.url||"#")}" target="_blank" rel="noopener"><div class="nm"><div class="t" style="font-size:15px">${esc(r.form)}</div><div class="s">הוגש ${dm(r.filing_date)}</div></div><div class="v"><div class="b" style="color:var(--info)">לדוח ↗</div></div></a>`).join("") || '<div class="note">אין דוחות בתקופה</div>'}</div>`)); }
-    out.push(`<div class="note">המניה הזו בסריקה קלה. ניתוח מלא (ציון, טכני, פונדמנטלי, אופציות ומוסדיים) זמין ל-${Object.keys(D.companies).length} החברות במעקב מלא (S&P 500 ונאסד"ק 100).</div>`);
+    if (lv >= 3) out.push('<div class="note">שאר הנתונים על המניה הזו (ציון, טכני, פונדמנטלי, אופציות וקרנות) עוד לא נאספו.</div>');
   } else {
     // insiders (insiders plan)
     if (lv >= 2) { const [pi] = await need("insiders"); const R = pi ? pi.insiders.filter(r => r.symbol === sym && (r.code === "P" || r.code === "S")) : [];
@@ -4580,7 +4605,7 @@ async function stockPage(sym, keepRange){
   if (!c && GATE) await part("wpx");
   const nm = c ? {n:c.title, x:secName(c.sector)} : wideName(sym);
   dr.innerHTML = `<div class="dh"><button class="iconbtn" data-close="1" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-      <div class="dht"><h2>${esc(sym)}</h2><div class="sub" style="font-size:13px">${esc(nm.n||"")}${nm.x?" · "+esc(nm.x):""}${c?"":' <span class="tag">סריקה קלה</span>'}</div></div>
+      <div class="dht"><h2>${esc(sym)}</h2><div class="sub" id="spsub" style="font-size:13px">${esc(nm.n||"")}${nm.x?" · "+esc(nm.x):""}</div></div>
       <button class="iconbtn spbell" id="spbell" data-spbell="1" aria-label="התראת מחיר" title="התראת מחיר"><svg viewBox="0 0 24 24">${IC.bell}</svg></button>${starBtn(sym)}</div>
     <div class="spw"><div class="quote" id="spq"></div>
     <div class="spchart" id="spchart"></div>
@@ -4875,7 +4900,7 @@ function qRender(){
       if (h.full) { const c=D.companies[s], t=(D.tech||{})[s]||{}, x=lq(s,t.close,t.ret_1d,t.date);
         return `<div class="row ${i===qSel?"sel":""}" role="option" aria-selected="${i===qSel}" data-qopen="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(c.title||"")} · ${esc(secName(c.sector))}</div></div>
           <div class="v"><div class="a num">${x.p!=null?px2(x.p):"–"}</div><div class="b num ${cls(x.c)}">${pct(x.c)}</div></div></div>`; }
-      return `<div class="row ${i===qSel?"sel":""}" role="option" aria-selected="${i===qSel}" data-qopen="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)} <span class="tag">סריקה קלה</span></div><div class="s">${esc(h.n||"")} · ${h.x==="N"?"Nasdaq":"NYSE"}</div></div></div>`; }).join("")
+      return `<div class="row ${i===qSel?"sel":""}" role="option" aria-selected="${i===qSel}" data-qopen="${esc(s)}"><div class="av">${esc(s)}</div><div class="nm"><div class="t">${esc(s)}</div><div class="s">${esc(h.n||"")} · ${h.x==="N"?"Nasdaq":"NYSE"}</div></div></div>`; }).join("")
     : `<div class="empty">${SRCH ? `"${esc(text)}" לא נמצאה בין המניות הנסחרות בנאסד"ק ובניו יורק.` : "טוען את רשימת המניות…"} אפשר לחפש לפי סימבול (למשל TSLA) או שם באנגלית (למשל Tesla).</div>`;
   box.hidden = false;
 }

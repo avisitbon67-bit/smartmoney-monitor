@@ -48,7 +48,7 @@ from .universe import all_symbols
 log = logging.getLogger(__name__)
 NY = ZoneInfo("America/New_York")
 INS_DAYS, HOLD_DAYS, HOLD_MAX, SUB_DAYS, FACT_DAYS = 90, 365, 15, 7, 45
-VERSION = 1                       # bump when the figures kept from companyfacts change: every company is read again
+VERSION = 2                       # bump when the figures kept from companyfacts change: every company is read again
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS deep_co (cik INT PRIMARY KEY, ticker TEXT, sic INT, sub_day TEXT, facts_day TEXT, facts_v INT, facts TEXT,
@@ -192,7 +192,7 @@ _ISSUER = re.compile(r"<(?:\w+:)?issuerCik>\s*0*(\d+)", re.I)
 def step_docs(client, store: MonitorStore, clock: Clock) -> int:
     """Open the waiting Form 4 and 13D/G documents, newest first. A filing about another company's shares is left out."""
     n = 0
-    for it in store.rows("SELECT * FROM deep_doc WHERE state=0 ORDER BY date DESC, accession"):
+    for it in store.rows("SELECT * FROM deep_doc WHERE state=0 ORDER BY kind='hold', date DESC, accession"):
         if clock.left() < 0:
             break
         done = 1
@@ -232,13 +232,71 @@ IFRS = {"revenue": ["Revenue", "RevenueFromContractsWithCustomers"], "gross_prof
         "diluted_shares": ["AdjustedWeightedAverageShares", "WeightedAverageShares"]}
 
 
-def quarterly(js: dict, today: date) -> dict:
+def _span(facts: list[dict], end: str, lo: int, hi: int, tol: int = 12) -> dict | None:
+    """The newest filing's figure for a period of ``lo``-``hi`` days that ends within ``tol`` days of ``end``."""
+    got = [f for f in facts if f.get("start") and f.get("val") is not None and abs(_days(f["end"], end)) <= tol and lo <= _days(f["start"], f["end"]) <= hi]
+    return max(got, key=lambda f: (-abs(_days(f["end"], end)), f.get("filed", "")), default=None)
+
+
+def year_to(facts: list[dict], end: str) -> float | None:
+    """The twelve months up to ``end``: the last full year + this year so far - the same months a year before. It works for
+    quarters of any length (12 and 16 weeks at restaurants and food chains), where four equal quarters cannot be added."""
+    if full := _span(facts, end, 350, 380):
+        return float(full["val"])
+    ytd = max((f for f in facts if f.get("start") and f.get("val") is not None and f["end"] == end and 70 <= _days(f["start"], end) <= 300),
+              key=lambda f: (_days(f["start"], end), f.get("filed", "")), default=None)
+    if not ytd:
+        return None
+    year = _span(facts, ytd["start"], 350, 380)
+    n = _days(ytd["start"], end)
+    before = _span(facts, (date.fromisoformat(end) - timedelta(days=365)).isoformat(), n - 10, n + 10)
+    if not year or not before or abs(_days(before["start"], year["start"])) > 12:
+        return None
+    return float(year["val"]) + float(ytd["val"]) - float(before["val"])
+
+
+# all of the company's revenue. The contract tag alone can be a part of it (a bank's fees), so the largest of these counts
+_TOTAL = ("Revenues", "RevenuesNetOfInterestExpense")
+_BANK = ("InterestIncomeExpenseNet", "NoninterestIncome")
+
+
+def revenue_facts(js: dict, sector: str, today: date) -> list[dict]:
+    """The revenue facts of the tag that holds the whole revenue. For a bank that reports no total: net interest income
+    plus other income. Empty when only a part of the revenue is known."""
+    ns, recent = (js.get("facts") or {}).get("us-gaap") or {}, (today - timedelta(days=200)).isoformat()
+
+    def of(name):
+        f = [x for x in concept_units(ns[name]) if x.get("start") and x.get("val") is not None] if name in ns else []
+        return f if f and max(x["end"] for x in f) >= recent else []
+
+    def size(f):                                                # the newest three-month figure, to compare tags
+        end = max(x["end"] for x in f)
+        return min((_days(x["start"], end), -x["val"]) for x in f if x["end"] == end)
+    got = {n: f for n in METRICS["revenue"][2] if (f := of(n))}
+    if sector == "financials" and not any(n in got for n in _TOTAL):
+        a, b = of(_BANK[0]), of(_BANK[1])
+        if not a or not b:
+            return [] if any(n.startswith("RevenueFrom") for n in got) else next(iter(got.values()), [])
+        last = {}
+        for x in sorted(b, key=lambda x: x.get("filed", "")):
+            last[(x["start"], x["end"])] = x["val"]
+        return [{**x, "val": x["val"] + last[(x["start"], x["end"])]} for x in a if (x["start"], x["end"]) in last]
+    if not got:
+        return []
+    sizes = {n: size(f) for n, f in got.items()}
+    short = min(v[0] for v in sizes.values())
+    return got[min((n for n in got if sizes[n][0] <= short + 10), key=lambda n: sizes[n][1])]
+
+
+def quarterly(js: dict, today: date, sector: str = "") -> dict:
     """companyfacts -> {metric: {period_end: value}}, by the same tags and rules as the tracked companies."""
     recent, out = (today - timedelta(days=200)).isoformat(), {}
     for metric, (kind, ns, names) in METRICS.items():
         if metric == "eps":
             continue
         got: dict[str, float] = {}
+        if metric == "revenue" and (rf := revenue_facts(js, sector, today)) is not None:
+            got, names = {e: v["value"] for e, v in quarterly_series(rf).items()}, []
         for name in names:
             node = ((js.get("facts") or {}).get(ns) or {}).get(name)
             if not node:
@@ -279,25 +337,44 @@ def annual(js: dict, today: date) -> dict:
     return {**out, "cur": cur} if end >= (today - timedelta(days=550)).isoformat() else {}
 
 
-def read_facts(js: dict, today: date) -> dict:
-    q = quarterly(js, today)
+def years(js: dict, today: date, sector: str) -> dict:
+    """{metric: [last twelve months, the twelve months before]} and "end", straight from the reported periods."""
+    ns, out = (js.get("facts") or {}).get("us-gaap") or {}, {}
+    rev = revenue_facts(js, sector, today)
+    ni = [f for n in METRICS["net_income"][2] if n in ns for f in concept_units(ns[n]) if f.get("start")]
+    end = max((f["end"] for f in rev or ni), default="")
+    if end < (today - timedelta(days=200)).isoformat():
+        return {}
+    ago = (date.fromisoformat(end) - timedelta(days=365)).isoformat()
+    for metric in ("revenue", "operating_income", "net_income", "ocf", "capex"):
+        for facts in [rev] if metric == "revenue" else [concept_units(ns[n]) for n in METRICS[metric][2] if n in ns]:
+            v = year_to(facts, end)
+            if v is not None:
+                near = min((f["end"] for f in facts if f.get("start") and abs(_days(f["end"], ago)) <= 12), key=lambda e: abs(_days(e, ago)), default=None)
+                out[metric] = [v, year_to(facts, near) if near else None]
+                break
+    return {**out, "end": end} if out else {}
+
+
+def read_facts(js: dict, today: date, sector: str = "") -> dict:
+    q, y = quarterly(js, today, sector), years(js, today, sector)
     end = max((max(q[k]) for k in ("revenue", "net_income") if q.get(k)), default="")
-    if end >= (today - timedelta(days=200)).isoformat():
-        return {"q": q}
+    if end >= (today - timedelta(days=200)).isoformat() or y:
+        return {"q": q, "y": y}
     a = annual(js, today)
-    return {"a": a} if a else {"q": q} if end >= (today - timedelta(days=400)).isoformat() else {}
+    return {"a": a} if a else {"q": q, "y": {}} if end >= (today - timedelta(days=400)).isoformat() else {}
 
 
 def step_facts(client, store: MonitorStore, cos: dict[int, str], today: date, clock: Clock) -> int:
     n, old = 0, (today - timedelta(days=FACT_DAYS)).isoformat()
     # a new 10-Q / 10-K since the last reading (read once more the day after it was filed: SEC adds the figures with a delay), then all in turns
-    todo = store.rows("SELECT cik FROM deep_co WHERE facts_day IS NULL OR facts_v IS NOT ? OR last_per >= facts_day OR facts_day <= ? "
+    todo = store.rows("SELECT cik, sic FROM deep_co WHERE facts_day IS NULL OR facts_v IS NOT ? OR last_per >= facts_day OR facts_day <= ? "
                       "ORDER BY facts_day IS NOT NULL, facts_day", (VERSION, old))
     for r in todo:
         if clock.left() < 0:
             break
         try:
-            facts = read_facts(json.loads(client._get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(r['cik']):010d}.json")), today)
+            facts = read_facts(json.loads(client._get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(r['cik']):010d}.json")), today, sector_of_sic(r["sic"]))
         except EdgarError as exc:
             if "404" not in str(exc):
                 log.info("facts %s: %s", r["cik"], exc)
@@ -397,7 +474,7 @@ def fetch_chain(symbol: str, asof: date, px: float, max_dte: int) -> list[Option
     return out
 
 
-def step_options(store: MonitorStore, cfg: MonitorConfig, tickers: list[str], now: datetime, clock: Clock, chain=fetch_chain, workers: int = 4) -> int:
+def step_options(store: MonitorStore, cfg: MonitorConfig, tickers: list[str], now: datetime, clock: Clock, chain=fetch_chain, workers: int = 2, wait: float = 120) -> int:
     """The day's option chains while Wall Street is closed, the most traded stocks first. A stock without options is asked again after two weeks."""
     if market_open(now) or cfg.options.provider != "yfinance":
         return 0
@@ -410,7 +487,7 @@ def step_options(store: MonitorStore, cfg: MonitorConfig, tickers: list[str], no
         o = seen.get(s)
         return o is None or (o["day"] < asof.isoformat() if o["has"] else o["day"] <= again)
     todo = sorted((s for s in tickers if (q.get(s) or {}).get("price") and due(s)), key=lambda s: -(q[s]["turnover"] or 0))
-    n = failed = 0
+    n = failed = waits = 0
 
     def one(s):
         try:
@@ -434,8 +511,11 @@ def step_options(store: MonitorStore, cfg: MonitorConfig, tickers: list[str], no
                 n += 1
             store.db.commit()
             if limited > len(res) / 2:
-                print(f"options: Yahoo stopped answering after {n}, goes on in the next run", flush=True)
-                break
+                waits += 1
+                if waits > 6 or clock.left() < wait:
+                    print(f"options: Yahoo stopped answering after {n}, goes on in the next run", flush=True)
+                    break
+                time.sleep(wait)
     if failed:
         print(f"options: {failed} without an answer", flush=True)
     return n
@@ -516,11 +596,27 @@ def _ser(v: dict | None) -> dict:
 
 def fundamentals_of(facts: dict, sector: str, q: dict, closes: list, price: float | None) -> dict:
     """The stock page's fundamentals. ``ann``: from the yearly report, because the company files no quarterly one with SEC."""
-    if facts.get("q"):
+    if facts.get("q") or facts.get("y"):
         m = {k: _ser(v) for k, v in facts["q"].items()}
-        met = metrics(m, sector)
-        if not met:
+        met, y = metrics(m, sector), facts.get("y") or {}
+        got = {k: v for k, v in y.items() if k != "end"}
+        now, was = {k: v[0] for k, v in got.items()}, {k: v[1] for k, v in got.items() if v[1] is not None}
+        met["period_end"] = met.get("period_end") or y.get("end")
+        if not met["period_end"]:
             return {}
+
+        def fill(k, v):                                        # only what four equal quarters did not give
+            if met.get(k) is None and v is not None:
+                met[k] = v
+        r1, r0 = now.get("revenue"), was.get("revenue")
+        om, om0 = (d["operating_income"] / d["revenue"] if d.get("revenue") and "operating_income" in d else None for d in (now, was))
+        fill("revenue_growth_ttm", r1 / r0 - 1 if r1 and r0 and r0 > 0 else None)
+        fill("op_margin", om)
+        fill("op_margin_chg", om - om0 if om is not None and om0 is not None else None)
+        fill("net_income_ttm", now.get("net_income"))
+        if sector not in NO_EBITDA_SECTORS and "ocf" in now:
+            fill("fcf_ttm", now["ocf"] - now.get("capex", 0.0))
+            fill("cash_conversion", met["fcf_ttm"] / met["net_income_ttm"] if (met.get("net_income_ttm") or 0) > 0 else None)
         ours = price * met["shares"] if price and met.get("shares") else None
         odd = bool(q.get("mcap") and price and not (ours and 0.67 < ours / q["mcap"] < 1.5))
         if odd:                                                # several share classes, or a split since the report: Yahoo's market value
@@ -708,9 +804,10 @@ def run(cfg: MonitorConfig, budget_s: float, sb=None, client=None, provider=None
         sic = {r["cik"]: r["sic"] for r in store.rows("SELECT cik, sic FROM deep_co")}
         return {s: sector_of_sic(sic.get(k["cik"])) for s, k in tick.items()}
     steps = [("lists", lambda: step_lists(client, store, cos, today, clock)), ("quotes", lambda: step_quotes(store, syms, today)),
-             ("prices", lambda: step_prices(store, provider, syms, now, clock, sectors())), ("facts", lambda: step_facts(client, store, cos, today, clock)),
+             ("prices", lambda: step_prices(store, provider, syms, now, clock, sectors())),
+             ("options", lambda: step_options(store, cfg, syms, now, Clock(min(clock.left(), max(900, budget_s / 3))))),
              ("funds", lambda: step_funds(client, store, cfg, names, set(cos.values()) - tracked, today) if clock.left() > 900 else 0),
-             ("options", lambda: step_options(store, cfg, syms, now, clock)), ("filings", lambda: step_docs(client, store, clock))]
+             ("facts", lambda: step_facts(client, store, cos, today, clock)), ("filings", lambda: step_docs(client, store, clock))]
     try:
         for name, f in steps:
             t0 = time.monotonic()
