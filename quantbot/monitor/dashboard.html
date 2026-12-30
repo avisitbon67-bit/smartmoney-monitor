@@ -320,7 +320,7 @@ td.sym{font-weight:800;cursor:pointer;color:var(--blue);direction:ltr}
 .kv div span:first-child{font-size:11.5px;color:var(--sub);font-weight:600}.kv div span:last-child{font-size:15.5px;font-weight:800}
 .kv div span span:first-child{font-size:inherit;font-weight:inherit;color:inherit}.kv div span span.pos{color:var(--pos)}.kv div span span.neg{color:var(--neg)}.kv div span span.warn{color:var(--acc)}.kv div span span.sub{color:var(--sub);font-weight:600}
 .bd div{display:grid;grid-template-columns:92px 1fr 50px;gap:10px;align-items:center;padding:8px 0;font-size:13.5px;border-bottom:1px solid #d3deed}
-.bd div:last-child{border-bottom:0}
+.bd div:last-child{border-bottom:0}.bd div{grid-template-columns:92px minmax(0,1fr) 50px}.bd .sbar{max-width:100%}   /* the bar gives way on a phone, so the number is never cut */
 
 /* ---------- account, plans, paywall ---------- */
 .auth{max-width:440px;margin:8px auto;width:100%}
