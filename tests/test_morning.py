@@ -60,6 +60,14 @@ def run(answer, now=NOW, core=CORE, store=None, bad=()):
 
 
 class TestMorning(unittest.TestCase):
+    def test_headline_never_contradicts_the_figures(self):
+        fig = lambda pc, d: {"dir": d, "idx": [{"s": "^NDX", "n": "נאסד״ק 100", "pc": pc}], "fut": [{"s": "NQ=F", "n": "נאסד״ק 100", "pc": pc}]}  # noqa: E731
+        self.assertEqual(M.headline("opening", fig(-.009, "בירידה"), "בעלייה קלה, בהובלת הבריאות"), "וול סטריט בירידה: נאסד״ק \u200e-0.9%")
+        self.assertEqual(M.headline("opening", fig(-.009, "בירידה"), "ממתינים לפד, השבבים מזנקים"), "וול סטריט בירידה: נאסד״ק \u200e-0.9%, ממתינים לפד")
+        for ok in ("השבבים שוב במרכז", "אנרגיה מול שבבים בצל הריבית", "העלאת הריבית ופרוטוקול הפד", "המסחר לפני החג"):
+            self.assertEqual(M.still(ok), ok)
+        self.assertTrue(M.headline("closing", fig(-.009, "בירידה"), "בעלייה קלה").endswith("בעלייה קלה"))
+
     def test_written_once_with_the_figures_by_code(self):
         msg, store, asked = run(GOOD)
         self.assertTrue(msg.startswith("written"), msg)

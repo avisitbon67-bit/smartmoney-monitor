@@ -355,7 +355,7 @@ def write(facts: str, fig: dict, items, cands, watch, pool, close, key: str, cal
     prompt = (
         f"שמך {ori[0]}, {CM.GENDER['macro' in CM.WOMEN]}, בתחום {ori[1]}. {ori[2]}. כתוב את סיכום הבוקר למשקיע ישראלי שעוקב אחרי וול סטריט: ענייני, ברור ועם תוכן אמיתי. "
         "לא קליקבייט ולא דרמה. 400 עד 550 מילים בסך הכול. האפליקציה כבר מציגה בטבלאות את האחוזים, המחירים, השעות והנתון הקודם, ולכן אל תחזור על רשימות של מספרים.\n\n"
-        "- topic: נושא היום ב-3 עד 6 מילים, להמשך הכותרת 'החוזים בוול סטריט ...'. בלי אחוזים.\n"
+        "- topic: נושא היום ב-3 עד 6 מילים, להמשך הכותרת 'החוזים בוול סטריט ...'. בלי אחוזים, ובלי לומר מה עולה, יורד או מוביל: הכותרת נשארת שעות, והשוק משתנה.\n"
         f"- yesterday: 3 עד 4 משפטים על מה שקרה {fig['word']} במסחר. את הסיבה כותבים ישר, 'השבבים ירדו אחרי ש...', ורק אם היא בהודעה מהרשימה שפורסמה לפני הסגירה. "
         "cause הוא המספר של ההודעה הזאת. אם אין הודעה כזאת, cause הוא -1 ולא כותבים סיבה.\n"
         "- angle_title ו-angle: הזווית שלך, 4 עד 5 משפטים. תובנה מסדר שני שלא כתובה בעובדות, מנוסחת כפרשנות.\n"
@@ -404,11 +404,21 @@ def write(facts: str, fig: dict, items, cands, watch, pool, close, key: str, cal
     return None
 
 
+# a word on where the market is going: true for the minute it was written. The code writes the direction, from the figures, on every run
+MOVES = re.compile(r"(?<![א-ת])(?:[ובמהלש]{0,2})(?:עליי?ה|עליות|עולה|עולים|עולות|ירידה|ירידות|יורד(?:ת|ים|ות)?|מתאושש(?:ת|ים|ות)?|התאוששות|מזנק(?:ת|ים|ות)?|זינוק|צונח(?:ת|ים|ות)?|צניחה|נופל(?:ת|ים|ות)?|נפילה|מתחזק(?:ת|ים|ות)?|נחלש(?:ת|ים|ות)?|הובלת|הובלה|מוביל(?:ה|ים|ות)?|ירוק|אדום|מעורבת)(?![א-ת])")
+
+
+def still(topic: str) -> str:
+    """The subject of the day without the parts that say how the market moves: the headline stays up for hours, and the market turns."""
+    return ", ".join(x.strip() for x in topic.split(",") if x.strip() and not MOVES.search(x))
+
+
 def headline(ed: str, fig: dict, topic: str) -> str:
+    topic = topic if ed == "closing" else still(topic)      # after the close nothing changes any more
     rows = fig["fut"] if ed == "morning" else fig["idx"]
     nq = next((f for f in rows if f["s"] in ("NQ=F", "^NDX")), rows[0])
     head = {"closing": "סיום המסחר", "opening": f"וול סטריט {fig['dir']}"}.get(ed) or f"החוזים בוול סטריט {fig['dir']}"
-    return f"{head}: {nq['n'].replace(' 100', '')} {pct(nq['pc'])}, {topic}"
+    return f"{head}: {nq['n'].replace(' 100', '')} {pct(nq['pc'])}" + (f", {topic}" if topic else "")
 
 
 def assemble(got: dict, core: dict, fig: dict, items, cands, watch, now: datetime, ed: str = "morning", next_word: str = "היום") -> dict:
