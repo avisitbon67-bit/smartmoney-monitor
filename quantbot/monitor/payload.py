@@ -130,36 +130,8 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
         funds_by[f["symbol"]].append(f)
 
     # ---- options
-    ivs = defaultdict(list)
-    for r in store.rows("SELECT * FROM opt_iv ORDER BY asof"):
-        ivs[r["symbol"]].append(r)
-    conf = {}
-    for r in store.rows("SELECT * FROM opt_confirm ORDER BY asof"):
-        conf[r["symbol"]] = r
     cal = {r["symbol"]: r["next_date"] for r in store.rows("SELECT * FROM earnings_cal")}
-    options = []
-    for r in store.rows("SELECT o.*, f.contracts, f.price, f.ts FROM opt_daily o LEFT JOIN opt_flagged f "
-                        "ON f.asof=o.asof AND f.symbol=o.symbol WHERE o.asof=(SELECT MAX(asof) FROM opt_daily x WHERE x.symbol=o.symbol)"):
-        hist = store.options_history(r["symbol"], r["asof"], cfg.options.history_days)
-        avg_flag = sum(h["flagged_premium"] for h in hist) / len(hist) if hist else None
-        cv, pv = r["call_volume"] or 0.0, r["put_volume"] or 0.0
-        iv_rows = ivs.get(r["symbol"], [])
-        cur = iv_rows[-1] if iv_rows else {}
-        rv = (tech.get(r["symbol"]) or {}).get("rv20")
-        c = conf.get(r["symbol"])
-        options.append({"symbol": r["symbol"], "asof": r["asof"], "ts": r["ts"], "price": r["price"], "score": r["score"],
-                        "net_premium": r["net_signed_premium"], "flagged_premium": r["flagged_premium"],
-                        "n_flagged": r["n_flagged"], "call_volume": cv, "put_volume": pv,
-                        "pc_ratio": (pv / cv) if cv else None,
-                        "vs_avg": (r["flagged_premium"] / avg_flag) if avg_flag else None,
-                        "atm_iv": cur.get("atm_iv"), "iv_rank": iv_rank([x["atm_iv"] for x in iv_rows[:-1]], cur.get("atm_iv")),
-                        "iv_rv": (cur["atm_iv"] / rv) if cur.get("atm_iv") and rv else None,
-                        "implied_move": cur.get("implied_move"), "move_expiry": cur.get("move_expiry"),
-                        "confirmed": ({"asof": c["asof"], "n": c["n"], "n_confirmed": c["n_confirmed"],
-                                       "premium_confirmed": c["premium_confirmed"]} if c else None),
-                        "next_earnings": cal.get(r["symbol"]),
-                        "contracts": json.loads(r["contracts"] or "[]")})
-    options.sort(key=lambda o: -(o["flagged_premium"] or 0))
+    options = option_rows(store, cfg, tech, cal)
     opt_by = {o["symbol"]: o for o in options}
 
     # ---- reports + fundamentals
@@ -291,6 +263,40 @@ def build_parts(store: MonitorStore, cfg: MonitorConfig, today: date | None = No
     return {k: _clean(v) for k, v in parts.items()}
 
 
+def option_rows(store: MonitorStore, cfg: MonitorConfig, tech: dict, cal: dict) -> list[dict]:
+    """Each stock's newest day of options flow, with its average, implied volatility and next-day confirmation."""
+    ivs = defaultdict(list)
+    for r in store.rows("SELECT * FROM opt_iv ORDER BY asof"):
+        ivs[r["symbol"]].append(r)
+    conf = {}
+    for r in store.rows("SELECT * FROM opt_confirm ORDER BY asof"):
+        conf[r["symbol"]] = r
+    options = []
+    for r in store.rows("SELECT o.*, f.contracts, f.price, f.ts FROM opt_daily o LEFT JOIN opt_flagged f "
+                        "ON f.asof=o.asof AND f.symbol=o.symbol WHERE o.asof=(SELECT MAX(asof) FROM opt_daily x WHERE x.symbol=o.symbol)"):
+        hist = store.options_history(r["symbol"], r["asof"], cfg.options.history_days)
+        avg_flag = sum(h["flagged_premium"] for h in hist) / len(hist) if hist else None
+        cv, pv = r["call_volume"] or 0.0, r["put_volume"] or 0.0
+        iv_rows = ivs.get(r["symbol"], [])
+        cur = iv_rows[-1] if iv_rows else {}
+        rv = (tech.get(r["symbol"]) or {}).get("rv20")
+        c = conf.get(r["symbol"])
+        options.append({"symbol": r["symbol"], "asof": r["asof"], "ts": r["ts"], "price": r["price"], "score": r["score"],
+                        "net_premium": r["net_signed_premium"], "flagged_premium": r["flagged_premium"],
+                        "n_flagged": r["n_flagged"], "call_volume": cv, "put_volume": pv,
+                        "pc_ratio": (pv / cv) if cv else None,
+                        "vs_avg": (r["flagged_premium"] / avg_flag) if avg_flag else None,
+                        "atm_iv": cur.get("atm_iv"), "iv_rank": iv_rank([x["atm_iv"] for x in iv_rows[:-1]], cur.get("atm_iv")),
+                        "iv_rv": (cur["atm_iv"] / rv) if cur.get("atm_iv") and rv else None,
+                        "implied_move": cur.get("implied_move"), "move_expiry": cur.get("move_expiry"),
+                        "confirmed": ({"asof": c["asof"], "n": c["n"], "n_confirmed": c["n_confirmed"],
+                                       "premium_confirmed": c["premium_confirmed"]} if c else None),
+                        "next_earnings": cal.get(r["symbol"]),
+                        "contracts": json.loads(r["contracts"] or "[]")})
+    options.sort(key=lambda o: -(o["flagged_premium"] or 0))
+    return options
+
+
 def close_at(closes: dict):
     """(symbol, "YYYY-MM-DD") -> the last close on or before that day (None when it is unknown)."""
     def f(sym: str, day: str):
@@ -417,7 +423,7 @@ def _index_url(c: dict | None, acc: str) -> str:
     return f"https://www.sec.gov/Archives/edgar/data/{int(c['cik'])}/{acc.replace('-', '')}/{acc}-index.htm"
 
 
-def build_alerts(p: dict, cfg: MonitorConfig, today: date) -> list[dict]:
+def build_alerts(p: dict, cfg: MonitorConfig, today: date, limit: int = 600) -> list[dict]:
     a = cfg.alerts
     comps = p["companies"]
     out: list[dict] = []
@@ -524,4 +530,4 @@ def build_alerts(p: dict, cfg: MonitorConfig, today: date) -> list[dict]:
         add(r["filing_date"], r["symbol"], "report_" + r["kind"], sev, kind + extra, r["url"])
     order = {"high": 0, "medium": 1, "low": 2}
     out.sort(key=lambda x: (x["date"], -order[x["severity"]]), reverse=True)
-    return out[:600]
+    return out[:limit]

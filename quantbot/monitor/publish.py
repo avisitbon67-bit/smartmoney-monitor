@@ -181,7 +181,7 @@ def upload(cfg: SupabaseCfg, files: dict[str, dict], session=None, seen: dict | 
     n, many = 0, []
     for path, obj in files.items():
         body = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        if "px/" not in path:
+        if "px/" not in path and "deep/" not in path:
             send(path, body)
             n += 1
             continue

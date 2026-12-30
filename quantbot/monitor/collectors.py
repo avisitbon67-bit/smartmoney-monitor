@@ -271,6 +271,34 @@ def options_provider(cfg: MonitorConfig):
     return None
 
 
+def store_chain(store: MonitorStore, cfg: MonitorConfig, sym: str, chain: list, asof: date) -> bool:
+    """One company's option chain -> the day's flow, its flagged contracts, implied volatility and yesterday's confirmation."""
+    hist = [h["net_signed_premium"] for h in store.options_history(sym, asof.isoformat(), cfg.options.history_days)]
+    try:
+        flow = detect_unusual(chain, asof, cfg.options, hist_net=hist)
+    except Exception as exc:  # noqa: BLE001  (one bad chain must not stop the other 164)
+        log.warning("options %s: %s", sym, exc)
+        return False
+    store.upsert_options_daily([{"asof": asof.isoformat(), "symbol": sym, "net_signed_premium": flow.net_signed_premium,
+                                 "flagged_premium": flow.flagged_premium, "call_volume": flow.call_volume,
+                                 "put_volume": flow.put_volume, "n_flagged": flow.n_flagged, "score": flow.score}])
+    top = sorted(flow.flagged or [], key=lambda x: -x["premium"])[:25]
+    prev = store.rows("SELECT asof, contracts FROM opt_flagged WHERE symbol=? AND asof<? ORDER BY asof DESC LIMIT 1",
+                      (sym, asof.isoformat()))
+    store.put_flagged(asof.isoformat(), sym, chain[0].underlying_price, top)
+    iv = atm_iv(chain, asof)
+    mv = implied_move(chain, asof)
+    store.upsert("opt_iv", ["asof", "symbol", "atm_iv", "implied_move", "move_expiry"],
+                 [{"asof": asof.isoformat(), "symbol": sym, "atm_iv": iv,
+                   "implied_move": mv[0] if mv else None, "move_expiry": mv[1] if mv else None}])
+    if prev and prev[0]["contracts"]:
+        conf = confirm_flagged(json.loads(prev[0]["contracts"]), chain)
+        if conf["n"]:
+            store.upsert("opt_confirm", ["asof", "symbol", "checked_on", "n", "n_confirmed", "premium", "premium_confirmed"],
+                         [{"asof": prev[0]["asof"], "symbol": sym, "checked_on": asof.isoformat(), **conf}])
+    return True
+
+
 def job_options(store: MonitorStore, cfg: MonitorConfig, provider=None, asof: date | None = None) -> int:
     provider = provider or options_provider(cfg)
     if provider is None:
@@ -286,30 +314,7 @@ def job_options(store: MonitorStore, cfg: MonitorConfig, provider=None, asof: da
             continue
         if not chain:
             continue
-        hist = [h["net_signed_premium"] for h in store.options_history(sym, asof.isoformat(), cfg.options.history_days)]
-        try:
-            flow = detect_unusual(chain, asof, cfg.options, hist_net=hist)
-        except Exception as exc:  # noqa: BLE001  (one bad chain must not stop the other 164)
-            log.warning("options %s: %s", sym, exc)
-            continue
-        store.upsert_options_daily([{"asof": asof.isoformat(), "symbol": sym, "net_signed_premium": flow.net_signed_premium,
-                                     "flagged_premium": flow.flagged_premium, "call_volume": flow.call_volume,
-                                     "put_volume": flow.put_volume, "n_flagged": flow.n_flagged, "score": flow.score}])
-        top = sorted(flow.flagged or [], key=lambda x: -x["premium"])[:25]
-        prev = store.rows("SELECT asof, contracts FROM opt_flagged WHERE symbol=? AND asof<? ORDER BY asof DESC LIMIT 1",
-                          (sym, asof.isoformat()))
-        store.put_flagged(asof.isoformat(), sym, chain[0].underlying_price, top)
-        iv = atm_iv(chain, asof)
-        mv = implied_move(chain, asof)
-        store.upsert("opt_iv", ["asof", "symbol", "atm_iv", "implied_move", "move_expiry"],
-                     [{"asof": asof.isoformat(), "symbol": sym, "atm_iv": iv,
-                       "implied_move": mv[0] if mv else None, "move_expiry": mv[1] if mv else None}])
-        if prev and prev[0]["contracts"]:
-            conf = confirm_flagged(json.loads(prev[0]["contracts"]), chain)
-            if conf["n"]:
-                store.upsert("opt_confirm", ["asof", "symbol", "checked_on", "n", "n_confirmed", "premium", "premium_confirmed"],
-                             [{"asof": prev[0]["asof"], "symbol": sym, "checked_on": asof.isoformat(), **conf}])
-        n += 1
+        n += store_chain(store, cfg, sym, chain, asof)
     return n
 
 

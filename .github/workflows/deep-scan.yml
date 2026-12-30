@@ -1,0 +1,42 @@
+# The full stock page for every NYSE / Nasdaq stock outside the tracked list (quantbot/monitor/deep.py).
+# Its own database and its own runs, so the bot's five-minute rounds are never held up.
+name: Deep scan
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      minutes: {description: "How long to work (up to 320)", default: "40"}
+  push:
+    branches: [deep-scan]
+permissions: {contents: read}
+concurrency: {group: "deep-scan-${{ github.ref }}", cancel-in-progress: false}
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: requirements-cloud.txt}
+      - run: pip install -q -r requirements-cloud.txt
+      - uses: actions/cache/restore@v4
+        with: {path: state, key: "deep-db-${{ github.run_id }}", restore-keys: deep-db-}
+      - name: Scan
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          MONITOR_DB_PATH: state/deep.sqlite
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MINUTES: ${{ github.event.inputs.minutes || '40' }}
+          DRY: ${{ github.ref != 'refs/heads/main' && '--dry --sample SOFI,TSEM,PLUG,HIMS,CAVA' || '' }}      # a side branch never touches the app's data
+        run: |
+          CFG=monitor.toml; [ -f "$CFG" ] || CFG=monitor.example.toml
+          # the first fill takes hours; afterwards a run only picks up what is new
+          [ -f state/deep.sqlite ] || [ -n "$DRY" ] || MINUTES=300
+          python -u -m quantbot.monitor.deep --config "$CFG" --budget $((MINUTES * 60)) $DRY
+          rm -rf state/edgar_cache; ls -la state
+      - uses: actions/cache/save@v4
+        if: always()
+        with: {path: state, key: "deep-db-${{ github.run_id }}"}
