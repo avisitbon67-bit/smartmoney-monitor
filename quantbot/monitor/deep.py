@@ -659,6 +659,18 @@ def fundamentals_of(facts: dict, sector: str, q: dict, closes: list, price: floa
     return out
 
 
+def by_filing(rows: list[dict]) -> list[dict]:
+    """Newest first, one line per filing and side: a sale filled at six prices is one sale."""
+    out: dict[tuple, dict] = {}
+    for r in reversed(rows):
+        k = (r["url"], r["code"], r["owner"])
+        if k in out:
+            out[k]["value"] = (out[k]["value"] or 0) + (r["value"] or 0)
+        else:
+            out[k] = dict(r)
+    return list(out.values())
+
+
 def shard_of(sym: str) -> str:
     """The app's file of a stock: its first two characters (a one-letter symbol: "F_")."""
     return re.sub(r"[^A-Z0-9]", "_", (sym + "_")[:2])
@@ -707,7 +719,7 @@ def build(store: MonitorStore, cfg: MonitorConfig, tick: dict[str, dict], today:
         d = {"x": sec, "ty": quote.get("type"), "sc": {"total": composite(parts), **parts}}
         if c.get("sub_day"):
             d["ins"] = {"buy": buy, "sell": sell, "wait": int(m in waiting),
-                        "l": [{x: r[x] for x in ("owner", "role_he", "code", "code_he", "filing_date", "value", "url")} for r in reversed(I[-6:])]}
+                        "l": [{x: r[x] for x in ("owner", "role_he", "code", "code_he", "filing_date", "value", "url")} for r in by_filing(I)[:6]]}
             d["ev"] = json.loads(c["ev"] or "[]")
         d["inst"] = {"up": fl["up"] if fl else None, "dn": fl["dn"] if fl else None, "n": len(H), "last": [H[0]["holder"], H[0]["pct"], H[0]["url"]] if H else None}
         if o:

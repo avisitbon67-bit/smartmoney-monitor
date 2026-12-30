@@ -29,7 +29,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          MINUTES: ${{ github.event.inputs.minutes || (github.ref != 'refs/heads/main' && '12' || '40') }}
+          MINUTES: ${{ github.event.inputs.minutes || (github.ref != 'refs/heads/main' && '80' || '40') }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry --sample SOFI,TSEM,PLUG,HIMS,CAVA,ALLY' || '' }}      # a side branch never touches the app's data
         run: |
           CFG=monitor.toml; [ -f "$CFG" ] || CFG=monitor.example.toml
