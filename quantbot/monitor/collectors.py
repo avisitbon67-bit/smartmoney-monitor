@@ -359,6 +359,42 @@ SPARK = ["^GSPC", "^NDX", "^DJI", "^RUT", "^VIX", "ILS=X", "GC=F", "CL=F", "BTC-
          "ES=F", "NQ=F", "YM=F", "RTY=F"]              # the futures take the indices' place while Wall Street is closed
 
 
+def fresh_settlement(store: MonitorStore, dq: dict, provider, now: datetime | None = None) -> dict:
+    """A future's previous close has to move once a trading day (from 18:00 in New York the next one). When Yahoo still gives
+    the close of the trading day before, the change counts yesterday twice: the last settlement is asked for separately."""
+    now = now or datetime.now(NY)
+    day = now.date() + timedelta(days=1 if now.hour >= 18 else 0)
+    while day.weekday() >= 5:
+        day += timedelta(days=1)
+    seen, today = store.kv_get("settle", {}) or {}, day.isoformat()
+    futs = {s: v for s, v in dq.items() if s.endswith("=F")}
+    for s, (_, pc, *_rest) in futs.items():
+        rec = seen.get(s) or {}
+        if rec.get("day") != today:              # a new trading day: what Yahoo gave on the one before is kept beside it
+            seen[s] = {"day": today, "was": rec.get("pc"), "pc": pc}
+        elif pc != rec.get("pc"):
+            seen[s] = {**rec, "pc": pc}
+    store.kv_set("settle", seen)
+    # nothing recorded yet (the first day this runs): ask as well, the answer is used only when Yahoo has no bars
+    stuck = [s for s, (_, pc, *_rest) in futs.items() if seen[s].get("was") in (None, pc)]
+    if not stuck or not hasattr(provider, "last_settlement"):
+        return dq
+    got = {s: pc for s, pc in provider.last_settlement(stuck).items() if pc != dq[s][1] and abs(pc / dq[s][1] - 1) < 0.15}
+    for s, pc in got.items():
+        log.info("settlement %s: %.2f is a day old, %.2f used", s, dq[s][1], pc)
+        dq[s] = (dq[s][0], pc, *dq[s][2:])
+    if got:                                       # no change is better than a wrong one
+        move = lambda s: dq[s][0] / dq[s][1] - 1  # noqa: E731
+        hide = [s for s in stuck if s not in got]
+        # Brent moves with WTI; far apart, Yahoo compares the new month's contract with the one that ended
+        if "BZ=F" in got and "CL=F" in got and abs(move("BZ=F") - move("CL=F")) > 0.025:
+            hide.append("BZ=F")
+        for s in hide:
+            log.info("settlement %s: no sure one, its change is not shown", s)
+            dq[s] = (dq[s][0], None, *dq[s][2:])
+    return dq
+
+
 def job_indices(store: MonitorStore, cfg: MonitorConfig, provider=None) -> int:
     """Last value, previous close and date of every index and future (futures trade almost around the clock)."""
     provider = provider or YFinancePrices()
@@ -366,12 +402,12 @@ def job_indices(store: MonitorStore, cfg: MonitorConfig, provider=None) -> int:
     got = provider.last_two(syms)
     if hasattr(provider, "day_quote"):            # Yahoo's own price and previous close: the change its quote page shows
         try:
-            dq = provider.day_quote(syms)
+            dq = fresh_settlement(store, provider.day_quote(syms), provider)
             for s, (px, pc, *at) in dq.items():
                 day = at[0] if at and at[0] else got[s][2] if s in got else datetime.now(NY).date().isoformat()
                 got[s] = (px, pc, day)
             for s in ("ES=F", "NQ=F", "YM=F", "GC=F", "BTC-USD"):
-                if s in dq:
+                if s in dq and dq[s][1]:
                     log.info("indices %s %.2f prev %.2f (%+.2f%%)", s, dq[s][0], dq[s][1], (dq[s][0] / dq[s][1] - 1) * 100)
         except Exception as exc:  # noqa: BLE001
             log.info("day quote: %s", exc)

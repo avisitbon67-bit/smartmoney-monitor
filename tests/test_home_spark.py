@@ -63,3 +63,57 @@ def test_day_change_uses_yahoos_previous_close():
     assert round(nq["pc"], 4) == 0.01              # not 110 vs 100 from the daily bars
     es = next(r for r in indices_block(store)["fut"] if r["s"] == "ES=F")
     assert round(es["pc"], 4) == 0.1               # no quote: the daily bars stay
+
+
+class Stuck:
+    """Yahoo on 31.12.2026: the futures' previous close stayed on the settlement of the 29th."""
+    asked = ()
+
+    def __init__(self, right):
+        self.right = right
+
+    def last_settlement(self, symbols):
+        self.asked = tuple(symbols)
+        return {s: self.right[s] for s in symbols if s in self.right}
+
+
+def test_a_settlement_that_is_a_day_old_is_replaced():
+    from datetime import datetime
+    from quantbot.monitor.collectors import NY, fresh_settlement
+    store = MonitorStore(":memory:")
+    q = lambda es, pc: {"ES=F": (es, pc, "2026-12-30"), "^GSPC": (7331.44, 7393.4, "2026-12-30")}  # noqa: E731
+    p = Stuck({})
+    fresh_settlement(store, q(7480.0, 7480.25), p, datetime(2026, 12, 29, 9, 0, tzinfo=NY))
+    out = fresh_settlement(store, q(7461.25, 7455.0), p, datetime(2026, 12, 29, 19, 0, tzinfo=NY))      # the evening is the next trading day
+    assert out["ES=F"][1] == 7455.0
+    p = Stuck({"ES=F": 7391.5})
+    out = fresh_settlement(store, q(7461.25, 7455.0), p, datetime(2026, 12, 30, 12, 0, tzinfo=NY))
+    assert out["ES=F"][1] == 7455.0 and p.asked == ()                       # the same trading day: it is right
+    out = fresh_settlement(store, q(7357.5, 7455.0), p, datetime(2026, 12, 31, 7, 0, tzinfo=NY))
+    assert out["ES=F"][1] == 7391.5 and p.asked == ("ES=F",)                # a new day with the old close
+    assert out["^GSPC"][1] == 7393.4
+    out = fresh_settlement(store, q(7357.5, 7455.0), p, datetime(2026, 12, 31, 7, 5, tzinfo=NY))
+    assert out["ES=F"][1] == 7391.5                                         # and on every run after it
+    out = fresh_settlement(store, q(7357.5, 7391.5), p, datetime(2026, 12, 31, 9, 0, tzinfo=NY))
+    assert out["ES=F"][1] == 7391.5                                         # Yahoo caught up by itself
+
+
+def test_the_first_run_asks_and_keeps_yahoos_when_there_is_no_other():
+    from datetime import datetime
+    from quantbot.monitor.collectors import NY, fresh_settlement
+    store = MonitorStore(":memory:")
+    dq = {"CL=F": (80.69, 78.93, "2026-12-31")}
+    assert fresh_settlement(store, dict(dq), Stuck({}), datetime(2026, 12, 31, 7, 0, tzinfo=NY)) == dq
+    assert fresh_settlement(store, dict(dq), Stuck({"CL=F": 76.36}), datetime(2026, 12, 31, 7, 5, tzinfo=NY))["CL=F"][1] == 76.36
+    assert fresh_settlement(store, dict(dq), object(), datetime(2026, 12, 31, 7, 5, tzinfo=NY)) == dq
+
+
+def test_a_change_that_is_not_sure_is_not_shown():
+    from datetime import datetime
+    from quantbot.monitor.collectors import NY, fresh_settlement
+    store = MonitorStore(":memory:")
+    dq = {"CL=F": (80.69, 78.93, "d"), "BZ=F": (89.08, 87.18, "d"), "EMD=F": (3559.1, 3606.9, "d"), "ES=F": (7357.5, 7455.0, "d")}
+    out = fresh_settlement(store, dq, Stuck({"CL=F": 76.36, "BZ=F": 87.03, "ES=F": 7391.5}), datetime(2026, 12, 31, 7, 0, tzinfo=NY))
+    assert out["BZ=F"][1] is None                # the ended contract's settlement against the new contract's price
+    assert out["EMD=F"][1] is None               # known to be a day old, and no other one
+    assert out["ES=F"][1] == 7391.5 and out["CL=F"][1] == 76.36

@@ -132,6 +132,24 @@ class YFinancePrices:
         with ThreadPoolExecutor(8) as ex:
             return {s: v for s, v in ex.map(one, symbols) if v}
 
+    def last_settlement(self, symbols: list[str]) -> dict[str, float]:
+        """The futures' last settlement when Yahoo's own previous close got stuck a day behind (31.12.2026: no bars for
+        any future, and its quote page counted the day before twice). The two-day chart still had the right one."""
+        import yfinance as yf  # lazy
+
+        out: dict[str, float] = {}
+        for s in symbols:
+            try:
+                t = yf.Ticker(s)
+                bars = t.history(period="2d", interval="1h", prepost=True)
+                pc = (t.get_history_metadata() or {}).get("chartPreviousClose")
+                # with bars, the two-day chart's previous close is the one before both days, so the daily bars decide
+                if pc and not len(bars):
+                    out[s] = float(pc)
+            except Exception:  # noqa: BLE001
+                pass
+        return out
+
     def put_call(self, symbol: str = "SPY", expiries: int = 4) -> float | None:
         """Today's put volume / call volume over the nearest option expiries (the fear & greed put/call indicator)."""
         import yfinance as yf  # lazy
