@@ -2310,7 +2310,7 @@ function newsFeed(){
     return `<section class="sec nfeed" aria-label="חדשות">${head}<div class="nlist">${H.map(x => `<button class="nrow tease" data-teaser="${esc(x.id || "")}"><span class="nt num">${newsTime(x.ts)}</span><span class="nb"><b>${esc(x.h)}</b></span></button>`).join("")}</div>
       ${lockMini(1, H.length ? "עוד ידיעות, עם הפרטים והמספרים" : "ידיעות שוק בעברית, מתעדכנות לאורך היום")}</section>`;
   }
-  const p = lazyPart("news"), up = topStory(), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(x => x && x !== up), N = ((p && p.news) || []).filter(x => x !== up).concat(mbPins().map(b => ({ts:b.at, br:b})))
+  const p = lazyPart("news"), up = topStory(), hot = ((p && p.hot) || []).map(k => p.news.find(x => x.id === k)).filter(x => x && x !== up), N = ((p && p.news) || []).filter(x => x !== up).concat(mbAll().filter(b => !b.stub).map(b => ({ts:b.at, br:b})))
     .sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts)));      // always by the hour, the newest first; a talked-about story only carries the label
   const body = !p ? '<div class="empty">טוען…</div>' : !N.length ? '<div class="empty">אין ידיעות עדיין</div>' :
     N.slice(0, phone() ? 5 : 8 + hot.length).map(x => { const fresh = x.ts && Date.now() - new Date(x.ts.endsWith("Z")||x.ts.includes("+") ? x.ts : x.ts + "Z") < 15*60000;
@@ -3337,7 +3337,7 @@ async function articleSheet(id){
 const newsZ = t => !t ? "1970-01-01T00:00:00Z" : t.endsWith("Z") || t.includes("+") ? t : t + "Z";
 async function news(){
   const [p, old] = await need("news", ...(mbOn() ? ["briefs"] : []));
-  const top = mbGet(), BR = ((old && old.list) || []).filter(b => !top || mbKey(b) !== mbKey(top)).map(b => ({ts:b.at, h:b.h, s:b.y, br:b}));      // editions that left the top of the home screen
+  const now = mbAll().filter(b => !b.stub), BR = now.concat(((old && old.list) || []).filter(b => !now.some(x => mbKey(x) === mbKey(b)))).map(b => ({ts:b.at, h:b.h, s:b.y, br:b}));      // the editions, the one at the top of the home screen too
   const N = ((p && p.news) || []).concat(BR).sort((a, b) => Date.parse(newsZ(b.ts)) - Date.parse(newsZ(a.ts))), src = (p && p.source) || "מקור רשמי";
   if (!N.length) return `<div class="wall"><div class="ic">📰</div><h2>חדשות – בקרוב</h2><p>מדור החדשות נבנה עכשיו ויופיע כאן אוטומטית.</p></div>`;
   const tracked = s => !!(D && D.companies && D.companies[s]);
