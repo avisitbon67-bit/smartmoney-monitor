@@ -373,19 +373,24 @@ def fresh_settlement(store: MonitorStore, dq: dict, provider, now: datetime | No
         if rec.get("day") != today:              # a new trading day: what Yahoo gave on the one before is kept beside it
             seen[s] = {"day": today, "was": rec.get("pc"), "pc": pc}
         elif pc != rec.get("pc"):
-            seen[s] = {**rec, "pc": pc}
+            # it moved during the day: Yahoo caught up. What it gave first is kept, in case it goes back to it
+            seen[s] = {**rec, "was": rec["pc"] if rec.get("was") is None else rec["was"], "pc": pc}
     store.kv_set("settle", seen)
     # nothing recorded yet (the first day this runs): ask as well, the answer is used only when Yahoo has no bars
     stuck = [s for s, (_, pc, *_rest) in futs.items() if seen[s].get("was") in (None, pc)]
     if not stuck or not hasattr(provider, "last_settlement"):
         return dq
-    got = {s: pc for s, pc in provider.last_settlement(stuck).items() if pc != dq[s][1] and abs(pc / dq[s][1] - 1) < 0.15}
+    asked = provider.last_settlement(stuck)
+    same = [s for s, pc in asked.items() if abs(pc / dq[s][1] - 1) < 1e-6]
+    if len(same) * 2 >= len(asked):               # most agree: Yahoo's own ones are up to date (or nothing is known)
+        return dq
+    got = {s: pc for s, pc in asked.items() if s not in same and abs(pc / dq[s][1] - 1) < 0.15}
     for s, pc in got.items():
         log.info("settlement %s: %.2f is a day old, %.2f used", s, dq[s][1], pc)
         dq[s] = (dq[s][0], pc, *dq[s][2:])
     if got:                                       # no change is better than a wrong one
         move = lambda s: dq[s][0] / dq[s][1] - 1  # noqa: E731
-        hide = [s for s in stuck if s not in got]
+        hide = [s for s in stuck if s not in got and s not in same]
         # Brent moves with WTI; far apart, Yahoo compares the new month's contract with the one that ended
         if "BZ=F" in got and "CL=F" in got and abs(move("BZ=F") - move("CL=F")) > 0.025:
             hide.append("BZ=F")

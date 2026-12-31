@@ -117,3 +117,20 @@ def test_a_change_that_is_not_sure_is_not_shown():
     assert out["BZ=F"][1] is None                # the ended contract's settlement against the new contract's price
     assert out["EMD=F"][1] is None               # known to be a day old, and no other one
     assert out["ES=F"][1] == 7391.5 and out["CL=F"][1] == 76.36
+
+
+def test_yahoo_catching_up_during_the_day_keeps_the_changes_on_show():
+    """31.12.2026, 15:15 in Israel: Yahoo moved to the last settlement itself, and every future's change disappeared."""
+    from datetime import datetime
+    from quantbot.monitor.collectors import NY, fresh_settlement
+    store, day = MonitorStore(":memory:"), lambda h, m=0: datetime(2026, 12, 31, h, m, tzinfo=NY)
+    p = Stuck({"ES=F": 7391.5, "NQ=F": 27819.25, "BZ=F": 87.03})
+    old = {"ES=F": (7357.5, 7455.0), "NQ=F": (27662.5, 28020.75), "BZ=F": (89.0, 87.18), "EMD=F": (3600.0, 3650.0)}
+    new = {"ES=F": (7349.25, 7391.5), "NQ=F": (27601.5, 27819.25), "BZ=F": (89.0, 84.32), "EMD=F": (3600.0, 3630.0)}
+    # the state the live bot is in: nothing is known of the day before, and Yahoo already gives the right ones
+    assert fresh_settlement(store, dict(new), p, day(9)) == new
+    # stuck in the morning, right later in the day, and stuck again when an old answer comes back
+    store = MonitorStore(":memory:")
+    assert fresh_settlement(store, dict(old), p, day(7))["ES=F"][1] == 7391.5
+    assert fresh_settlement(store, dict(new), p, day(8, 15)) == new
+    assert fresh_settlement(store, dict(old), p, day(8, 20))["ES=F"][1] == 7391.5
