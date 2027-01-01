@@ -350,7 +350,7 @@ class TestFacts(unittest.TestCase):
         self.assertTrue(msg.startswith("written"), msg)
         self.assertIn("[0] עובדה מהעורך, המקור: S&P", asked[0]); self.assertIn("אמון הצרכנים: 88.7", asked[0]); self.assertNotIn("החוזים עכשיו", asked[0])
         b = st.kv_get("closing")
-        self.assertEqual((b["h"], b["next"], b["session"], b["cause"]["src"]), ("סיום המסחר: נאסד״ק \u200e-1.2%, השבבים שוב במרכז", "מחר", "2026-12-22", "S&P"))
+        self.assertEqual((b["h"], b["next"], b["session"], b["cause"]["src"]), ("סיום המסחר: נאסד״ק 100 \u200e-1.2%, השבבים שוב במרכז", "מחר", "2026-12-22", "S&P"))
         self.assertEqual([w["id"] for w in b["watch"]], ["pce", "homes"])
         self.assertEqual([f["s"] for f in b["focus"]][0], "NVDA")
         self.assertIn("already written", run("closing", datetime(2026, 12, 22, 22, 40, tzinfo=U), core)[0])

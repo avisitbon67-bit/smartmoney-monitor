@@ -418,7 +418,7 @@ def headline(ed: str, fig: dict, topic: str) -> str:
     rows = fig["fut"] if ed == "morning" else fig["idx"]
     nq = next((f for f in rows if f["s"] in ("NQ=F", "^NDX")), rows[0])
     head = {"closing": "סיום המסחר", "opening": f"וול סטריט {fig['dir']}"}.get(ed) or f"החוזים בוול סטריט {fig['dir']}"
-    return f"{head}: {nq['n'].replace(' 100', '')} {pct(nq['pc'])}" + (f", {topic}" if topic else "")
+    return f"{head}: {nq['n']} {pct(nq['pc'])}" + (f", {topic}" if topic else "")
 
 
 def assemble(got: dict, core: dict, fig: dict, items, cands, watch, now: datetime, ed: str = "morning", next_word: str = "היום") -> dict:
@@ -638,7 +638,7 @@ def demo_brief(payload: dict, now: datetime | None = None) -> dict:
     ev = [e for e in (payload.get("econ") or {}).get("events") or [] if e["imp"] in ("high", "medium")][-4:]
     fig = {"dir": direction(fut), "fut": fut, "prev": prev_day(today).isoformat(), "word": day_word(prev_day(today), today),
            "idx": [{"s": s, "n": n, "pc": rows[s]["pc"]} for s, n in IDX], "up": [{"s": "JPM", "pc": .021}], "dn": [{"s": "NVDA", "pc": -.034}], "sec": [{"n": "טכנולוגיה", "pc": -.018}]}
-    return {"d": today.isoformat(), "ed": "morning", "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "h": f"החוזים בוול סטריט {fig['dir']}: נאסד״ק {pct(fut[0]['pc'])}, נושא לדוגמה", "fig": fig,
+    return {"d": today.isoformat(), "ed": "morning", "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "h": f"החוזים בוול סטריט {fig['dir']}: נאסד״ק 100 {pct(fut[0]['pc'])}, נושא לדוגמה", "fig": fig,
             "y": "כאן יופיע מה שקרה ביום המסחר הקודם, עם הסיבה ממקור רשמי" + ex + ".", "cause": None, "ori": {"t": "כותרת הזווית" + ex, "x": "כאן תופיע הזווית של אורי" + ex + "."},
             "desk": {"k": "tech", "w": "נועה", "b": WR.WRITERS["tech"][1], "t": "כותרת הזווית" + ex, "x": "כאן תופיע הזווית של נועה" + ex + "."},
             "bw": {"s": "LRCX", "x": "כאן יופיע צוואר הבקבוק" + ex + ".", "num": sec_line(payload, "LRCX")},

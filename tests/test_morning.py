@@ -62,8 +62,8 @@ def run(answer, now=NOW, core=CORE, store=None, bad=()):
 class TestMorning(unittest.TestCase):
     def test_headline_never_contradicts_the_figures(self):
         fig = lambda pc, d: {"dir": d, "idx": [{"s": "^NDX", "n": "נאסד״ק 100", "pc": pc}], "fut": [{"s": "NQ=F", "n": "נאסד״ק 100", "pc": pc}]}  # noqa: E731
-        self.assertEqual(M.headline("opening", fig(-.009, "בירידה"), "בעלייה קלה, בהובלת הבריאות"), "וול סטריט בירידה: נאסד״ק \u200e-0.9%")
-        self.assertEqual(M.headline("opening", fig(-.009, "בירידה"), "ממתינים לפד, השבבים מזנקים"), "וול סטריט בירידה: נאסד״ק \u200e-0.9%, ממתינים לפד")
+        self.assertEqual(M.headline("opening", fig(-.009, "בירידה"), "בעלייה קלה, בהובלת הבריאות"), "וול סטריט בירידה: נאסד״ק 100 \u200e-0.9%")
+        self.assertEqual(M.headline("opening", fig(-.009, "בירידה"), "ממתינים לפד, השבבים מזנקים"), "וול סטריט בירידה: נאסד״ק 100 \u200e-0.9%, ממתינים לפד")
         for ok in ("השבבים שוב במרכז", "אנרגיה מול שבבים בצל הריבית", "העלאת הריבית ופרוטוקול הפד", "המסחר לפני החג"):
             self.assertEqual(M.still(ok), ok)
         self.assertTrue(M.headline("closing", fig(-.009, "בירידה"), "בעלייה קלה").endswith("בעלייה קלה"))
@@ -72,7 +72,7 @@ class TestMorning(unittest.TestCase):
         msg, store, asked = run(GOOD)
         self.assertTrue(msg.startswith("written"), msg)
         b = store.kv_get("morning")
-        self.assertEqual(b["h"], "החוזים בוול סטריט בירידה: נאסד״ק \u200e-0.6%, השבבים שוב במרכז")
+        self.assertEqual(b["h"], "החוזים בוול סטריט בירידה: נאסד״ק 100 \u200e-0.6%, השבבים שוב במרכז")
         self.assertEqual((b["fig"]["word"], [x["s"] for x in b["fig"]["dn"]], [x["s"] for x in b["fig"]["up"]]), ("אתמול", ["NVDA"], ["LRCX"]))   # RBLX: an old price
         self.assertEqual([w["id"] for w in b["watch"]], ["pce", "homes"])                       # by the hour, and nothing of yesterday
         self.assertEqual(b["bw"]["num"], "הכנסות ברבעון שהסתיים ב-27.9: 5.3 מיליארד דולר, \u200e+28.0% לעומת הרבעון המקביל")
@@ -172,7 +172,7 @@ class TestMorning(unittest.TestCase):
         msg, _, asked = at(6, 10)
         b = store.kv_get("morning")
         self.assertIn("figures refreshed", msg)
-        self.assertEqual((asked, b["upd"], b["h"]), ([], [], "החוזים בוול סטריט במגמה מעורבת: נאסד״ק \u200e+0.4%, השבבים שוב במרכז"))
+        self.assertEqual((asked, b["upd"], b["h"]), ([], [], "החוזים בוול סטריט במגמה מעורבת: נאסד״ק 100 \u200e+0.4%, השבבים שוב במרכז"))
         msg, _, asked = at(6, 50)
         u = store.kv_get("morning")["upd"]
         self.assertEqual((asked, len(u), u[0]["f"][0]["pc"], "x" in u[0]), ([], 1, 0.004, False))      # nothing new came out: figures only, no words made up
@@ -217,7 +217,7 @@ class TestMorning(unittest.TestCase):
         msg, asked = at(14, 56, only)
         self.assertTrue(msg.startswith("written"), msg)
         b = store.kv_get("opening")
-        self.assertEqual((b["h"], "stub" in b), ("וול סטריט בעלייה: נאסד״ק \u200e+0.7%, השבבים שוב במרכז", False))
+        self.assertEqual((b["h"], "stub" in b), ("וול סטריט בעלייה: נאסד״ק 100 \u200e+0.7%, השבבים שוב במרכז", False))
         self.assertEqual(([x["s"] for x in b["fig"]["up"]], [x["s"] for x in b["fig"]["dn"]], b["fig"]["sec"]), (["RBLX", "NVDA"], ["LRCX"], [{"n": "טכנולוגיה", "pc": 0.01}]))
         self.assertEqual({f["s"]: f["pc"] for f in b["focus"]}["NVDA"], 0.03)
         self.assertIn("מה שכבר נכתב בסיכום הבוקר", asked[0]); self.assertIn("הוא עדיין פתוח", asked[0])
@@ -257,7 +257,7 @@ class TestMorning(unittest.TestCase):
             msg = at(hour, 55, {**GOOD, "watch": GOOD["watch"] if day == 22 else []})
             self.assertTrue(msg.startswith("written"), msg)
             b = store.kv_get("closing")
-            self.assertEqual((b["h"], "stub" in b, b["session"]), ("סיום המסחר: נאסד״ק \u200e-1.3%, השבבים שוב במרכז", False, d))
+            self.assertEqual((b["h"], "stub" in b, b["session"]), ("סיום המסחר: נאסד״ק 100 \u200e-1.3%, השבבים שוב במרכז", False, d))
             self.assertIn("already written", at(22, 40)[0:40])
 
     def test_who_gets_it(self):
