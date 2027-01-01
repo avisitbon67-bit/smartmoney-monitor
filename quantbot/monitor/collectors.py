@@ -254,8 +254,9 @@ def update_cusip_map(store: MonitorStore, cfg: MonitorConfig) -> int:
 
 # ----------------------------------------------------------------------------------
 def market_open(now: datetime | None = None) -> bool:
+    from .community import trading_day
     t = (now or datetime.now(NY)).astimezone(NY)
-    return t.weekday() < 5 and dtime(9, 30) <= t.time() <= dtime(16, 15)
+    return trading_day(t.date()) and dtime(9, 30) <= t.time() <= dtime(16, 15)
 
 
 def options_provider(cfg: MonitorConfig):

@@ -363,8 +363,11 @@ def indices_block(store: MonitorStore) -> dict:
 
 
 def live_quotes(store: MonitorStore, closes: dict) -> dict[str, dict]:
-    """{symbol: {p, c, ts}} from the latest US session's intraday quotes; c = change vs the previous close."""
-    rows = store.rows("SELECT * FROM quotes WHERE session=(SELECT MAX(session) FROM quotes)")
+    """{symbol: {p, c, ts}} from the latest US session's intraday quotes; c = change vs the previous close.
+    A round that ran on a holiday (1.1.2027) saved the last session's prices under a day nobody traded: the closes say it better."""
+    from .community import trading_day
+    rows = [r for r in store.rows("SELECT * FROM quotes WHERE session=(SELECT MAX(session) FROM quotes)")
+            if trading_day(date.fromisoformat(r["session"]))]
     out = {}
     for r in rows:
         c = closes.get(r["symbol"])

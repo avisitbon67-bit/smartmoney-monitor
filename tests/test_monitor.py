@@ -764,6 +764,21 @@ class TestLiveQuotes(unittest.TestCase):
         self.assertEqual(q["EXMP"]["session"], "2026-12-08")
         st.close()
 
+    def test_an_exchange_holiday_is_not_a_session(self):
+        from datetime import datetime
+        import pandas as pd
+        from quantbot.monitor.payload import live_quotes
+        st = MonitorStore(":memory:")
+        st.set_companies([{"symbol": "EXMP", "sector": "technology", "cik": None, "title": "x"}])
+        holiday = datetime(2027, 1, 1, 11, 0, tzinfo=C.NY)
+        self.assertFalse(C.market_open(holiday))
+        self.assertEqual(C.job_quotes(st, MonitorConfig(), FakePrices(), now=holiday), 0)
+        # what a round before this rule already saved that day is not shown as a day's change
+        st.upsert("quotes", ["symbol", "price", "ts", "session"], [{"symbol": "EXMP", "price": 99.96, "ts": "", "session": "2027-01-01"}])
+        closes = {"EXMP": pd.DataFrame({"close": [101.0, 100.0]}, index=pd.to_datetime(["2026-12-30", "2026-12-31"]))}
+        self.assertEqual(live_quotes(st, closes), {})
+        st.close()
+
 
 class TestFocusSheets(unittest.TestCase):
     """Tapping a stock in a section opens that section's information, not the whole profile."""
