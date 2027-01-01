@@ -21,7 +21,7 @@ DAYS = 5                                                  # how old a filing or 
 HIGH = 10                                                 # importance + how many will want to read (2-20): such a story is written at once
 EVERY, HOURS = 28, range(7, 24)                           # a regular story every half hour, on top of the strong ones (the owner's rule, 28.12.2026): minutes since the last regular one, a little less because the bot runs every few minutes; and the hours in Israel
 BIG_BUY, BIG_SALE = 100_000, 5_000_000                    # a company's insiders bought or sold for this much on one filing day (a sale planned in advance is not a story)
-RUN, JUDGE = 2, 25                                        # articles in one bot run; subjects sorted in one call
+RUN, JUDGE, AGAIN = 2, 25, 4                                # articles in one bot run; subjects sorted in one call; the regular ones compared again before one is written
 
 
 def official(url: str | None) -> bool:
@@ -148,17 +148,29 @@ def waiting(store: MonitorStore, limit: int, key: str, call, http, client=None, 
     marks = {k: v for k, v in (store.kv_get("official_desk", {}) or {}).items() if v["at"] > (now - timedelta(days=7)).isoformat()}
     new = [i for i in L if i["key"] not in marks][:JUDGE]
     if new:                                               # each subject is sorted once
-        recent = [r["headline"] for r in store.rows("SELECT headline FROM articles WHERE tries=0 ORDER BY created DESC LIMIT 60")]
+        recent = [r["headline"] for r in store.rows("SELECT headline FROM articles WHERE tries=0 ORDER BY created DESC LIMIT 120")]
         for n, d in WR.sort_desk(new, recent, key, call).items():
             marks[new[n]["key"]] = {**d, "at": now.isoformat()}
         store.kv_set("official_desk", marks)
     score = lambda i: marks[i["key"]]["importance"] + marks[i["key"]]["viral"]  # noqa: E731
     L = sorted((i for i in L if i["key"] in marks and not marks[i["key"]]["duplicate"]), key=score, reverse=True)
     # a strong story is written at once. On top of it, one regular story every half hour: the strong ones do not take its turn
-    strong, regular = [i for i in L if score(i) >= HIGH], [i for i in L if score(i) < HIGH]
     mine = [r["created"] for r in store.rows("SELECT key, created FROM articles WHERE tries=0 AND web=1") if r["key"] in marks and marks[r["key"]]["importance"] + marks[r["key"]]["viral"] < HIGH]
     due = not mine or (now - datetime.fromisoformat(max(mine)[:19]).replace(tzinfo=timezone.utc)).total_seconds() >= EVERY * 60
-    ready = (regular[:1] if due and now.astimezone(WR.IL).hour in HOURS else []) + strong[:RUN]
+    turn = due and now.astimezone(WR.IL).hour in HOURS
+    # a subject may wait for days after it was sorted, and the event can go up meanwhile from another source: those about to be written are compared again
+    last = max((r["created"] for r in store.rows("SELECT created FROM articles WHERE tries=0")), default="")[:19]
+    near = [i for i in L if score(i) >= HIGH][:RUN] + ([i for i in L if score(i) < HIGH][:AGAIN] if turn else [])
+    old = [i for i in near if (marks[i["key"]].get("dup_at") or marks[i["key"]]["at"])[:19] < last]
+    if old:
+        recent = [r["headline"] for r in store.rows("SELECT headline FROM articles WHERE tries=0 ORDER BY created DESC LIMIT 120")]
+        for n, d in WR.sort_desk(old, recent, key, call).items():
+            marks[old[n]["key"]] = {**marks[old[n]["key"]], "duplicate": d["duplicate"], "dup_at": now.isoformat()}
+        store.kv_set("official_desk", marks)
+        L = [i for i in L if not marks[i["key"]]["duplicate"]]
+        print(f"sources: {len(old)} waiting subjects compared again, {sum(marks[i['key']]['duplicate'] for i in old)} already told", flush=True)
+    strong, regular = [i for i in L if score(i) >= HIGH], [i for i in L if score(i) < HIGH]
+    ready = (regular[:1] if turn else []) + strong[:RUN]
     out = []
     for i in ready[:limit]:
         text = i["text"]

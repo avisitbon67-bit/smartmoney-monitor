@@ -160,6 +160,24 @@ class TestJob(unittest.TestCase):
             self.assertEqual(go(10, 30), ["sec/0009", "sec/0000"])             # half an hour later: the next regular one, whatever else was written
             self.assertEqual(go(23, 30), ["sec/0000"])                         # not in the middle of the night
 
+    def test_a_waiting_story_is_compared_again_after_another_article_went_up(self):
+        known = []
+        def call(p, tool, *a):
+            got = self.call(p, tool, *a)
+            for r in got.get("items") or []:
+                line = p.split("הידיעות:\n")[-1].strip().split("\n")[r["i"]]
+                r["duplicate"] = r["duplicate"] or any(k in line for k in known)
+            return got
+        go = lambda minute: [i["key"] for i in SO.waiting(self.st, 5, "k", call, self.http, None, AT6.replace(hour=10, minute=minute))]  # noqa: E731
+        with mock.patch.object(SO, "releases", lambda *a: []):
+            self.assertEqual(go(0), ["sec/0001", "sec/0000"])
+            self.assertEqual(go(1), ["sec/0001", "sec/0000"]); self.assertEqual(self.sorted, [3])      # nothing new went up: nobody is asked again
+            self.old("fact/1.0", 2, "")
+            self.st.db.execute("UPDATE articles SET created=?", (AT6.replace(hour=10, minute=5).isoformat(),))
+            known.append("small")                                              # the owner's article told the same event
+            self.assertEqual(go(10), ["sec/0000"]); self.assertEqual(self.sorted, [3, 2])
+            self.assertEqual(go(40), ["sec/0000"]); self.assertEqual(self.sorted, [3, 2])
+
     def test_big_insider_purchases(self):
         self.st.db.execute("INSERT INTO companies (symbol, sector, cik, title) VALUES ('MU', 'x', 723125, 'Micron')")
         q = "INSERT INTO insider_txn (accession, idx, symbol, issuer_cik, owner_name, is_director, officer_title, txn_date, filing_date, code, acq_disp, shares, price, value, owned_after) VALUES (?,0,'MU','723125','DOE JOHN',1,'','2026-12-17','2026-12-18',?,'A',?,?,?,5000)"
