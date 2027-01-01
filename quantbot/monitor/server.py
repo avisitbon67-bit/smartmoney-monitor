@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import collectors as C
 from . import wide as W
+from .community import trading_day
 from . import videos as V
 from . import course as CO
 from . import graphics as GR
@@ -85,11 +86,13 @@ class Scheduler:
         return int(getattr(self.cfg.intervals, job))
 
     def run_job(self, store: MonitorStore, job: str, force: bool = False) -> None:
+        if job == "options":
+            C.drop_holiday_options(store)
         if job == "options" and not force and not C.market_open():
             # outside market hours: one end-of-day snapshot, then sleep until the next session
             done = store.db.execute("SELECT 1 FROM opt_daily WHERE asof=? LIMIT 1",
                                     (datetime.now(C.NY).date().isoformat(),)).fetchone()
-            if done or datetime.now(C.NY).weekday() >= 5 or datetime.now(C.NY).hour < 16:
+            if done or not trading_day(datetime.now(C.NY).date()) or datetime.now(C.NY).hour < 16:
                 return
         from . import admin
         if job in admin.WRITING and admin.paused(store):      # the owner pressed stop: nothing new is written

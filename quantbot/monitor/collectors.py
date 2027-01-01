@@ -300,6 +300,20 @@ def store_chain(store: MonitorStore, cfg: MonitorConfig, sym: str, chain: list, 
     return True
 
 
+def drop_holiday_options(store: MonitorStore) -> int:
+    """Chains read while the exchange was shut repeat the last session: saved under the holiday they would count that session twice."""
+    from .community import NYSE_OFF
+    off, n = sorted(NYSE_OFF), 0
+    marks = ",".join("?" * len(off))
+    for t in ("opt_daily", "opt_flagged", "opt_iv", "opt_confirm"):
+        n += store.db.execute(f"DELETE FROM {t} WHERE asof IN ({marks})", off).rowcount
+    n += store.db.execute(f"DELETE FROM alert_log WHERE type='options' AND date IN ({marks})", off).rowcount
+    store.db.commit()
+    if n:
+        log.info("options: %d rows saved on a holiday removed", n)
+    return n
+
+
 def job_options(store: MonitorStore, cfg: MonitorConfig, provider=None, asof: date | None = None) -> int:
     provider = provider or options_provider(cfg)
     if provider is None:

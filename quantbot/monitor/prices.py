@@ -221,11 +221,11 @@ def _num(x) -> float:
 
 def last_complete_session(now_ny) -> date:
     """US session date whose bar is final: today from half an hour after the close (16:00 in New York, 13:00 on short days), otherwise the previous day."""
-    from .community import NYSE_HALF
+    from .community import NYSE_HALF, trading_day
     d = now_ny.date()
     if now_ny.hour * 60 + now_ny.minute < (13 if d.isoformat() in NYSE_HALF else 16) * 60 + 30:
         d -= timedelta(days=1)
-    while d.weekday() >= 5:
+    while not trading_day(d):
         d -= timedelta(days=1)
     return d
 

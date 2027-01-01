@@ -777,6 +777,20 @@ class TestLiveQuotes(unittest.TestCase):
         st.upsert("quotes", ["symbol", "price", "ts", "session"], [{"symbol": "EXMP", "price": 99.96, "ts": "", "session": "2027-01-01"}])
         closes = {"EXMP": pd.DataFrame({"close": [101.0, 100.0]}, index=pd.to_datetime(["2026-12-30", "2026-12-31"]))}
         self.assertEqual(live_quotes(st, closes), {})
+        # the last finished session is the day before the holiday, also on the weekend after it
+        from quantbot.monitor.prices import last_complete_session
+        for at in (datetime(2027, 1, 1, 18, 0), datetime(2027, 1, 2, 12, 0), datetime(2027, 1, 4, 9, 0)):
+            self.assertEqual(last_complete_session(at).isoformat(), "2026-12-31")
+        self.assertEqual(last_complete_session(datetime(2027, 1, 4, 17, 0)).isoformat(), "2027-01-04")
+        # option chains saved on the holiday go, those of the last session stay
+        for day in ("2026-12-31", "2027-01-01"):
+            st.upsert_options_daily([{"asof": day, "symbol": "EXMP", "net_signed_premium": 1.0, "flagged_premium": 1.0, "call_volume": 1,
+                                      "put_volume": 1, "n_flagged": 1, "score": 0.1}])
+            st.put_flagged(day, "EXMP", 100.0, [])
+            st.db.execute("INSERT INTO alert_log (key,date,symbol,type) VALUES (?,?,?,?)", (day, day, "EXMP", "options"))
+        self.assertEqual(C.drop_holiday_options(st), 3)
+        for t, col in (("opt_daily", "asof"), ("opt_flagged", "asof"), ("alert_log", "date")):
+            self.assertEqual([r[col] for r in st.rows(f"SELECT {col} FROM {t}")], ["2026-12-31"])
         st.close()
 
 
