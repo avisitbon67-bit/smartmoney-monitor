@@ -26,6 +26,8 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS my_facts (id TEXT PRIMARY KEY, note INTEG
 CREATE TABLE IF NOT EXISTS my_notes (id INTEGER PRIMARY KEY, created TEXT, body TEXT, answered TEXT DEFAULT '', sent TEXT DEFAULT '', kind TEXT DEFAULT 'fact', q TEXT DEFAULT '');"""
 ASK_HOURS = 3                                             # no reply to a question for this long: treated as "I do not know"
 DONT_KNOW = "לא יודע"
+KEPT = .6                                                 # a summary shorter than this part of a full note has lost facts
+SOURCE_LINE = re.compile(r"\s*(?:מקור\s*:|https?://\S+\s*$)")
 EVENT_LEN = 3000                                          # characters of one event with all its details
 MOST = 12                                                 # facts in one note
 LONGEST = 40000                                           # characters of one note that are read
@@ -186,7 +188,13 @@ def split(body: str, key: str, index: dict[str, str], call, reply: tuple[str, st
         syms = [t for t in (str(x).upper().replace(".", "-") for x in f.get("tickers") or []) if t in index][:3]
         out.append({"event": f.get("event"), "text": text, "who": who if who and who.lower() in said.lower() else "", "syms": syms, "when": f.get("when"),
                     "ask": "" if reply else str(f.get("ask") or "").strip()[:200]})
-    return one_each([{**f, "event": 1} for f in out])                 # also when the service took it apart
+    one = one_each([{**f, "event": 1} for f in out])                  # also when the service took it apart
+    if len(one) == 1 and credit(body) and not (post or bank or reply):
+        own = " ".join(x.strip() for x in body.splitlines() if x.strip() and not SOURCE_LINE.match(x))
+        if len(own) > 400 and len(one[0]["text"]) < KEPT * len(own):  # the service kept a small part of a full note: his own words go on to the writer
+            print(f"facts: the summary kept {len(one[0]['text'])} of {len(own)} characters, the note itself is used", flush=True)
+            one[0]["text"] = own[:EVENT_LEN]
+    return one
 
 
 def one_each(found: list[dict]) -> list[dict]:

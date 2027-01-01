@@ -186,6 +186,16 @@ class TestFacts(unittest.TestCase):
         put(st, Rest([{**ROW, "body": body}]), says({**apart[0], "text": apart[0]["text"] + " זה זינוק של 77 אחוז. הנתון של FINRA."}))
         self.assertEqual(st.rows("SELECT body FROM my_facts")[0]["body"], "79.45 מיליון מניות של IBIT היו בשורט. הנתון של FINRA.")   # one wrong number: only its sentence
 
+    def test_a_summary_that_lost_most_of_a_full_note_gives_way_to_the_note(self):
+        facts = [f"פרט מספר {w} על החוק החדש, עם הסבר ועם הסתייגות של החברה שהודיעה עליו." for w in ("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שביעי", "שמיני")]
+        body = "\n".join(facts) + "\nמניה: NVDA\nמקור: StockTitan https://x.com/a"
+        st = store()
+        put(st, Rest([{**ROW, "body": body}]), says({"text": facts[0], "who": "", "tickers": []}))
+        self.assertEqual(st.rows("SELECT body FROM my_facts")[0]["body"], " ".join(facts))               # without the lines that are for us
+        st, full = store(), " ".join(facts[:7])
+        put(st, Rest([{**ROW, "body": body}]), says({"text": full, "who": "", "tickers": []}))
+        self.assertEqual(st.rows("SELECT body FROM my_facts")[0]["body"], full)                          # most of it is there: the summary stays
+
     def test_the_source_he_wrote_is_on_the_article(self):
         body = "האקרים פרצו לחמישה עובדים.\n\nהפריצות החלו לפני כמעט שנה.\n\nמקור: הוול סטריט ג'ורנל, לפי סיכום של The Block."
         line = "הוול סטריט ג'ורנל, לפי סיכום של The Block"
