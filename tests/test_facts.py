@@ -3,7 +3,7 @@ import json
 import os
 import re
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -75,6 +75,22 @@ class TestFacts(unittest.TestCase):
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
             W.job_writers(st, call=call, http=lambda u, *a: opened.append(u) or b"", now=NOW)
         return asked, opened
+
+    def test_an_old_quarter_does_not_reach_the_writer(self):
+        ends = ["2018-09-30", "2018-12-31", "2019-03-31", "2019-06-30", "2019-09-30"]                      # Xcel, 31.12.2026: a tag it left in 2019
+        for shown in (False, True):
+            st = store()
+            rows = [{"symbol": "NVDA", "metric": "revenue", "period_end": e, "value": 3e9 + i} for i, e in enumerate(ends)]
+            if shown:
+                end = datetime.now(U).date()
+                rows = [{**r, "period_end": (end - timedelta(days=60 + 91 * (4 - i))).isoformat()} for i, r in enumerate(rows)]
+            st.upsert("fundamentals", ["symbol", "metric", "period_end", "value"], rows)
+            line = [x for x in F.company_lines(st, "NVDA") if "הכנסות" in x]
+            self.assertEqual(bool(line), shown)
+            self.assertEqual(any("הרבעון המקביל" in x for x in line), shown)
+        core = {"today": "2026-12-31", "fundamentals": {"XEL": {"revenue": 3e9, "revenue_yoy": -0.011, "period_end": "2019-09-30"}, "NVDA": {"revenue": 3e9, "period_end": "2026-09-30"}}}
+        self.assertEqual(M.sec_line(core, "XEL"), "")
+        self.assertIn("30.9", M.sec_line(core, "NVDA"))
 
     def test_when_he_did_not_say(self):
         at = lambda h: datetime(2026, 12, 23, h, 0, tzinfo=U)  # noqa: E731

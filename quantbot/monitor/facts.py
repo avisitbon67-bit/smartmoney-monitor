@@ -14,7 +14,7 @@ import json
 import os
 import re
 import urllib.error
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from . import community as CM
 from .db import MonitorStore
@@ -381,6 +381,18 @@ def write_opinions(store: MonitorStore, index: dict[str, str], call, key: str, n
     return n
 
 
+QUARTER_DAYS = 200   # a quarter that ended longer ago than this is history: the company stopped using that tag in its filings
+
+
+def days_between(a: str, b: str) -> int:
+    return (date.fromisoformat(str(b)[:10]) - date.fromisoformat(str(a)[:10])).days
+
+
+def fresh_quarter(end: str, today: date | None = None) -> bool:
+    """Is this the company's latest quarter? An old series must not reach a writer as if it were news."""
+    return days_between(end, (today or datetime.now(timezone.utc).date()).isoformat()) <= QUARTER_DAYS
+
+
 def company_lines(store: MonitorStore, sym: str) -> list[str]:
     """What the app itself knows about the company: price, last quarter, last filings."""
     c = next((c for c in store.companies() if c["symbol"] == sym), None)
@@ -393,8 +405,9 @@ def company_lines(store: MonitorStore, sym: str) -> list[str]:
     if len(px) > 21:
         out.append(f"שינוי בחודש האחרון: {(px[0]['close'] / px[21]['close'] - 1) * 100:+.1f}%")
     q = store.rows("SELECT period_end, value FROM fundamentals WHERE symbol=? AND metric='revenue' ORDER BY period_end DESC LIMIT 5", (sym,))
-    if q:
-        yoy = f", {(q[0]['value'] / q[4]['value'] - 1) * 100:+.1f}% לעומת הרבעון המקביל" if len(q) > 4 and q[4]["value"] else ""
+    if q and fresh_quarter(q[0]["period_end"]):
+        year = len(q) > 4 and q[4]["value"] and 350 <= days_between(q[4]["period_end"], q[0]["period_end"]) <= 380
+        yoy = f", {(q[0]['value'] / q[4]['value'] - 1) * 100:+.1f}% לעומת הרבעון המקביל" if year else ""
         out.append(f"הכנסות ברבעון שהסתיים ב-{q[0]['period_end']}, מהדיווח ל-SEC: {q[0]['value'] / 1e9:.1f} מיליארד דולר{yoy}")
     from .events import ensure_schema as ev
     ev(store)

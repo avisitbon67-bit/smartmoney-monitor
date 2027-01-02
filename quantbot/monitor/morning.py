@@ -147,6 +147,8 @@ def sec_line(core: dict, sym: str) -> str:
     if not f.get("revenue") or not f.get("period_end"):
         return ""
     e = str(f["period_end"])
+    if core.get("today") and (date.fromisoformat(str(core["today"])[:10]) - date.fromisoformat(e[:10])).days > 200:
+        return ""   # an old series, not the last quarter: the line shows no year, so it would read as current
     yoy = "" if f.get("revenue_yoy") is None else f", {pct(f['revenue_yoy'])} לעומת הרבעון המקביל"
     return f"הכנסות ברבעון שהסתיים ב-{int(e[8:10])}.{int(e[5:7])}: {usd(f['revenue'])}{yoy}"
 
